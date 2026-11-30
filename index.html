@@ -38,8 +38,9 @@ svg{flex:none}
 [hidden]{display:none!important}
 
 /* Grundgerüst */
-#app{display:grid;height:100%;padding:var(--st) var(--sr) 0 var(--sl);
-  grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"top" "chart" "bar"}
+#app{display:grid;height:100%;height:100dvh;padding:var(--st) var(--sr) 0 var(--sl);
+  grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-areas:"top" "chart" "bar" "tabs"}
+#tabs{grid-area:tabs}
 #top{grid-area:top}#chartWrap{grid-area:chart}#bar{grid-area:bar}
 @media(min-width:900px){
   #app{grid-template-columns:46px minmax(0,1fr) 310px;grid-template-rows:42px minmax(0,1fr) 34px;
@@ -90,7 +91,7 @@ svg{flex:none}
 .tl.warn{color:var(--down)}
 #tools .hsep{flex:none;width:28px;height:1px;background:var(--line);margin:4px 0}
 @media(max-width:899px){
-  #tools{position:fixed;left:8px;bottom:calc(56px + var(--sb));z-index:16;flex-direction:row;padding:4px;gap:2px;overflow-x:auto;overflow-y:hidden;
+  #tools{position:fixed;left:8px;bottom:calc(112px + var(--sb));z-index:16;flex-direction:row;padding:4px;gap:2px;overflow-x:auto;overflow-y:hidden;
     border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);width:max-content;max-width:calc(100% - 16px)}
   #tools>*{flex:none}
   #tools .hsep{width:1px;height:26px;margin:0 3px}
@@ -159,8 +160,31 @@ svg{flex:none}
 #bar .tb{height:30px;min-width:30px;padding:0 7px;font-size:13px}
 #bar .tb.on,#bar .tb[aria-pressed=true]{color:var(--acc)}
 #clock{color:var(--dim);font-size:13px;padding:0 8px}
-@media(max-width:899px){#bar{padding:3px 4px calc(3px + var(--sb))}#bar .tb{height:42px;min-width:40px;padding:0 9px;font-size:14px}#bar .tb svg{width:22px;height:22px}}
+@media(max-width:899px){#bar{padding:3px 4px}#bar .tb{height:42px;min-width:40px;padding:0 9px;font-size:14px}#bar .tb svg{width:22px;height:22px}}
 #penBtn[aria-pressed=true]{background:var(--acc);color:#fff!important}
+
+/* Tab-Leiste unten (iPhone) */
+#tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid var(--line);background:var(--panel);padding:0 0 var(--sb)}
+#tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:54px;color:var(--dim);font-size:11px;font-weight:500}
+#tabs button svg{width:24px;height:24px}
+#tabs button[aria-current=true]{color:var(--acc)}
+#tabs .badge{position:absolute;margin:-26px 0 0 22px;min-width:16px;height:16px;border-radius:8px;background:#ff9800;color:#fff;font-size:10px;line-height:16px;padding:0 4px}
+#tabs button{position:relative}
+@media(min-width:900px){#tabs{display:none}}
+.mrow{display:grid;grid-template-columns:28px minmax(0,1fr) 96px 72px;gap:8px;align-items:center;width:100%;padding:0 14px;min-height:50px;text-align:left;border-top:1px solid var(--line);cursor:pointer}
+.mrow:hover{background:var(--hover)}
+.mrow .rk{color:var(--faint);font-size:12px;text-align:right}
+.mrow .n{display:flex;align-items:center;gap:8px;font-weight:500;white-space:nowrap;overflow:hidden}
+.mrow .n small{color:var(--faint);font-weight:400}
+.mrow .v{text-align:right;font-size:13.5px}
+.mrow .c{text-align:right;font-size:13px;font-weight:600;border-radius:4px;padding:4px 6px;color:#fff}
+.mrow .sub{display:block;font-size:11.5px;color:var(--faint);font-weight:400}
+.mrow .dot{width:20px;height:20px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:8.5px;font-weight:700;color:#fff}
+.mhead{display:flex;gap:6px;padding:0 12px 10px;overflow-x:auto;scrollbar-width:none}
+.menu button{display:flex;align-items:center;gap:14px;width:100%;min-height:52px;padding:0 18px;text-align:left;border-top:1px solid var(--line);font-size:15px}
+.menu button:hover{background:var(--hover)}
+.menu button svg{width:22px;height:22px;color:var(--dim)}
+.menu small{margin-left:auto;color:var(--faint);font-size:12.5px}
 
 /* Popups */
 .pop{position:fixed;z-index:45;background:var(--bg);border:1px solid var(--line);border-radius:6px;box-shadow:var(--shadow);padding:4px 0;min-width:220px;max-height:72vh;overflow-y:auto}
@@ -292,6 +316,7 @@ svg{flex:none}
     <span class="vsep dt"></span>
     <button class="tb dt" data-cmd="ind" title="Indikatoren (/)"><span class="fx">ƒx</span>Indikatoren</button>
     <button class="tb dt" data-cmd="alert" title="Alarm erstellen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="7"/><path d="M12 9.5V13l2.5 1.5M5 4L2.5 6.5M19 4l2.5 2.5"/></svg>Alarm</button>
+    <button class="tb dt" data-cmd="markets" title="Märkte: Gewinner, Verlierer, Umsatz"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 20h18M5 16v-5M10 16V7M15 16v-8M20 16V4"/></svg>Märkte</button>
     <span class="vsep dt"></span>
     <button class="tb dt" data-cmd="undo" title="Rückgängig (⌘Z)" aria-label="Rückgängig"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
     <button class="tb dt" data-cmd="redo" title="Wiederholen (⇧⌘Z)" aria-label="Wiederholen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
@@ -301,7 +326,7 @@ svg{flex:none}
     <button class="tb" data-cmd="cfg" title="Chart-Einstellungen" aria-label="Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
     <button class="tb dt" data-cmd="shot" title="Screenshot" aria-label="Screenshot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a2 2 0 0 1 2-2h2l1.5-2h7L17 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
     <button class="tb dt" data-cmd="full" title="Vollbild" aria-label="Vollbild"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-    <button class="tb mb" data-cmd="list" aria-label="Watchlist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
+    
   </header>
 
   <nav id="tools" aria-label="Zeichenwerkzeuge"></nav>
@@ -332,6 +357,14 @@ svg{flex:none}
     <button class="tb" data-cmd="log" title="Logarithmische Skala">log</button>
     <button class="tb" data-cmd="auto" title="Skala automatisch anpassen">auto</button>
   </footer>
+
+  <nav id="tabs" class="mb" aria-label="Bereiche">
+    <button data-tabn="watch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8L12 16.9l-5.3 2.7 1-5.8-4.2-4.1 5.9-.9z"/></svg>Watchlist</button>
+    <button data-tabn="chart" aria-current="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 3v4M7 15v6M17 3v6M17 17v4"/><rect x="4.5" y="7" width="5" height="8" rx="1"/><rect x="14.5" y="9" width="5" height="8" rx="1" fill="currentColor"/></svg>Chart</button>
+    <button data-tabn="markets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18"/><path d="M6 16v-5M11 16V7M16 16v-8M21 16V4" transform="translate(-1 0)"/></svg>Märkte</button>
+    <button data-tabn="alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="7"/><path d="M12 9.5V13l2.5 1.5M5 4L2.5 6.5M19 4l2.5 2.5"/></svg>Alarme<span class="badge" id="alBadge" hidden></span></button>
+    <button data-tabn="menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Menü</button>
+  </nav>
 
   <aside id="side" aria-label="Watchlist">
     <div class="sideHead"><h3>Watchlist</h3><input id="q" type="search" placeholder="Symbol suchen" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false"><button id="closeSide" class="mb">Fertig</button></div>
@@ -377,6 +410,21 @@ svg{flex:none}
   <div class="sheet" role="dialog" aria-label="Alarme">
     <h2>Alarm erstellen <button class="x" data-close="alr">Schließen</button></h2>
     <div class="sbody" id="alrBody"></div>
+  </div>
+</div>
+
+<div id="mk" class="dlg" hidden>
+  <div class="sheet wide" role="dialog" aria-label="Märkte" style="height:88vh">
+    <h2>Märkte <button class="x" data-close="mk">Schließen</button></h2>
+    <div class="mhead" id="mkTabs"></div>
+    <div class="sbody" id="mkList"></div>
+  </div>
+</div>
+
+<div id="menu" class="dlg" hidden>
+  <div class="sheet" role="dialog" aria-label="Menü">
+    <h2>Menü <button class="x" data-close="menu">Schließen</button></h2>
+    <div class="sbody menu" id="menuBody"></div>
   </div>
 </div>
 

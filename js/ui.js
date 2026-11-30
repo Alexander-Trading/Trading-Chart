@@ -57,6 +57,7 @@ document.addEventListener('click', e => {
   const rb = e.target.closest('[data-range]');
   if (rb) { const r = RANGES.find(x => x[0] === rb.dataset.range); if (r[1] === S.tf && chart && B.length) applyRange(r[2]); else setTf(r[1], r[2]); return; }
   const b = e.target.closest('[data-cmd]'); if (!b || b.disabled) return;
+  if (b.closest('#menu')) { $('menu').hidden = true; if (b.dataset.cmd === 'pen') { const pb = $('penBtn'); cmd('pen', pb); return; } }
   cmd(b.dataset.cmd, b);
 });
 function cmd(c, btn) {
@@ -64,6 +65,8 @@ function cmd(c, btn) {
     case 'tf': openPop(btn, tfMenu(), 'tf'); break;
     case 'type': openPop(btn, CTYPES.map(([k, l, ic]) => `<button class="pi" data-ctype="${k}" aria-current="${k === S.ctype}">${ic}<span>${l}</span></button>`).join(''), 'type'); break;
     case 'ind': openAdd(); break;
+    case 'markets': openMarkets(); break;
+    case 'theme': S.cfg.theme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'; saveCfg(); applyTheme(); if (B.length) build(); break;
     case 'alert': openAlerts(); break;
     case 'undo': undo(); break;
     case 'redo': redo(); break;
@@ -307,7 +310,7 @@ $('alrBody').addEventListener('click', e => {
   const p = parseFloat(String($('alP').value).replace(',', '.')); if (!isFinite(p) || p <= 0) { $('alP').focus(); return; }
   const last = B.length ? B[B.length - 1].close : PX[S.sym] ? PX[S.sym].c : null;
   S.alerts.push({ id: Date.now(), sym: S.sym, cond: $('alC').value, p, msg: $('alM').value.trim(), done: false, last });
-  store.set('alerts', S.alerts); redraw(); connect();
+  store.set('alerts', S.alerts); redraw(); connect(); syncTabs();
   try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); } catch (x) {}
   if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
   toast('Alarm erstellt', `${split(S.sym).join('/')} ${COND.find(c => c[0] === $('alC').value)[1]} ${fmt(p)}`);
@@ -324,7 +327,7 @@ function checkAlerts(sym, price) {
     if ((a.cond === 'up' && upX) || (a.cond === 'down' && dnX) || (a.cond === 'cross' && (upX || dnX))) { a.done = true; a.hit = Date.now(); hit = true; fire(a, price); }
   }
   if (hit || Date.now() - alertSave > 30000) { alertSave = Date.now(); store.set('alerts', S.alerts); }
-  if (hit) { redraw(); connect(); }
+  if (hit) { redraw(); connect(); syncTabs(); }
 }
 function fire(a, price) {
   const [b, q] = split(a.sym), title = `Alarm: ${b}/${q} ${COND.find(c => c[0] === a.cond)[1]} ${fmt(a.p, META[a.sym] ? META[a.sym].d : P)}`;
@@ -341,6 +344,61 @@ function fire(a, price) {
     }
   } catch (e) {}
 }
+
+/* ---------- Märkte (Gewinner, Verlierer, Umsatz) ---------- */
+const MK = [['gain', 'Top-Gewinner'], ['lose', 'Top-Verlierer'], ['vol', 'Höchster Umsatz'], ['range', 'Größte Spanne']];
+let mkTab = 'gain', mkQ = 'USDT';
+function openMarkets() { renderMarkets(); $('mk').hidden = false; loadAll().then(renderMarkets).catch(() => { $('mkList').innerHTML = '<div class="empty">Marktdaten gerade nicht abrufbar.</div>'; }); }
+function renderMarkets() {
+  $('mkTabs').innerHTML = MK.map(([k, l]) => `<button class="chip" data-mk="${k}" aria-pressed="${k === mkTab}">${l}</button>`).join('')
+    + '<span class="vsep"></span>' + ['USDT', 'USDC', 'EUR', 'BTC'].map(q => `<button class="chip" data-mkq="${q}" aria-pressed="${q === mkQ}">${q}</button>`).join('');
+  if (!ALL) { $('mkList').innerHTML = '<div class="empty">Lade Marktdaten …</div>'; return; }
+  const ch = s => { const t = PX[s]; return t && t.o ? (t.c / t.o - 1) * 100 : 0; }, rg = s => { const t = PX[s]; return t && t.l ? (t.h / t.l - 1) * 100 : 0; };
+  // nur liquide Paare: die 250 umsatzstärksten je Gegenwährung
+  let list = ALL.filter(t => t.q === mkQ && PX[t.s]).sort((a, b) => b.v - a.v).slice(0, 250);
+  list = list.sort((a, b) => mkTab === 'gain' ? ch(b.s) - ch(a.s) : mkTab === 'lose' ? ch(a.s) - ch(b.s) : mkTab === 'range' ? rg(b.s) - rg(a.s) : b.v - a.v).slice(0, 60);
+  $('mkList').innerHTML = list.length ? list.map((t, i) => {
+    const px = PX[t.s], c = ch(t.s), d = META[t.s] && META[t.s].d != null ? META[t.s].d : guessDec(px.c);
+    return `<div class="mrow" role="button" tabindex="0" data-s="${esc(t.s)}"><span class="rk">${i + 1}</span>
+      <span class="n">${coinDot(t.b)}<span>${esc(t.b)}<small>${esc(t.q)}</small><span class="sub">${mkTab === 'range' ? 'Spanne ' + fmt(rg(t.s), 1) + ' %' : 'Umsatz ' + cf.format(t.v)}</span></span></span>
+      <span class="v num">${fmt(px.c, d)}</span><span class="c num" style="background:${c >= 0 ? 'var(--up)' : 'var(--down)'}">${pf.format(c)} %</span></div>`;
+  }).join('') : '<div class="empty">Keine Paare gefunden.</div>';
+}
+$('mkTabs').addEventListener('click', e => {
+  const a = e.target.closest('[data-mk]'), q = e.target.closest('[data-mkq]');
+  if (a) mkTab = a.dataset.mk; if (q) mkQ = q.dataset.mkq; if (a || q) renderMarkets();
+});
+$('mkList').addEventListener('click', e => { const r = e.target.closest('[data-s]'); if (r) { $('mk').hidden = true; pick(r.dataset.s); } });
+
+/* ---------- Menü und Tab-Leiste (iPhone) ---------- */
+function openMenu() {
+  const it = (c, l, ic, sub = '') => `<button data-cmd="${c}">${ic}<span>${l}</span>${sub ? `<small>${sub}</small>` : ''}</button>`;
+  const I = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+  $('menuBody').innerHTML = it('ind', 'Indikatoren', '<span class="fx" style="width:22px;text-align:center">ƒx</span>', S.inds.length + ' aktiv')
+    + it('pen', 'Zeichenwerkzeuge', I('<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/>'), curDraws().length + ' Zeichnungen')
+    + it('alert', 'Alarme', I('<circle cx="12" cy="13" r="7"/><path d="M12 9.5V13l2.5 1.5"/>'), S.alerts.filter(a => !a.done).length + ' aktiv')
+    + it('markets', 'Märkte', I('<path d="M3 20h18M5 16v-5M10 16V7M15 16v-8M20 16V4"/>'))
+    + it('cfg', 'Chart-Einstellungen', I('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'))
+    + it('theme', document.documentElement.dataset.theme === 'light' ? 'Dunkles Design' : 'Helles Design', I('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'))
+    + it('shot', 'Screenshot teilen', I('<path d="M3 8a2 2 0 0 1 2-2h2l1.5-2h7L17 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/>'))
+    + `<div class="ver" style="padding:14px 18px">Chartwerk · Version ${VERSION} · ${Object.keys(CAT).length} Indikatoren · Kurse: Binance</div>`;
+  $('menu').hidden = false;
+}
+$('tabs').addEventListener('click', e => {
+  const b = e.target.closest('[data-tabn]'); if (!b) return;
+  const n = b.dataset.tabn;
+  ['mk', 'alr', 'menu', 'add', 'cfg'].forEach(id => $(id).hidden = true);
+  if (n !== 'watch') closeSide();
+  if (n === 'watch') openSide(); else if (n === 'markets') openMarkets(); else if (n === 'alerts') openAlerts(); else if (n === 'menu') openMenu();
+  syncTabs();
+});
+function syncTabs() {
+  const cur = $('side').classList.contains('open') ? 'watch' : !$('mk').hidden ? 'markets' : !$('alr').hidden ? 'alerts' : !$('menu').hidden ? 'menu' : 'chart';
+  document.querySelectorAll('#tabs [data-tabn]').forEach(b => b.setAttribute('aria-current', b.dataset.tabn === cur));
+  const n = S.alerts.filter(a => !a.done).length, bd = $('alBadge'); bd.hidden = !n; bd.textContent = n;
+}
+const tabObs = new MutationObserver(syncTabs);
+['mk', 'alr', 'menu', 'side'].forEach(id => tabObs.observe($(id), { attributes: true, attributeFilter: ['hidden', 'class'] }));
 
 /* ---------- Screenshot ---------- */
 async function screenshot() {
@@ -363,14 +421,14 @@ async function screenshot() {
 /* ---------- Dialoge schließen, Tastenkürzel, Uhr ---------- */
 document.addEventListener('click', e => {
   const c = e.target.closest('[data-close]'); if (c) { $(c.dataset.close).hidden = true; if (c.dataset.close === 'txt') setTool(null); return; }
-  for (const id of ['add', 'cfg', 'alr']) if (e.target === $(id)) $(id).hidden = true;
+  for (const id of ['add', 'cfg', 'alr', 'mk', 'menu']) if (e.target === $(id)) $(id).hidden = true;
   if (e.target === $('set')) closeSettings(false);
 });
 const typing = () => /INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || '');
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     if (!$('set').hidden) closeSettings(false);
-    ['add', 'cfg', 'alr', 'txt'].forEach(id => $(id).hidden = true); closePop(); closeFly(); setTool(null); selectDraw(null); return;
+    ['add', 'cfg', 'alr', 'txt', 'mk', 'menu'].forEach(id => $(id).hidden = true); closePop(); closeFly(); setTool(null); selectDraw(null); return;
   }
   if (typing()) return;
   const mod = e.metaKey || e.ctrlKey;
@@ -407,6 +465,6 @@ window.addEventListener('resize', () => { const d = window.innerWidth >= 900; if
 
 /* ---------- Start ---------- */
 $('ver').textContent = 'Chartwerk · Version ' + VERSION + ' · ' + Object.keys(CAT).length + ' Indikatoren';
-applyTheme(); renderBar(); renderTools(); undoState(); clock(); head();
+applyTheme(); renderBar(); renderTools(); undoState(); clock(); head(); syncTabs();
 load(); loadWatchPx(); renderList(); renderDetails();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
