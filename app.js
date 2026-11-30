@@ -1,7 +1,7 @@
 /* Chartwerk – eigene Chart-App. Kurse: Binance öffentliche Marktdaten. Charts: TradingView Lightweight Charts (Apache 2.0). */
 {
 const LC = window.LightweightCharts;
-const VERSION = '2026-11-30.1';
+const VERSION = '2026-11-30.2';
 const API = ['https://data-api.binance.vision', 'https://api.binance.com'];
 const WSS = ['wss://data-stream.binance.vision', 'wss://stream.binance.com:9443'];
 const TFS = [['1m', '1m'], ['5m', '5m'], ['15m', '15m'], ['1h', '1h'], ['4h', '4h'], ['1d', '1T'], ['1w', '1W'], ['1M', '1M']];
@@ -10,61 +10,90 @@ const FILTERS = ['Alle', 'USDT', 'USDC', 'EUR', 'BTC'];
 const MAX_BARS = 20000;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clone = o => JSON.parse(JSON.stringify(o));
 
 /* ---------- Speicher ---------- */
 const store = {
   get(k, d) { try { const v = localStorage.getItem('cw.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('cw.' + k, JSON.stringify(v)); } catch (e) {} }
 };
-const DEF_IND = {
-  vol: true,
-  mas: [
-    { on: true, type: 'EMA', n: 20, c: '#f5a524' },
-    { on: true, type: 'SMA', n: 50, c: '#2f7cf6' },
-    { on: true, type: 'SMA', n: 200, c: '#b05be8' },
-    { on: false, type: 'EMA', n: 9, c: '#18b5c9' }
-  ],
-  bb: { on: false, n: 20, k: 2 },
-  rsi: { on: true, n: 14 },
-  macd: { on: false, f: 12, s: 26, g: 9 }
+
+/* ---------- Indikator-Katalog ---------- */
+// p: [Schlüssel, Bezeichnung, Standard, min, max, Schritt]   c: [Schlüssel, Bezeichnung, Standardfarbe]
+const CAT = {
+  SMA: { name: 'Gleitender Durchschnitt (SMA)', short: 'SMA', desc: 'Einfacher Durchschnitt der Schlusskurse', p: [['n', 'Länge', 20, 1, 1000, 1]], c: [['l', 'Linie', '#2f7cf6']] },
+  EMA: { name: 'Exponentieller Durchschnitt (EMA)', short: 'EMA', desc: 'Gewichtet jüngere Kurse stärker', p: [['n', 'Länge', 20, 1, 1000, 1]], c: [['l', 'Linie', '#f5a524']] },
+  WMA: { name: 'Gewichteter Durchschnitt (WMA)', short: 'WMA', desc: 'Linear gewichteter Durchschnitt', p: [['n', 'Länge', 20, 1, 1000, 1]], c: [['l', 'Linie', '#18b5c9']] },
+  BB: { name: 'Bollinger-Bänder', short: 'BB', desc: 'Durchschnitt ± Standardabweichung', p: [['n', 'Länge', 20, 2, 500, 1], ['k', 'Multiplikator', 2, 0.1, 10, 0.1]], c: [['m', 'Basis', '#e0913a'], ['u', 'Oberes Band', '#2f7cf6'], ['d', 'Unteres Band', '#2f7cf6']] },
+  VOL: { name: 'Volumen', short: 'Vol', desc: 'Handelsvolumen je Kerze', p: [], c: [['up', 'Steigend', '#14a37f'], ['dn', 'Fallend', '#e5484d']] },
+  RSI: { name: 'Relative Strength Index (RSI)', short: 'RSI', pane: true, desc: 'Momentum zwischen 0 und 100', p: [['n', 'Länge', 14, 2, 500, 1], ['ob', 'Überkauft', 70, 50, 100, 1], ['os', 'Überverkauft', 30, 0, 50, 1]], c: [['l', 'Linie', '#b05be8']] },
+  MACD: { name: 'MACD', short: 'MACD', pane: true, desc: 'Trendfolge aus zwei EMAs mit Signallinie', p: [['f', 'Schnell', 12, 1, 200, 1], ['s', 'Langsam', 26, 2, 400, 1], ['g', 'Signal', 9, 1, 100, 1]], c: [['m', 'MACD', '#2f7cf6'], ['s', 'Signal', '#f5a524'], ['hu', 'Histogramm +', '#14a37f'], ['hd', 'Histogramm −', '#e5484d']] },
+  STOCH: { name: 'Stochastik', short: 'Stoch', pane: true, desc: 'Lage des Kurses in der Spanne der letzten Kerzen', p: [['n', '%K-Länge', 14, 1, 200, 1], ['sm', '%K-Glättung', 1, 1, 50, 1], ['d', '%D-Länge', 3, 1, 50, 1]], c: [['k', '%K', '#2f7cf6'], ['d', '%D', '#f5a524']] },
+  ATR: { name: 'Average True Range (ATR)', short: 'ATR', pane: true, desc: 'Durchschnittliche Schwankungsbreite', p: [['n', 'Länge', 14, 1, 500, 1]], c: [['l', 'Linie', '#e5484d']] }
 };
-function loadInd() {
-  const s = store.get('ind', null), d = JSON.parse(JSON.stringify(DEF_IND));
-  if (!s) return d;
+let nextId = 1;
+function mkInd(t, over = {}) {
+  const C = CAT[t], o = { id: nextId++, t, p: {}, c: {}, w: 2, hide: false };
+  C.p.forEach(([k, , d]) => o.p[k] = d);
+  C.c.forEach(([k, , d]) => o.c[k] = d);
+  if (over.p) Object.assign(o.p, over.p);
+  if (over.c) Object.assign(o.c, over.c);
+  return o;
+}
+function defaultInds() {
+  return [mkInd('EMA'), mkInd('SMA', { p: { n: 50 } }), mkInd('SMA', { p: { n: 200 }, c: { l: '#b05be8' } }), mkInd('VOL'), mkInd('RSI')];
+}
+function loadInds() {
+  const s = store.get('inds', null);
+  if (Array.isArray(s)) {
+    const out = s.filter(x => x && CAT[x.t]).map(x => {
+      const o = mkInd(x.t, { p: x.p, c: x.c });
+      o.w = [1, 2, 3, 4].includes(x.w) ? x.w : 2; o.hide = !!x.hide; return o;
+    });
+    return out;
+  }
+  // Übernahme der Einstellungen aus Version 1
+  const old = store.get('ind', null);
+  if (!old) return defaultInds();
   try {
-    d.vol = s.vol !== false;
-    if (Array.isArray(s.mas)) s.mas.slice(0, 4).forEach((m, i) => Object.assign(d.mas[i], m, { c: d.mas[i].c }));
-    Object.assign(d.bb, s.bb); Object.assign(d.rsi, s.rsi); Object.assign(d.macd, s.macd);
-  } catch (e) {}
-  return d;
+    const out = [];
+    (old.mas || []).forEach(m => { if (m.on) out.push(mkInd(m.type === 'EMA' ? 'EMA' : 'SMA', { p: { n: m.n }, c: { l: m.c } })); });
+    if (old.bb && old.bb.on) out.push(mkInd('BB', { p: { n: old.bb.n } }));
+    if (old.vol !== false) out.push(mkInd('VOL'));
+    if (old.rsi && old.rsi.on) out.push(mkInd('RSI', { p: { n: old.rsi.n } }));
+    if (old.macd && old.macd.on) out.push(mkInd('MACD'));
+    return out;
+  } catch (e) { return defaultInds(); }
 }
 const S = {
   sym: store.get('sym', 'BTCUSDT'),
   tf: store.get('tf', '1h'),
-  ind: loadInd(),
+  inds: loadInds(),
   watch: store.get('watch', ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'BNBUSDT']),
   lines: store.get('lines', {}),
   filter: store.get('filter', 'USDT')
 };
 if (!TFS.some(t => t[0] === S.tf)) S.tf = '1h';
+const saveInds = () => store.set('inds', S.inds.map(({ t, p, c, w, hide }) => ({ t, p, c, w, hide })));
 
 /* ---------- Format ---------- */
 let P = 2; // Nachkommastellen des aktuellen Symbols
 const nf = {};
 function fmt(v, d = P) {
   if (v == null || !isFinite(v)) return '–';
-  const k = d; nf[k] = nf[k] || new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
-  return nf[k].format(v);
+  nf[d] = nf[d] || new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
+  return nf[d].format(v);
 }
 const cf = new Intl.NumberFormat('de-DE', { notation: 'compact', maximumFractionDigits: 2 });
 const pf = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'always' });
 function guessDec(p) { return p >= 10 ? 2 : p >= 1 ? 4 : p >= 0.01 ? 5 : p >= 0.0001 ? 7 : 8; }
+const META = store.get('meta', {});
 function split(sym) {
   const m = META[sym]; if (m) return [m.b, m.q];
   for (const q of QUOTES) if (sym.endsWith(q) && sym.length > q.length) return [sym.slice(0, -q.length), q];
   return [sym, ''];
 }
-const META = store.get('meta', {});
+const numStr = v => String(v).replace('.', ',');
 
 /* ---------- Netzwerk ---------- */
 let apiIdx = 0;
@@ -98,40 +127,56 @@ async function klines(sym, tf, endTime) {
   return fixTimes(d.map(k => mkBar(k[0], k[1], k[2], k[3], k[4], k[5])));
 }
 
-/* ---------- Indikatoren ---------- */
-function sma(v, n) {
+/* ---------- Berechnung ---------- */
+// Wendet fn auf den Teil ab dem ersten gültigen Wert an (für verkettete Indikatoren).
+function from1(v, fn) {
+  const s = v.findIndex(x => x != null); const o = new Array(v.length).fill(null);
+  if (s < 0) return o; const r = fn(v.slice(s));
+  for (let i = 0; i < r.length; i++) o[s + i] = r[i];
+  return o;
+}
+function sma0(v, n) {
   const o = new Array(v.length).fill(null); let s = 0;
   for (let i = 0; i < v.length; i++) { s += v[i]; if (i >= n) s -= v[i - n]; if (i >= n - 1) o[i] = s / n; }
   return o;
 }
+const sma = (v, n) => from1(v, x => sma0(x, n));
 function ema(v, n) {
-  const o = new Array(v.length).fill(null), k = 2 / (n + 1);
-  let start = v.findIndex(x => x != null); if (start < 0) return o;
-  if (v.length - start < n) return o;
-  let s = 0; for (let i = start; i < start + n; i++) s += v[i];
-  let e = s / n; o[start + n - 1] = e;
-  for (let i = start + n; i < v.length; i++) { e = v[i] * k + e * (1 - k); o[i] = e; }
+  return from1(v, x => {
+    const o = new Array(x.length).fill(null), k = 2 / (n + 1); if (x.length < n) return o;
+    let s = 0; for (let i = 0; i < n; i++) s += x[i];
+    let e = s / n; o[n - 1] = e;
+    for (let i = n; i < x.length; i++) { e = x[i] * k + e * (1 - k); o[i] = e; }
+    return o;
+  });
+}
+function wma(v, n) {
+  const o = new Array(v.length).fill(null), den = n * (n + 1) / 2;
+  for (let i = n - 1; i < v.length; i++) { let s = 0; for (let j = 0; j < n; j++) s += v[i - j] * (n - j); o[i] = s / den; }
+  return o;
+}
+function rma(x, n) { // Wilder-Glättung
+  const o = new Array(x.length).fill(null); if (x.length < n) return o;
+  let s = 0; for (let i = 0; i < n; i++) s += x[i];
+  let r = s / n; o[n - 1] = r;
+  for (let i = n; i < x.length; i++) { r = (r * (n - 1) + x[i]) / n; o[i] = r; }
   return o;
 }
 function rsi(v, n) {
   const o = new Array(v.length).fill(null); if (v.length <= n) return o;
-  let g = 0, l = 0;
-  for (let i = 1; i <= n; i++) { const d = v[i] - v[i - 1]; if (d > 0) g += d; else l -= d; }
-  g /= n; l /= n; o[n] = l === 0 ? 100 : 100 - 100 / (1 + g / l);
-  for (let i = n + 1; i < v.length; i++) {
-    const d = v[i] - v[i - 1];
-    g = (g * (n - 1) + Math.max(d, 0)) / n; l = (l * (n - 1) + Math.max(-d, 0)) / n;
-    o[i] = l === 0 ? 100 : 100 - 100 / (1 + g / l);
-  }
+  const up = [], dn = [];
+  for (let i = 1; i < v.length; i++) { const d = v[i] - v[i - 1]; up.push(Math.max(d, 0)); dn.push(Math.max(-d, 0)); }
+  const a = rma(up, n), b = rma(dn, n);
+  for (let i = 0; i < a.length; i++) if (a[i] != null) o[i + 1] = b[i] === 0 ? 100 : 100 - 100 / (1 + a[i] / b[i]);
   return o;
 }
-function bb(v, n, k) {
-  const m = sma(v, n), u = new Array(v.length).fill(null), lo = new Array(v.length).fill(null);
+function bbands(v, n, k) {
+  const m = sma0(v, n), u = new Array(v.length).fill(null), d = new Array(v.length).fill(null);
   for (let i = n - 1; i < v.length; i++) {
     let s = 0; for (let j = i - n + 1; j <= i; j++) s += (v[j] - m[i]) ** 2;
-    const sd = Math.sqrt(s / n); u[i] = m[i] + k * sd; lo[i] = m[i] - k * sd;
+    const sd = Math.sqrt(s / n); u[i] = m[i] + k * sd; d[i] = m[i] - k * sd;
   }
-  return [u, m, lo];
+  return { m, u, d };
 }
 function macd(v, f, s, g) {
   const a = ema(v, f), b = ema(v, s);
@@ -139,29 +184,57 @@ function macd(v, f, s, g) {
   const sig = ema(m, g);
   return { m, s: sig, h: m.map((x, i) => x != null && sig[i] != null ? x - sig[i] : null) };
 }
-const clampN = (x, lo, hi, d) => { x = Math.round(+x); return isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
-function calc() {
-  const c = B.map(b => b.close), I = S.ind, r = {};
-  r.ma = I.mas.map(m => m.on ? (m.type === 'EMA' ? ema(c, m.n) : sma(c, m.n)) : null);
-  r.bb = I.bb.on ? bb(c, I.bb.n, I.bb.k) : null;
-  r.rsi = I.rsi.on ? rsi(c, I.rsi.n) : null;
-  r.macd = I.macd.on ? macd(c, I.macd.f, I.macd.s, I.macd.g) : null;
-  return r;
+function stoch(bars, n, sm, d) {
+  const raw = bars.map((b, i) => {
+    if (i < n - 1) return null;
+    let hh = -Infinity, ll = Infinity;
+    for (let j = i - n + 1; j <= i; j++) { if (bars[j].high > hh) hh = bars[j].high; if (bars[j].low < ll) ll = bars[j].low; }
+    return hh === ll ? 50 : 100 * (b.close - ll) / (hh - ll);
+  });
+  const k = sma(raw, sm);
+  return { k, d: sma(k, d) };
+}
+function atr(bars, n) {
+  const tr = bars.map((b, i) => i ? Math.max(b.high - b.low, Math.abs(b.high - bars[i - 1].close), Math.abs(b.low - bars[i - 1].close)) : b.high - b.low);
+  return rma(tr, n);
+}
+function compute(x) {
+  const c = B.map(b => b.close), p = x.p;
+  switch (x.t) {
+    case 'SMA': return { l: sma0(c, p.n) };
+    case 'EMA': return { l: ema(c, p.n) };
+    case 'WMA': return { l: wma(c, p.n) };
+    case 'BB': return bbands(c, p.n, p.k);
+    case 'VOL': return {};
+    case 'RSI': return { l: rsi(c, p.n) };
+    case 'MACD': return macd(c, p.f, p.s, p.g);
+    case 'STOCH': return stoch(B, p.n, p.sm, p.d);
+    case 'ATR': return { l: atr(B, p.n) };
+  }
+  return {};
+}
+function label(x) {
+  const C = CAT[x.t];
+  return [C.short].concat(C.p.filter(q => !['ob', 'os'].includes(q[0])).map(q => numStr(x.p[q[0]]))).join(' ');
 }
 
 /* ---------- Chart ---------- */
-let B = [], idx = new Map(), chart = null, cs = null, vs = null, ser = [], R = null;
+let B = [], idx = new Map(), chart = null, cs = null;
 let loadingMore = false, noMore = false, loadSeq = 0, drawMode = false, hovering = false, priceLines = [];
+let hoverIdx = null, selId = null, selLine = null, paneRO = null;
 const probe = document.createElement('span'); probe.style.display = 'none'; document.body.appendChild(probe);
 function tc(v) { probe.style.color = `var(${v})`; return getComputedStyle(probe).color; }
 const UP = '#14a37f', DOWN = '#e5484d';
-function volPt(b) { return { time: b.time, value: b.volume, color: b.close >= b.open ? 'rgba(20,163,127,.35)' : 'rgba(229,72,77,.35)' }; }
-const line = (arr, i) => arr[i] == null ? { time: B[i].time } : { time: B[i].time, value: arr[i] };
+function rgba(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; }
+const priceFmt = (d = P) => ({ type: 'custom', minMove: 10 ** -d, formatter: v => fmt(v, d) });
+const pctFmt = { type: 'price', precision: 2, minMove: 0.01 };
 
 function build() {
   const range = chart ? chart.timeScale().getVisibleLogicalRange() : null;
   if (chart) { chart.remove(); chart = null; }
-  const el = $('chart'), grid = tc('--line'), I = S.ind;
+  if (paneRO) { paneRO.disconnect(); paneRO = null; }
+  const el = $('chart'), grid = tc('--line');
+  const volOn = S.inds.some(x => x.t === 'VOL' && !x.hide);
   chart = LC.createChart(el, {
     autoSize: true,
     layout: {
@@ -171,35 +244,47 @@ function build() {
     },
     grid: { vertLines: { color: grid }, horzLines: { color: grid } },
     crosshair: { mode: LC.CrosshairMode.Normal },
-    rightPriceScale: { borderColor: grid, scaleMargins: { top: 0.08, bottom: I.vol ? 0.2 : 0.08 } },
-    timeScale: { borderColor: grid, timeVisible: intraday(), secondsVisible: false, rightOffset: 6, minBarSpacing: 0.5, enableConflation: false },
+    rightPriceScale: { borderColor: grid, scaleMargins: { top: 0.08, bottom: volOn ? 0.2 : 0.08 } },
+    timeScale: { borderColor: grid, timeVisible: intraday(), secondsVisible: false, rightOffset: 6, minBarSpacing: 0.5 },
     localization: { locale: 'de-DE', dateFormat: 'dd.MM.yy' },
     handleScale: { axisPressedMouseMove: { time: true, price: true } }
   });
   cs = chart.addSeries(LC.CandlestickSeries, {
-    upColor: UP, downColor: DOWN, wickUpColor: UP, wickDownColor: DOWN, borderVisible: false,
-    priceFormat: { type: 'custom', minMove: 10 ** -P, formatter: p => fmt(p) }
+    upColor: UP, downColor: DOWN, wickUpColor: UP, wickDownColor: DOWN, borderVisible: false, priceFormat: priceFmt()
   });
-  vs = null; ser = [];
-  if (I.vol) {
-    vs = chart.addSeries(LC.HistogramSeries, { priceScaleId: 'vol', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false });
-    chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
-  }
-  const lo = (color, w = 2, extra = {}) => Object.assign({ color, lineWidth: w, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false, priceFormat: { type: 'custom', minMove: 10 ** -P, formatter: p => fmt(p) } }, extra);
-  I.mas.forEach((m, i) => { if (m.on) ser.push({ k: 'ma', i, s: chart.addSeries(LC.LineSeries, lo(m.c)) }); });
-  if (I.bb.on) ['u', 'm', 'l'].forEach((p, i) => ser.push({ k: 'bb', i, s: chart.addSeries(LC.LineSeries, lo(i === 1 ? 'rgba(126,138,160,.9)' : 'rgba(126,138,160,.65)', 1, i === 1 ? { lineStyle: 2 } : {})) }));
   let pane = 1;
-  if (I.rsi.on) {
-    const s = chart.addSeries(LC.LineSeries, { color: '#b05be8', lineWidth: 2, priceLineVisible: false, crosshairMarkerVisible: false, priceFormat: { type: 'price', precision: 1, minMove: 0.1 } }, pane);
-    [70, 30].forEach(p => s.createPriceLine({ price: p, color: tc('--faint'), lineWidth: 1, lineStyle: 2, axisLabelVisible: false }));
-    ser.push({ k: 'rsi', s }); pane++;
-  }
-  if (I.macd.on) {
-    const pfm = { type: 'custom', minMove: 10 ** -(P + 2), formatter: p => fmt(p, Math.min(P + 2, 8)) };
-    ser.push({ k: 'mh', s: chart.addSeries(LC.HistogramSeries, { priceLineVisible: false, lastValueVisible: false, priceFormat: pfm }, pane) });
-    ser.push({ k: 'mm', s: chart.addSeries(LC.LineSeries, { color: '#2f7cf6', lineWidth: 2, priceLineVisible: false, crosshairMarkerVisible: false, priceFormat: pfm }, pane) });
-    ser.push({ k: 'ms', s: chart.addSeries(LC.LineSeries, { color: '#f5a524', lineWidth: 2, priceLineVisible: false, crosshairMarkerVisible: false, priceFormat: pfm }, pane) });
-    pane++;
+  for (const x of S.inds) {
+    const C = CAT[x.t], pi = C.pane ? pane++ : 0, vis = !x.hide;
+    const L = (color, pfm, extra = {}) => chart.addSeries(LC.LineSeries, Object.assign({
+      color, lineWidth: x.w, visible: vis, lastValueVisible: !!C.pane, priceLineVisible: false, crosshairMarkerVisible: false, priceFormat: pfm
+    }, extra), pi);
+    x.s = []; x.pane = pi;
+    switch (x.t) {
+      case 'SMA': case 'EMA': case 'WMA': x.s.push(['l', L(x.c.l, priceFmt())]); break;
+      case 'BB':
+        x.s.push(['u', L(x.c.u, priceFmt(), { lineWidth: 1 })], ['m', L(x.c.m, priceFmt(), { lineWidth: 1 })], ['d', L(x.c.d, priceFmt(), { lineWidth: 1 })]); break;
+      case 'VOL': {
+        const s = chart.addSeries(LC.HistogramSeries, { priceScaleId: 'vol', visible: vis, priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false }, 0);
+        chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+        x.s.push(['v', s]); break;
+      }
+      case 'RSI': {
+        const s = L(x.c.l, pctFmt);
+        [x.p.ob, x.p.os].forEach(p => s.createPriceLine({ price: p, color: tc('--faint'), lineWidth: 1, lineStyle: 2, axisLabelVisible: false }));
+        x.s.push(['l', s]); break;
+      }
+      case 'MACD': {
+        const pfm = priceFmt(Math.min(P + 2, 8));
+        x.s.push(['h', chart.addSeries(LC.HistogramSeries, { visible: vis, priceLineVisible: false, lastValueVisible: false, priceFormat: pfm }, pi)]);
+        x.s.push(['m', L(x.c.m, pfm)], ['s', L(x.c.s, pfm)]); break;
+      }
+      case 'STOCH': {
+        const k = L(x.c.k, pctFmt);
+        [80, 20].forEach(p => k.createPriceLine({ price: p, color: tc('--faint'), lineWidth: 1, lineStyle: 2, axisLabelVisible: false }));
+        x.s.push(['k', k], ['d', L(x.c.d, pctFmt)]); break;
+      }
+      case 'ATR': x.s.push(['l', L(x.c.l, priceFmt())]); break;
+    }
   }
   const ps = chart.panes();
   if (ps.length > 1) { ps[0].setStretchFactor(ps.length > 2 ? 2.6 : 3); for (let i = 1; i < ps.length; i++) ps[i].setStretchFactor(1); }
@@ -211,29 +296,30 @@ function build() {
   drawLines();
   if (range && B.length) chart.timeScale().setVisibleLogicalRange(range);
   else showRecent();
+  buildLegend();
+  paneRO = new ResizeObserver(placeLegends);
+  paneRO.observe($('chart'));
+  chart.panes().forEach(p => { const e = p.getHTMLElement(); if (e) paneRO.observe(e); });
+  requestAnimationFrame(placeLegends);
 }
 function showRecent() {
   if (!chart || !B.length) return;
   const n = window.innerWidth < 600 ? 90 : 160;
   chart.timeScale().setVisibleLogicalRange({ from: B.length - n, to: B.length + 6 });
 }
-function pt(x, i) {
-  switch (x.k) {
-    case 'ma': return line(R.ma[x.i], i);
-    case 'bb': return line(R.bb[x.i], i);
-    case 'rsi': return line(R.rsi, i);
-    case 'mm': return line(R.macd.m, i);
-    case 'ms': return line(R.macd.s, i);
-    case 'mh': { const v = R.macd.h[i]; return v == null ? { time: B[i].time } : { time: B[i].time, value: v, color: v >= 0 ? 'rgba(20,163,127,.6)' : 'rgba(229,72,77,.6)' }; }
-  }
+function pt(x, k, i) {
+  const b = B[i];
+  if (x.t === 'VOL') return { time: b.time, value: b.volume, color: rgba(b.close >= b.open ? x.c.up : x.c.dn, 0.4) };
+  const v = x.R[k] ? x.R[k][i] : null;
+  if (v == null) return { time: b.time };
+  if (x.t === 'MACD' && k === 'h') return { time: b.time, value: v, color: rgba(v >= 0 ? x.c.hu : x.c.hd, 0.6) };
+  return { time: b.time, value: v };
 }
 function setAll() {
   if (!chart) return;
   idx = new Map(B.map((b, i) => [b.time, i]));
-  R = calc();
   cs.setData(B);
-  if (vs) vs.setData(B.map(volPt));
-  for (const x of ser) x.s.setData(B.map((_, i) => pt(x, i)));
+  for (const x of S.inds) { x.R = compute(x); for (const [k, s] of x.s) s.setData(B.map((_, i) => pt(x, k, i))); }
   legend();
 }
 function tick(bar) {
@@ -243,9 +329,7 @@ function tick(bar) {
   else { if (bar.time <= last.time) bar.time = last.time + 1; B.push(bar); idx.set(bar.time, B.length - 1); }
   const i = B.length - 1;
   cs.update(bar);
-  if (vs) vs.update(volPt(bar));
-  R = calc();
-  for (const x of ser) x.s.update(pt(x, i));
+  for (const x of S.inds) { x.R = compute(x); for (const [k, s] of x.s) s.update(pt(x, k, i)); }
   head();
   if (!hovering) legend();
 }
@@ -273,28 +357,80 @@ async function loadMore() {
   } finally { loadingMore = false; }
 }
 
-/* ---------- Legende ---------- */
+/* ---------- Legende mit Auge, Zahnrad und X ---------- */
+const ICON = {
+  eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  eyeOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 5.6A10.6 10.6 0 0 1 12 5.5c6.4 0 10 6.5 10 6.5a17 17 0 0 1-3.1 3.9M6.6 6.6A16.5 16.5 0 0 0 2 12s3.6 6.5 10 6.5a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>',
+  gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'
+};
+function lrow(x) {
+  return `<div class="lrow${x.hide ? ' off' : ''}${selId === x.id ? ' sel' : ''}" data-id="${x.id}">
+    <button class="lname" data-act="sel">${esc(label(x))}</button><span class="lval num" data-v="${x.id}"></span>
+    <span class="lbtns"><button data-act="eye" aria-label="${x.hide ? 'Einblenden' : 'Ausblenden'}">${x.hide ? ICON.eyeOff : ICON.eye}</button><button data-act="set" aria-label="Einstellungen">${ICON.gear}</button><button data-act="del" aria-label="Entfernen">${ICON.x}</button></span></div>`;
+}
+function buildLegend() {
+  const [base, q] = split(S.sym), tf = TFS.find(t => t[0] === S.tf)[1];
+  $('legend').innerHTML = `<div class="row"><b>${esc(base)}/${esc(q)} · ${esc(tf)} · Binance</b></div><div class="row num" id="ohlc"></div>`
+    + S.inds.filter(x => !CAT[x.t].pane).map(lrow).join('');
+  $('paneLegends').innerHTML = S.inds.filter(x => CAT[x.t].pane).map(x => `<div class="plg" data-pane="${x.pane}">${lrow(x)}</div>`).join('');
+  legend(hoverIdx);
+  placeLegends();
+}
+function placeLegends() {
+  if (!chart) return;
+  const top = $('chartWrap').getBoundingClientRect().top, ps = chart.panes();
+  for (const d of $('paneLegends').children) {
+    const p = ps[+d.dataset.pane], e = p && p.getHTMLElement();
+    if (!e) { d.hidden = true; continue; }
+    d.hidden = false; d.style.top = (e.getBoundingClientRect().top - top + 4) + 'px';
+  }
+}
+function vals(x, i) {
+  const R = x.R || {}, v = k => R[k] ? R[k][i] : null, sp = (c, t) => `<span style="color:${c}">${t}</span>`;
+  switch (x.t) {
+    case 'SMA': case 'EMA': case 'WMA': return sp(x.c.l, fmt(v('l')));
+    case 'BB': return sp(x.c.m, fmt(v('m'))) + ' ' + sp(x.c.u, fmt(v('u'))) + ' ' + sp(x.c.d, fmt(v('d')));
+    case 'VOL': { const b = B[i]; return sp(b.close >= b.open ? x.c.up : x.c.dn, cf.format(b.volume)); }
+    case 'RSI': return sp(x.c.l, fmt(v('l'), 2));
+    case 'MACD': { const d = Math.min(P + 2, 8), h = v('h'); return sp(h != null && h < 0 ? x.c.hd : x.c.hu, fmt(h, d)) + ' ' + sp(x.c.m, fmt(v('m'), d)) + ' ' + sp(x.c.s, fmt(v('s'), d)); }
+    case 'STOCH': return sp(x.c.k, fmt(v('k'), 2)) + ' ' + sp(x.c.d, fmt(v('d'), 2));
+    case 'ATR': return sp(x.c.l, fmt(v('l')));
+  }
+  return '';
+}
 function onCross(p) {
   hovering = !!(p && p.time !== undefined && p.point);
-  legend(hovering ? idx.get(p.time) : undefined);
+  hoverIdx = hovering ? idx.get(p.time) : null;
+  legend(hoverIdx);
 }
 function legend(i) {
-  if (!B.length) { $('legend').innerHTML = ''; return; }
+  const o = $('ohlc');
+  if (!B.length || !o) { if (o) o.innerHTML = ''; return; }
   if (i == null || i < 0) i = B.length - 1;
   const b = B[i], prev = B[i - 1], ch = prev ? (b.close / prev.close - 1) * 100 : null;
   const cls = b.close >= b.open ? 'up' : 'down';
-  const [base, q] = split(S.sym), tf = TFS.find(t => t[0] === S.tf)[1];
-  const I = S.ind;
-  let h = `<div class="row"><b>${esc(base)}/${esc(q)} · ${esc(tf)}</b></div>`;
-  h += `<div class="row num">O <span class="${cls}">${fmt(b.open)}</span> H <span class="${cls}">${fmt(b.high)}</span> L <span class="${cls}">${fmt(b.low)}</span> C <span class="${cls}">${fmt(b.close)}</span>${ch == null ? '' : ` <span class="${ch >= 0 ? 'up' : 'down'}">${pf.format(ch)} %</span>`}</div>`;
-  const parts = [];
-  I.mas.forEach((m, k) => { if (m.on && R && R.ma[k]) parts.push(`<span style="color:${m.c}">${m.type} ${m.n} ${fmt(R.ma[k][i])}</span>`); });
-  if (I.bb.on && R && R.bb) parts.push(`<span>BB ${fmt(R.bb[2][i])} – ${fmt(R.bb[0][i])}</span>`);
-  if (I.vol) parts.push(`<span>Vol ${cf.format(b.volume)}</span>`);
-  if (I.rsi.on && R && R.rsi && R.rsi[i] != null) parts.push(`<span style="color:#b05be8">RSI ${fmt(R.rsi[i], 1)}</span>`);
-  if (I.macd.on && R && R.macd && R.macd.m[i] != null) parts.push(`<span>MACD <span style="color:#2f7cf6">${fmt(R.macd.m[i], Math.min(P + 2, 8))}</span> <span style="color:#f5a524">${fmt(R.macd.s[i], Math.min(P + 2, 8))}</span></span>`);
-  if (parts.length) h += `<div class="row num">${parts.join('')}</div>`;
-  $('legend').innerHTML = h;
+  o.innerHTML = `O <span class="${cls}">${fmt(b.open)}</span> H <span class="${cls}">${fmt(b.high)}</span> L <span class="${cls}">${fmt(b.low)}</span> C <span class="${cls}">${fmt(b.close)}</span>${ch == null ? '' : ` <span class="${ch >= 0 ? 'up' : 'down'}">${pf.format(ch)} %</span>`}`;
+  for (const x of S.inds) {
+    const e = document.querySelector(`[data-v="${x.id}"]`);
+    if (e) e.innerHTML = x.hide ? '' : vals(x, i);
+  }
+}
+function selectRow(id) {
+  selId = selId === id ? null : id;
+  document.querySelectorAll('.lrow').forEach(r => r.classList.toggle('sel', +r.dataset.id === selId));
+}
+function onLegendClick(e) {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const row = b.closest('.lrow'), id = +row.dataset.id, x = S.inds.find(y => y.id === id); if (!x) return;
+  e.stopPropagation();
+  const act = b.dataset.act;
+  if (act === 'sel') return selectRow(id);
+  if (act === 'eye') {
+    x.hide = !x.hide; saveInds();
+    if (x.t === 'VOL') build(); else { x.s.forEach(([, s]) => s.applyOptions({ visible: !x.hide })); buildLegend(); }
+  } else if (act === 'set') openSettings(x);
+  else if (act === 'del') { S.inds = S.inds.filter(y => y !== x); selId = null; saveInds(); build(); }
 }
 
 /* ---------- Horizontale Linien ---------- */
@@ -303,17 +439,39 @@ function drawLines() {
   for (const p of (S.lines[S.sym] || [])) priceLines.push(cs.createPriceLine({ price: p, color: '#2f7cf6', lineWidth: 1, lineStyle: 0, axisLabelVisible: true, title: '' }));
 }
 function setDraw(on) {
-  drawMode = on; $('drawBtn').setAttribute('aria-pressed', on); $('hint').hidden = !on;
+  drawMode = on; const d = $('drawBtn'); if (d) d.setAttribute('aria-pressed', on); $('hint').hidden = !on;
+  if (on) hideLineBar();
 }
 function onClick(p) {
-  if (!drawMode || !p || !p.point || (p.paneIndex || 0) !== 0) return;
-  const price = cs.coordinateToPrice(p.point.y);
-  if (price == null) return;
-  const v = +(+price).toFixed(P);
-  (S.lines[S.sym] = S.lines[S.sym] || []).push(v);
-  store.set('lines', S.lines);
-  priceLines.push(cs.createPriceLine({ price: v, color: '#2f7cf6', lineWidth: 1, lineStyle: 0, axisLabelVisible: true, title: '' }));
-  setDraw(false);
+  if (selId != null) selectRow(selId);
+  if (!p || !p.point || (p.paneIndex || 0) !== 0) { hideLineBar(); return; }
+  if (drawMode) {
+    const price = cs.coordinateToPrice(p.point.y);
+    if (price == null) return;
+    const v = +(+price).toFixed(P);
+    (S.lines[S.sym] = S.lines[S.sym] || []).push(v);
+    store.set('lines', S.lines);
+    priceLines.push(cs.createPriceLine({ price: v, color: '#2f7cf6', lineWidth: 1, lineStyle: 0, axisLabelVisible: true, title: '' }));
+    setDraw(false);
+    return;
+  }
+  // Linie antippen = auswählen
+  const arr = S.lines[S.sym] || []; let best = -1, bd = 14;
+  arr.forEach((v, i) => { const y = cs.priceToCoordinate(v); if (y != null && Math.abs(y - p.point.y) < bd) { bd = Math.abs(y - p.point.y); best = i; } });
+  if (best < 0) { hideLineBar(); return; }
+  selLine = best;
+  priceLines.forEach((l, i) => l.applyOptions({ lineWidth: i === best ? 2 : 1, color: i === best ? '#f5a524' : '#2f7cf6' }));
+  $('lineTxt').textContent = 'Linie bei ' + fmt(arr[best]);
+  $('lineBar').hidden = false;
+}
+function hideLineBar() {
+  if (selLine != null) priceLines.forEach(l => l.applyOptions({ lineWidth: 1, color: '#2f7cf6' }));
+  selLine = null; $('lineBar').hidden = true;
+}
+function deleteSelLine() {
+  if (selLine == null) return;
+  const arr = S.lines[S.sym] || []; arr.splice(selLine, 1); S.lines[S.sym] = arr; store.set('lines', S.lines);
+  priceLines.forEach(l => cs.removePriceLine(l)); selLine = null; drawLines(); hideLineBar();
 }
 
 /* ---------- Kopfzeile ---------- */
@@ -334,7 +492,7 @@ function head() {
 function status(t) { const s = $('status'); s.hidden = !t; s.textContent = t || ''; }
 async function load() {
   const seq = ++loadSeq, sym = S.sym, tf = S.tf;
-  noMore = false; loadingMore = false; B = []; setDraw(false);
+  noMore = false; loadingMore = false; B = []; setDraw(false); hideLineBar();
   status('Lade Kursdaten …');
   head();
   try {
@@ -484,44 +642,56 @@ function toggleWatch(s) {
 function openSide() { $('side').classList.add('open'); renderList(); }
 function closeSide() { $('side').classList.remove('open'); $('q').value = ''; $('q').blur(); }
 
-/* ---------- Indikator-Dialog ---------- */
-function renderInd() {
-  const I = S.ind, lines = S.lines[S.sym] || [];
-  const sw = (id, on) => `<input type="checkbox" class="sw" id="${id}" ${on ? 'checked' : ''}>`;
-  const nu = (id, v, lo, hi) => `<input type="number" inputmode="numeric" id="${id}" value="${v}" min="${lo}" max="${hi}">`;
-  let h = '<div class="sec">Im Kurschart</div>';
-  I.mas.forEach((m, i) => {
-    h += `<div class="irow"><span class="dot" style="background:${m.c}"></span>
-      <select id="ma${i}t" aria-label="Typ"><option${m.type === 'SMA' ? ' selected' : ''}>SMA</option><option${m.type === 'EMA' ? ' selected' : ''}>EMA</option></select>
-      <label class="t" for="ma${i}on">Durchschnitt</label>${nu('ma' + i + 'n', m.n, 2, 500)}${sw('ma' + i + 'on', m.on)}</div>`;
-  });
-  h += `<div class="irow"><span class="dot" style="background:#7e8aa0"></span><label class="t" for="bbon">Bollinger-Bänder</label>${nu('bbn', I.bb.n, 2, 200)}${sw('bbon', I.bb.on)}</div>`;
-  h += `<div class="irow"><span class="dot" style="background:${UP}"></span><label class="t" for="volon">Volumen</label>${sw('volon', I.vol)}</div>`;
-  h += '<div class="sec">Unter dem Chart</div>';
-  h += `<div class="irow"><span class="dot" style="background:#b05be8"></span><label class="t" for="rsion">RSI</label>${nu('rsin', I.rsi.n, 2, 100)}${sw('rsion', I.rsi.on)}</div>`;
-  h += `<div class="irow"><span class="dot" style="background:#2f7cf6"></span><label class="t" for="macdon">MACD 12/26/9</label>${sw('macdon', I.macd.on)}</div>`;
-  const [b, q] = split(S.sym);
-  h += `<div class="sec">Linien bei ${esc(b)}/${esc(q)}</div>`;
-  h += lines.length ? lines.map((p, i) => `<div class="lineRow"><span class="num">${fmt(p)}</span><button data-del="${i}">Löschen</button></div>`).join('')
-    : '<div class="empty" style="padding:6px 16px 10px">Keine Linien. Tippe oben auf „Linie“ und dann in den Chart.</div>';
-  h += `<div class="empty" style="padding:14px 16px 0;font-size:12px">Version ${VERSION}</div>`;
-  $('indBody').innerHTML = h;
+/* ---------- Dialog: Indikator hinzufügen ---------- */
+function renderAdd() {
+  const q = $('iq').value.trim().toLowerCase();
+  const items = Object.entries(CAT).filter(([k, C]) => !q || (C.name + ' ' + C.short + ' ' + C.desc).toLowerCase().includes(q));
+  $('addList').innerHTML = items.length ? items.map(([k, C]) => {
+    const n = S.inds.filter(x => x.t === k).length;
+    return `<button class="addIt" data-add="${k}"><span><b>${esc(C.name)}</b><small>${esc(C.desc)}${C.pane ? ' · eigener Bereich' : ' · im Kurschart'}</small></span>${n ? `<span class="cnt">${n}× aktiv</span>` : ''}</button>`;
+  }).join('') : '<div class="empty">Kein Indikator gefunden.</div>';
 }
-function readInd() {
-  const I = S.ind, v = id => $(id);
-  I.mas.forEach((m, i) => { m.type = v(`ma${i}t`).value; m.n = clampN(v(`ma${i}n`).value, 2, 500, m.n); m.on = v(`ma${i}on`).checked; });
-  I.bb.n = clampN(v('bbn').value, 2, 200, I.bb.n); I.bb.on = v('bbon').checked;
-  I.vol = v('volon').checked;
-  I.rsi.n = clampN(v('rsin').value, 2, 100, I.rsi.n); I.rsi.on = v('rsion').checked;
-  I.macd.on = v('macdon').checked;
-  store.set('ind', I);
-  if (B.length) build();
+function openAdd() { $('iq').value = ''; renderAdd(); $('add').hidden = false; if (window.innerWidth >= 900) $('iq').focus(); }
+function closeAdd() { $('add').hidden = true; }
+
+/* ---------- Dialog: Einstellungen eines Indikators ---------- */
+let setX = null, setOrig = null, setTab = 'in';
+function openSettings(x) { setX = x; setOrig = clone({ p: x.p, c: x.c, w: x.w }); setTab = 'in'; renderSettings(); $('set').hidden = false; }
+function renderSettings() {
+  const x = setX, C = CAT[x.t];
+  $('setTitle').textContent = C.name;
+  document.querySelectorAll('#setTabs [data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === setTab));
+  let h = '';
+  if (setTab === 'in') {
+    h = C.p.length ? C.p.map(([k, l, , lo, hi, st]) => `<div class="irow"><label class="t" for="sp_${k}">${esc(l)}</label><input type="number" id="sp_${k}" data-p="${k}" value="${x.p[k]}" min="${lo}" max="${hi}" step="${st}" inputmode="decimal"></div>`).join('')
+      : '<div class="empty">Dieser Indikator hat keine Eingaben.</div>';
+  } else {
+    h = C.c.map(([k, l]) => `<div class="irow"><label class="t" for="sc_${k}">${esc(l)}</label><input type="color" id="sc_${k}" data-c="${k}" value="${x.c[k]}"></div>`).join('');
+    if (x.t !== 'VOL') h += `<div class="irow"><label class="t" for="sw_w">Linienstärke</label><select id="sw_w">${[1, 2, 3, 4].map(w => `<option value="${w}"${x.w === w ? ' selected' : ''}>${w} px</option>`).join('')}</select></div>`;
+  }
+  $('setBody').innerHTML = h;
+}
+function readSettings(e) {
+  const x = setX, C = CAT[x.t], t = e.target;
+  if (t.dataset.p) {
+    const d = C.p.find(q => q[0] === t.dataset.p); let v = parseFloat(String(t.value).replace(',', '.'));
+    if (!isFinite(v)) return;
+    v = Math.min(d[4], Math.max(d[3], v)); if (d[5] >= 1) v = Math.round(v); else v = Math.round(v * 10) / 10;
+    x.p[t.dataset.p] = v;
+  } else if (t.dataset.c) x.c[t.dataset.c] = t.value;
+  else if (t.id === 'sw_w') x.w = +t.value;
+  else return;
+  saveInds(); build(); // Vorschau direkt im Chart
+}
+function closeSettings(ok) {
+  if (!ok && setX) { Object.assign(setX, clone(setOrig)); saveInds(); build(); }
+  $('set').hidden = true; setX = null;
 }
 
 /* ---------- Bedienung ---------- */
 function renderTfs() {
   $('tfs').innerHTML = TFS.map(([k, l]) => `<button class="chip" data-tf="${k}" aria-pressed="${k === S.tf}">${l}</button>`).join('')
-    + '<span class="sep"></span><button class="chip" id="drawBtn" aria-pressed="false">Linie</button>';
+    + `<span class="sep"></span><button class="chip" id="drawBtn" aria-pressed="${drawMode}">Linie</button>`;
 }
 renderTfs();
 $('tfs').addEventListener('click', e => {
@@ -544,17 +714,29 @@ $('list').addEventListener('click', e => {
   const it = e.target.closest('[data-s]'); if (it) pick(it.dataset.s);
 });
 $('list').addEventListener('keydown', e => { if (e.key === 'Enter') { const it = e.target.closest('[data-s]'); if (it) pick(it.dataset.s); } });
-$('indBtn').addEventListener('click', () => { renderInd(); $('ind').hidden = false; });
-$('indClose').addEventListener('click', () => { $('ind').hidden = true; });
-$('ind').addEventListener('click', e => { if (e.target === $('ind')) $('ind').hidden = true; });
-$('indBody').addEventListener('change', readInd);
-$('indBody').addEventListener('click', e => {
-  const d = e.target.closest('[data-del]'); if (!d) return;
-  const arr = S.lines[S.sym] || []; arr.splice(+d.dataset.del, 1); S.lines[S.sym] = arr; store.set('lines', S.lines);
-  if (cs) { priceLines.forEach(l => cs.removePriceLine(l)); drawLines(); }
-  renderInd();
+$('legend').addEventListener('click', onLegendClick);
+$('paneLegends').addEventListener('click', onLegendClick);
+$('indBtn').addEventListener('click', openAdd);
+$('addClose').addEventListener('click', closeAdd);
+$('add').addEventListener('click', e => { if (e.target === $('add')) closeAdd(); });
+$('iq').addEventListener('input', renderAdd);
+$('addList').addEventListener('click', e => {
+  const b = e.target.closest('[data-add]'); if (!b) return;
+  S.inds.push(mkInd(b.dataset.add)); saveInds(); build(); closeAdd();
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('ind').hidden = true; setDraw(false); } });
+$('setTabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { setTab = b.dataset.tab; renderSettings(); } });
+$('setBody').addEventListener('change', readSettings);
+$('setOk').addEventListener('click', () => closeSettings(true));
+$('setCancel').addEventListener('click', () => closeSettings(false));
+$('setReset').addEventListener('click', () => {
+  const d = mkInd(setX.t); nextId--; setX.p = d.p; setX.c = d.c; setX.w = 2; saveInds(); build(); renderSettings();
+});
+$('set').addEventListener('click', e => { if (e.target === $('set')) closeSettings(false); });
+$('lineDel').addEventListener('click', deleteSelLine);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { if (!$('set').hidden) closeSettings(false); closeAdd(); setDraw(false); hideLineBar(); }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && selLine != null && !/INPUT|SELECT/.test(document.activeElement.tagName)) deleteSelLine();
+});
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   if (!ws || ws.readyState > 1) { wsBack = 1000; connect(); }
@@ -565,6 +747,7 @@ const mq = window.matchMedia('(prefers-color-scheme: dark)');
 if (mq.addEventListener) mq.addEventListener('change', () => { if (B.length) build(); });
 
 /* ---------- Start ---------- */
+$('ver').textContent = 'Version ' + VERSION;
 head();
 load();
 loadWatchPx();

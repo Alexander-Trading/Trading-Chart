@@ -71,9 +71,30 @@ header{display:flex;align-items:center;gap:10px;padding:8px 12px 6px;border-bott
 
 #chartWrap{position:relative;min-height:0}
 #chart{position:absolute;inset:0}
-#legend{position:absolute;left:10px;top:8px;z-index:3;pointer-events:none;font-size:12.5px;line-height:1.5;color:var(--dim);max-width:calc(100% - 90px)}
-#legend .row{display:flex;flex-wrap:wrap;gap:0 10px}
+#legend{position:absolute;left:8px;top:6px;z-index:3;pointer-events:none;font-size:12.5px;line-height:1.5;color:var(--dim);max-width:calc(100% - 80px)}
+#legend .row{display:flex;flex-wrap:wrap;gap:0 10px;padding-left:2px}
 #legend b{font-weight:600;color:var(--ink)}
+#paneLegends{position:absolute;inset:0;pointer-events:none;z-index:3}
+.plg{position:absolute;left:8px;font-size:12.5px;color:var(--dim);max-width:calc(100% - 80px)}
+.plg[hidden]{display:none}
+.lrow{display:flex;align-items:center;gap:6px;min-height:26px;pointer-events:auto;width:max-content;max-width:100%;border-radius:6px;padding:0 2px;border:1px solid transparent}
+.lrow .lname{font-size:12.5px;color:var(--ink);white-space:nowrap;min-height:26px;padding:0 2px;font-weight:500}
+.lrow .lval{display:flex;gap:6px;flex-wrap:wrap}
+.lrow .lbtns{display:none;gap:2px;align-items:center}
+.lrow .lbtns button{width:30px;height:26px;display:grid;place-items:center;border-radius:6px;color:var(--dim);background:var(--bg)}
+.lrow .lbtns button:hover{background:var(--raise);color:var(--ink)}
+.lrow .lbtns button[data-act=del]:hover{color:var(--down)}
+.lrow .lbtns svg{width:17px;height:17px}
+.lrow.off .lname{color:var(--faint);text-decoration:line-through}
+.lrow.sel{border-color:var(--line);background:color-mix(in srgb,var(--bg) 88%,transparent)}
+.lrow.sel .lbtns,.lrow.off .lbtns{display:flex}
+@media(hover:hover){.lrow:hover{border-color:var(--line);background:color-mix(in srgb,var(--bg) 88%,transparent)}.lrow:hover .lbtns{display:flex}}
+@media(hover:none){.lrow .lbtns button{width:36px;height:32px}.lrow{min-height:32px}}
+#lineBar{position:absolute;left:50%;bottom:calc(14px + var(--sb));transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:12px;
+  background:var(--bg);border:1px solid var(--line);padding:4px 6px 4px 14px;border-radius:999px;box-shadow:0 4px 18px rgb(0 0 0/.25);font-size:14px;white-space:nowrap}
+#lineBar[hidden]{display:none}
+#lineBar button{color:var(--down);font-weight:600;min-height:40px;padding:0 12px;border-radius:999px}
+#lineBar button:hover{background:var(--panel)}
 #status{position:absolute;inset:0;display:grid;place-items:center;z-index:4;color:var(--dim);font-size:14px;pointer-events:none;text-align:center;padding:20px}
 #status[hidden]{display:none}
 #hint{position:absolute;left:50%;bottom:calc(14px + var(--sb));transform:translateX(-50%);z-index:5;background:var(--acc);color:#fff;
@@ -109,26 +130,34 @@ header{display:flex;align-items:center;gap:10px;padding:8px 12px 6px;border-bott
 .foot{padding:12px 16px;font-size:12px;color:var(--faint);border-top:1px solid var(--line)}
 .foot a{color:var(--faint)}
 
-/* Indikator-Dialog */
-#ind{position:fixed;inset:0;z-index:30;display:grid;place-items:end center;background:rgb(0 0 0/.4)}
-#ind[hidden]{display:none}
-@media(min-width:600px){#ind{place-items:center}}
-.sheet{width:min(520px,100%);max-height:88vh;overflow-y:auto;background:var(--bg);border-radius:16px 16px 0 0;padding:6px 0 calc(16px + var(--sb))}
-@media(min-width:600px){.sheet{border-radius:16px;padding-bottom:16px}}
-.sheet h2{font-size:17px;margin:0;padding:12px 16px;display:flex;justify-content:space-between;align-items:center}
-.sheet h2 button{color:var(--acc);font-size:15px;min-height:44px;padding:0 4px}
+/* Dialoge */
+.dlg{position:fixed;inset:0;z-index:30;display:grid;place-items:end center;background:rgb(0 0 0/.45)}
+.dlg[hidden]{display:none}
+@media(min-width:600px){.dlg{place-items:center}}
+.sheet{width:min(520px,100%);max-height:88vh;display:flex;flex-direction:column;background:var(--bg);border-radius:16px 16px 0 0;padding:6px 0 calc(10px + var(--sb))}
+@media(min-width:600px){.sheet{border-radius:16px;padding-bottom:10px;max-height:80vh}}
+.sheet h2{font-size:17px;margin:0;padding:10px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.sheet h2 button{color:var(--acc);font-size:15px;min-height:44px;padding:0 4px;font-weight:600}
+.sbody{overflow-y:auto;flex:1}
+.srch{margin:0 16px 8px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 12px;font-size:16px;outline:none}
+.srch:focus{border-color:var(--acc)}
+.addIt{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 16px;min-height:56px;border-top:1px solid var(--line)}
+.addIt:hover{background:var(--panel)}
+.addIt b{display:block;font-weight:600}
+.addIt small{display:block;color:var(--dim);font-size:13px}
+.addIt .cnt{font-size:12px;color:var(--acc);font-weight:600;flex:none}
+.stabs{display:flex;gap:4px;padding:0 12px 8px;border-bottom:1px solid var(--line)}
 .irow{display:flex;align-items:center;gap:10px;padding:8px 16px;min-height:52px;border-top:1px solid var(--line)}
+.stabs+.sbody .irow:first-child{border-top:0}
 .irow label.t{flex:1;font-weight:500}
-.irow input[type=number]{width:64px;height:36px;border-radius:8px;border:1px solid var(--line);background:var(--panel);text-align:center;font-size:16px}
-.irow select{height:36px;border-radius:8px;border:1px solid var(--line);background:var(--panel);padding:0 6px;font-size:16px}
-.sw{appearance:none;width:46px;height:28px;border-radius:999px;background:var(--raise);position:relative;flex:none;cursor:pointer;transition:background .15s}
-.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgb(0 0 0/.3);transition:left .15s}
-.sw:checked{background:var(--up)}.sw:checked::after{left:21px}
-.dot{width:12px;height:12px;border-radius:50%;flex:none}
-.sheet .sec{padding:14px 16px 6px}
-.lineRow{display:flex;align-items:center;gap:10px;padding:6px 16px;min-height:48px;border-top:1px solid var(--line)}
-.lineRow span{flex:1}
-.lineRow button{color:var(--down);font-weight:600;min-height:44px;padding:0 6px}
+.irow input[type=number]{width:88px;height:38px;border-radius:8px;border:1px solid var(--line);background:var(--panel);text-align:center;font-size:16px}
+.irow select{height:38px;border-radius:8px;border:1px solid var(--line);background:var(--panel);padding:0 8px;font-size:16px}
+.irow input[type=color]{width:52px;height:36px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:3px;cursor:pointer}
+.sfoot{display:flex;gap:8px;padding:12px 16px 4px;border-top:1px solid var(--line)}
+.sfoot button{min-height:42px;padding:0 16px;border-radius:10px;font-weight:600;border:1px solid var(--line)}
+.sfoot #setReset{margin-right:auto;color:var(--dim)}
+.sfoot #setOk{background:var(--acc);color:#fff;border-color:var(--acc)}
+.ver{font-size:12px;color:var(--faint);padding:10px 16px 0}
 </style>
 </head>
 <body>
@@ -140,15 +169,17 @@ header{display:flex;align-items:center;gap:10px;padding:8px 12px 6px;border-bott
       <span id="symChg" class="num"></span>
     </button>
     <button class="ibtn" id="star" aria-label="Zur Watchlist" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8L12 16.9l-5.3 2.7 1-5.8-4.2-4.1 5.9-.9z"/></svg></button>
-    <button class="ibtn" id="indBtn" aria-label="Indikatoren"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 17l5-6 4 4 8-9"/><path d="M3 21h18"/></svg></button>
+    <button class="ibtn" id="indBtn" aria-label="Indikator hinzufügen" title="Indikatoren"><span style="font:italic 600 19px Georgia,serif;letter-spacing:-.5px">ƒx</span></button>
     <button class="ibtn" id="listBtn" aria-label="Watchlist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
   </header>
   <nav id="tfs" aria-label="Zeiteinheit"></nav>
   <main id="chartWrap">
     <div id="chart"></div>
     <div id="legend"></div>
+    <div id="paneLegends"></div>
     <div id="status">Lade Kursdaten …</div>
     <div id="hint" hidden>Tippe in den Chart, um eine Linie zu setzen</div>
+    <div id="lineBar" hidden><span id="lineTxt" class="num"></span><button id="lineDel">Löschen</button></div>
   </main>
 
   <aside id="side" aria-label="Watchlist und Suche">
@@ -162,10 +193,21 @@ header{display:flex;align-items:center;gap:10px;padding:8px 12px 6px;border-bott
   </aside>
 </div>
 
-<div id="ind" hidden>
-  <div class="sheet" role="dialog" aria-label="Indikatoren">
-    <h2>Indikatoren <button id="indClose">Fertig</button></h2>
-    <div id="indBody"></div>
+<div id="add" class="dlg" hidden>
+  <div class="sheet" role="dialog" aria-label="Indikator hinzufügen">
+    <h2>Indikatoren <button id="addClose">Fertig</button></h2>
+    <input id="iq" class="srch" type="search" placeholder="Suchen, z. B. RSI" autocomplete="off" spellcheck="false">
+    <div class="sbody" id="addList"></div>
+    <div class="ver" id="ver"></div>
+  </div>
+</div>
+
+<div id="set" class="dlg" hidden>
+  <div class="sheet" role="dialog" aria-labelledby="setTitle">
+    <h2 id="setTitle">Einstellungen</h2>
+    <div class="stabs" id="setTabs"><button class="chip" data-tab="in">Eingaben</button><button class="chip" data-tab="st">Stil</button></div>
+    <div class="sbody" id="setBody"></div>
+    <div class="sfoot"><button id="setReset">Standard</button><button id="setCancel">Abbrechen</button><button id="setOk">OK</button></div>
   </div>
 </div>
 
