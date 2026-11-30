@@ -11,7 +11,8 @@ Link in Safari öffnen → Teilen → „Zum Home-Bildschirm“. Danach startet 
 - Kerzencharts mit Live-Kursen (WebSocket), Zeiteinheiten 1m bis 1M
 - Automatisches Nachladen älterer Kerzen beim Zurückscrollen
 - Indikatoren: 4 gleitende Durchschnitte (SMA/EMA), Bollinger-Bänder, Volumen, RSI, MACD
-- Horizontale Linien je Symbol
+- Zeichenwerkzeuge: Trendlinie, Strahl, horizontale/vertikale Linie, Rechteck, Fibonacci (verschieben, umfärben, löschen, Magnet)
+- Untere Leiste: Zeiteinheiten mit Favoriten, Chartart (Kerzen, Balken, Heikin Ashi, Linie, Fläche), Zeiträume, log/%-Skala
 - Watchlist mit Live-Kursen, Suche über alle Binance-Spot-Paare (USDT, USDC, EUR, BTC …)
 - Einstellungen bleiben auf dem Gerät gespeichert
 
