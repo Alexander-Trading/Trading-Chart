@@ -1,0 +1,412 @@
+/* Chartwerk – Bedienung: Leisten, Watchlist, Dialoge, Alarme, Tastenkürzel, Start */
+let ALL = null, allLoading = null, listDirty = true, detailsDirty = true;
+
+/* ---------- Hinweise ---------- */
+function toast(title, text, accent) {
+  const t = document.createElement('div'); t.className = 'tst'; if (accent) t.style.borderLeftColor = accent;
+  t.innerHTML = `<span><b>${esc(title)}</b>${text ? esc(text) : ''}</span><button aria-label="Schließen">×</button>`;
+  t.querySelector('button').onclick = () => t.remove();
+  $('toast').appendChild(t); setTimeout(() => t.remove(), accent ? 12000 : 4500);
+}
+
+/* ---------- Leisten ---------- */
+function renderBar() {
+  const ct = CTYPES.find(t => t[0] === S.ctype);
+  document.querySelectorAll('.tfLbl').forEach(e => e.textContent = TF(S.tf)[1]);
+  document.querySelectorAll('.typeBtn').forEach(e => { e.innerHTML = ct[2]; e.title = 'Chartart: ' + ct[1]; });
+  const favH = TFS.filter(t => S.favs.includes(t[0])).map(t => `<button class="tb" data-tf="${t[0]}" aria-pressed="${t[0] === S.tf}" title="${t[2]}">${t[1]}</button>`).join('');
+  document.querySelectorAll('.favs:not(#ranges)').forEach(e => e.innerHTML = favH);
+  $('ranges').innerHTML = RANGES.map(([l, , d]) => `<button class="tb" data-range="${l}" title="${d > 0 ? 'Zeitraum ' + l : d < 0 ? 'Seit Jahresbeginn' : 'Gesamte Historie'}">${l}</button>`).join('');
+  document.querySelectorAll('[data-cmd=pct]').forEach(b => b.classList.toggle('on', S.scale === 'pct'));
+  document.querySelectorAll('[data-cmd=log]').forEach(b => b.classList.toggle('on', S.scale === 'log'));
+}
+function setTf(tf, range) {
+  if (tf === S.tf && range == null) return;
+  S.tf = tf; store.set('tf', S.tf); pendingRange = range == null ? null : range; renderBar();
+  if (chart) { chart.remove(); chart = null; }
+  load();
+}
+function openPop(btn, html, key) {
+  const p = $('pop'); if (!p.hidden && p.dataset.for === key) { closePop(); return; }
+  p.innerHTML = html; p.hidden = false; p.dataset.for = key;
+  const r = btn.getBoundingClientRect(), pw = p.offsetWidth, ph = p.offsetHeight;
+  p.style.left = Math.max(8, Math.min(window.innerWidth - pw - 8, r.left)) + 'px';
+  if (r.top > window.innerHeight / 2) { p.style.top = 'auto'; p.style.bottom = (window.innerHeight - r.top + 6) + 'px'; }
+  else { p.style.bottom = 'auto'; p.style.top = Math.min(window.innerHeight - ph - 8, r.bottom + 4) + 'px'; }
+}
+function closePop() { $('pop').hidden = true; }
+function tfMenu() {
+  let h = '', g = '';
+  for (const t of TFS) {
+    if (t[3] !== g) { g = t[3]; h += `<div class="ph">${g}</div>`; }
+    h += `<div class="pi" role="button" tabindex="0" data-tf="${t[0]}" aria-current="${t[0] === S.tf}"><span>${t[2]}</span><button class="fav${S.favs.includes(t[0]) ? ' on' : ''}" data-fav="${t[0]}" aria-label="Als Favorit in die Leiste" title="Favorit">${ICON.star}</button></div>`;
+  }
+  return h;
+}
+$('pop').addEventListener('click', e => {
+  e.stopPropagation();
+  const f = e.target.closest('[data-fav]');
+  if (f) { const k = f.dataset.fav, i = S.favs.indexOf(k); if (i >= 0) S.favs.splice(i, 1); else S.favs.push(k); store.set('favs', S.favs); renderBar(); $('pop').innerHTML = tfMenu(); return; }
+  const t = e.target.closest('[data-tf]'); if (t) { closePop(); setTf(t.dataset.tf); return; }
+  const c = e.target.closest('[data-ctype]'); if (c) { closePop(); S.ctype = c.dataset.ctype; store.set('ctype', S.ctype); renderBar(); if (B.length) build(); }
+});
+$('pop').addEventListener('keydown', e => { if (e.key === 'Enter') { const t = e.target.closest('[data-tf]'); if (t) { closePop(); setTf(t.dataset.tf); } } });
+document.addEventListener('click', e => { if (!$('pop').hidden && !e.target.closest('#pop') && !e.target.closest('[data-cmd=tf],[data-cmd=type]')) closePop(); });
+document.addEventListener('click', e => {
+  const tfb = e.target.closest('.favs [data-tf]'); if (tfb) { setTf(tfb.dataset.tf); return; }
+  const rb = e.target.closest('[data-range]');
+  if (rb) { const r = RANGES.find(x => x[0] === rb.dataset.range); if (r[1] === S.tf && chart && B.length) applyRange(r[2]); else setTf(r[1], r[2]); return; }
+  const b = e.target.closest('[data-cmd]'); if (!b || b.disabled) return;
+  cmd(b.dataset.cmd, b);
+});
+function cmd(c, btn) {
+  switch (c) {
+    case 'tf': openPop(btn, tfMenu(), 'tf'); break;
+    case 'type': openPop(btn, CTYPES.map(([k, l, ic]) => `<button class="pi" data-ctype="${k}" aria-current="${k === S.ctype}">${ic}<span>${l}</span></button>`).join(''), 'type'); break;
+    case 'ind': openAdd(); break;
+    case 'alert': openAlerts(); break;
+    case 'undo': undo(); break;
+    case 'redo': redo(); break;
+    case 'star': toggleWatch(S.sym); break;
+    case 'cfg': openCfg(); break;
+    case 'shot': screenshot(); break;
+    case 'full': if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); break;
+    case 'list': openSide(); break;
+    case 'pen': { const on = btn.getAttribute('aria-pressed') !== 'true'; btn.setAttribute('aria-pressed', on); $('tools').classList.toggle('open', on); if (!on) setTool(null); else renderTools(); break; }
+    case 'pct': case 'log': S.scale = S.scale === c ? 'normal' : c; store.set('scale', S.scale); renderBar(); if (chart) chart.priceScale('right').applyOptions({ mode: scaleMode() }); break;
+    case 'auto': if (chart) { chart.priceScale('right').applyOptions({ autoScale: true }); showRecent(); } break;
+  }
+}
+
+/* ---------- Watchlist und Details ---------- */
+const pxFrom = t => ({ c: +t.lastPrice, o: +t.openPrice, h: +t.highPrice, l: +t.lowPrice, v: +t.volume, q: +t.quoteVolume });
+async function loadAll() {
+  if (ALL) return ALL;
+  if (!allLoading) allLoading = api('/api/v3/ticker/24hr?type=MINI').then(d => {
+    const now = Date.now();
+    ALL = d.filter(t => t.count > 0 && now - t.closeTime < 3 * 864e5).map(t => {
+      const [b, q] = split(t.symbol); PX[t.symbol] = PX[t.symbol] || pxFrom(t);
+      return { s: t.symbol, b, q, v: +t.quoteVolume };
+    }).filter(t => t.q);
+    listDirty = true; renderList(); return ALL;
+  }).catch(e => { allLoading = null; throw e; });
+  return allLoading;
+}
+async function loadWatchPx() {
+  const miss = [...new Set(S.watch.concat(S.sym))].filter(s => !PX[s]);
+  if (!miss.length) return;
+  try {
+    const d = await api(`/api/v3/ticker/24hr?type=MINI&symbols=${encodeURIComponent(JSON.stringify(miss))}`);
+    d.forEach(t => { PX[t.symbol] = pxFrom(t); });
+    listDirty = true; renderList(); head();
+  } catch (e) {}
+}
+function row(s) {
+  const [b, q] = split(s), t = PX[s], ch = t && t.o ? (t.c / t.o - 1) * 100 : null;
+  const d = META[s] && META[s].d != null ? META[s].d : t ? guessDec(t.c) : 2;
+  return `<div class="it${s === S.sym ? ' cur' : ''}" role="button" tabindex="0" data-s="${esc(s)}">
+    <div class="n">${coinDot(b)}<span>${esc(b)}<small>${esc(q)}</small></span></div>
+    <div class="v num">${t ? fmt(t.c, d) : '–'}</div><div class="c num ${ch == null ? '' : ch >= 0 ? 'up' : 'down'}">${ch == null ? '' : pf.format(ch) + ' %'}</div>
+    <button class="s${S.watch.includes(s) ? ' on' : ''}" data-star="${esc(s)}" aria-label="Watchlist">${ICON.star}</button></div>`;
+}
+function sideVisible() { return window.innerWidth >= 900 || $('side').classList.contains('open'); }
+function renderList() {
+  listDirty = false;
+  const q = $('q').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''), f = S.filter;
+  $('quotes').innerHTML = FILTERS.map(x => `<button class="chip" data-f="${x}" aria-pressed="${x === f}">${x}</button>`).join('');
+  const okQ = t => f === 'Alle' || t.q === f;
+  let h = '';
+  if (q) {
+    if (!ALL) { h = '<div class="empty">Lade Symbolliste …</div>'; loadAll().catch(() => { $('list').innerHTML = '<div class="empty">Symbolliste gerade nicht abrufbar.</div>'; }); }
+    else {
+      const res = ALL.filter(t => okQ(t) && (t.b.startsWith(q) || t.s.startsWith(q)))
+        .concat(ALL.filter(t => okQ(t) && !t.b.startsWith(q) && !t.s.startsWith(q) && t.b.includes(q)))
+        .sort((a, b) => (b.b === q) - (a.b === q) || (b.b.startsWith(q)) - (a.b.startsWith(q)) || b.v - a.v).slice(0, 80);
+      h = res.length ? res.map(t => row(t.s)).join('') : '<div class="empty">Kein Treffer.</div>';
+    }
+  } else {
+    h = '<div class="sec">Watchlist</div>' + (S.watch.length ? S.watch.map(row).join('') : '<div class="empty">Noch leer – tippe auf den Stern.</div>');
+    if (ALL) {
+      const top = ALL.filter(t => okQ(t) && !S.watch.includes(t.s)).sort((a, b) => b.v - a.v).slice(0, 40);
+      h += `<div class="sec">Höchster Umsatz (24 h)${f === 'Alle' ? '' : ' · ' + esc(f)}</div>` + top.map(t => row(t.s)).join('');
+    } else if (sideVisible()) loadAll().catch(() => {});
+  }
+  $('list').innerHTML = h;
+}
+function renderDetails() {
+  detailsDirty = false;
+  const s = S.sym, [b, q] = split(s), t = PX[s], last = B.length ? B[B.length - 1].close : t ? t.c : null;
+  const ch = t && t.o && last != null ? last - t.o : null, chp = t && t.o && last != null ? (last / t.o - 1) * 100 : null;
+  const pos = t && t.h > t.l && last != null ? Math.max(0, Math.min(100, (last - t.l) / (t.h - t.l) * 100)) : 50;
+  $('details').innerHTML = `<div class="dn">${coinDot(b)}${esc(b)} / ${esc(q)}</div><div class="dsub">Binance · Spot · Krypto</div>
+    <div class="dpx num">${fmt(last)} <small style="font-size:13px;color:var(--dim);font-weight:400">${esc(q)}</small></div>
+    <div class="dchg num ${ch == null ? '' : ch >= 0 ? 'up' : 'down'}">${ch == null ? '–' : `${ch >= 0 ? '+' : ''}${fmt(ch)} (${pf.format(chp)} %)`}</div>
+    <div class="rng">Spanne 24 Std.</div><div class="bar2"><i style="left:calc(${pos}% - 1px)"></i></div>
+    <div class="rl num"><span>${t ? fmt(t.l) : '–'}</span><span>${t ? fmt(t.h) : '–'}</span></div>
+    <dl><dt>Volumen 24 Std.</dt><dd class="num">${t && t.v ? cf.format(t.v) + ' ' + esc(b) : '–'}</dd><dt>Umsatz 24 Std.</dt><dd class="num">${t && t.q ? cf.format(t.q) + ' ' + esc(q) : '–'}</dd></dl>`;
+}
+setInterval(() => {
+  if (!sideVisible()) return;
+  if (listDirty && !$('q').value) renderList();
+  if (detailsDirty) renderDetails();
+}, 1200);
+function pick(s) {
+  closeSide();
+  if (s === S.sym) return;
+  S.sym = s; store.set('sym', s);
+  load(); listDirty = true; detailsDirty = true; renderList(); loadWatchPx();
+}
+function toggleWatch(s) {
+  const i = S.watch.indexOf(s);
+  if (i >= 0) S.watch.splice(i, 1); else S.watch.push(s);
+  store.set('watch', S.watch); head(); renderList(); loadWatchPx(); connect();
+}
+function openSide(prefill) { $('side').classList.add('open'); if (prefill != null) $('q').value = prefill; renderList(); if (prefill != null) $('q').focus(); }
+function closeSide() { $('side').classList.remove('open'); $('q').value = ''; $('q').blur(); renderList(); }
+$('symBtn').addEventListener('click', () => { if (window.innerWidth >= 900) { $('q').focus(); $('q').select(); } else openSide(); });
+$('closeSide').addEventListener('click', closeSide);
+$('q').addEventListener('input', renderList);
+$('q').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { const f = $('list').querySelector('[data-s]'); if (f) pick(f.dataset.s); }
+  if (e.key === 'Escape') closeSide();
+});
+$('quotes').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) { S.filter = b.dataset.f; store.set('filter', S.filter); renderList(); } });
+$('list').addEventListener('click', e => {
+  const st = e.target.closest('[data-star]'); if (st) { e.stopPropagation(); toggleWatch(st.dataset.star); return; }
+  const it = e.target.closest('[data-s]'); if (it) pick(it.dataset.s);
+});
+$('list').addEventListener('keydown', e => { if (e.key === 'Enter') { const it = e.target.closest('[data-s]'); if (it) pick(it.dataset.s); } });
+$('legend').addEventListener('click', onLegendClick);
+$('paneLegends').addEventListener('click', onLegendClick);
+
+/* ---------- Dialog: Indikatoren ---------- */
+let addCat = 'all';
+function renderAdd() {
+  const q = $('iq').value.trim().toLowerCase();
+  $('icats').innerHTML = CWI.CATS.map(([k, l]) => `<button data-icat="${k}" aria-pressed="${!q && addCat === k}">${esc(l)}</button>`).join('');
+  const items = Object.entries(CAT).filter(([k, C]) => q ? (C.name + ' ' + C.short + ' ' + C.desc).toLowerCase().includes(q)
+    : addCat === 'all' || (addCat === 'fav' ? S.ifav.includes(k) : C.cat === addCat))
+    .sort((a, b) => q || addCat === 'all' ? a[1].name.localeCompare(b[1].name, 'de') : 0);
+  $('addList').innerHTML = items.length ? items.map(([k, C]) => {
+    const n = S.inds.filter(x => x.t === k).length;
+    return `<div class="addIt" role="button" tabindex="0" data-add="${k}"><button class="fav${S.ifav.includes(k) ? ' on' : ''}" data-ifav="${k}" aria-label="Favorit">${ICON.star}</button><span class="t"><b>${esc(C.name)}</b><small>${esc(C.desc)}</small></span>${n ? `<span class="cnt">${n}× aktiv</span>` : ''}</div>`;
+  }).join('') : `<div class="empty">${addCat === 'fav' && !q ? 'Noch keine Favoriten – tippe auf den Stern bei einem Indikator.' : 'Kein Indikator gefunden.'}</div>`;
+}
+function openAdd() { $('iq').value = ''; renderAdd(); $('add').hidden = false; if (window.innerWidth >= 900) $('iq').focus(); }
+$('iq').addEventListener('input', renderAdd);
+$('icats').addEventListener('click', e => { const b = e.target.closest('[data-icat]'); if (b) { addCat = b.dataset.icat; $('iq').value = ''; renderAdd(); } });
+$('addList').addEventListener('click', e => {
+  const f = e.target.closest('[data-ifav]');
+  if (f) { e.stopPropagation(); const k = f.dataset.ifav, i = S.ifav.indexOf(k); if (i >= 0) S.ifav.splice(i, 1); else S.ifav.push(k); store.set('ifav', S.ifav); renderAdd(); return; }
+  const b = e.target.closest('[data-add]'); if (!b) return;
+  S.inds.push(mkInd(b.dataset.add)); saveInds(); build(); renderAdd();
+  toast(CAT[b.dataset.add].name + ' hinzugefügt');
+  if (window.innerWidth < 900) $('add').hidden = true;
+});
+$('addList').addEventListener('keydown', e => { if (e.key === 'Enter') { const b = e.target.closest('[data-add]'); if (b) b.click(); } });
+
+/* ---------- Dialog: Einstellungen eines Indikators ---------- */
+let setX = null, setOrig = null, setTab = 'in';
+function openSettings(x) { setX = x; setOrig = clone({ p: x.p, c: x.c, w: x.w, off: x.off }); setTab = 'in'; renderSettings(); $('set').hidden = false; }
+function renderSettings() {
+  const x = setX, C = CAT[x.t];
+  $('setTitle').textContent = C.name;
+  document.querySelectorAll('#setTabs [data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === setTab));
+  let h = '';
+  if (setTab === 'in') {
+    h = C.p.length ? C.p.map(q => Array.isArray(q[3])
+      ? `<div class="irow"><label class="t" for="sp_${q[0]}">${esc(q[1])}</label><select id="sp_${q[0]}" data-p="${q[0]}">${q[3].map(([v, l]) => `<option value="${v}"${x.p[q[0]] === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`
+      : `<div class="irow"><label class="t" for="sp_${q[0]}">${esc(q[1])}</label><input type="number" id="sp_${q[0]}" data-p="${q[0]}" value="${x.p[q[0]]}" min="${q[3]}" max="${q[4]}" step="${q[5]}" inputmode="decimal"></div>`).join('')
+      : '<div class="empty">Dieser Indikator hat keine Eingaben.</div>';
+  } else {
+    const used = new Set();
+    for (const o of C.out) {
+      const keys = Array.isArray(o.c) ? o.c : [o.c]; keys.forEach(k => used.add(k));
+      const name = (C.c.find(c => c[0] === keys[0]) || [, o.k])[1].replace(/ \+$/, '');
+      h += `<div class="irow"><input type="checkbox" class="cb" id="so_${o.k}" data-off="${o.k}" ${x.off[o.k] ? '' : 'checked'}><label class="t" for="so_${o.k}">${esc(name)}</label>${keys.map(k => `<input type="color" data-c="${k}" value="${x.c[k]}" aria-label="Farbe ${esc(name)}">`).join('')}</div>`;
+    }
+    for (const [k, l] of C.c) if (!used.has(k)) h += `<div class="irow"><span class="t">${esc(l)}</span><input type="color" data-c="${k}" value="${x.c[k]}" aria-label="Farbe ${esc(l)}"></div>`;
+    if (C.out.some(o => o.t !== 'hist')) h += `<div class="irow"><label class="t" for="sw_w">Linienstärke</label><select id="sw_w">${[1, 2, 3, 4].map(w => `<option value="${w}"${x.w === w ? ' selected' : ''}>${w} px</option>`).join('')}</select></div>`;
+  }
+  $('setBody').innerHTML = h;
+}
+function readSettings(e) {
+  const x = setX, C = CAT[x.t], t = e.target;
+  if (t.dataset.p) {
+    const d = C.p.find(q => q[0] === t.dataset.p);
+    if (Array.isArray(d[3])) x.p[d[0]] = t.value;
+    else { let v = parseFloat(String(t.value).replace(',', '.')); if (!isFinite(v)) return; v = Math.min(d[4], Math.max(d[3], v)); v = d[5] >= 1 ? Math.round(v) : Math.round(v / d[5]) * d[5]; x.p[d[0]] = +v.toFixed(4); }
+  } else if (t.dataset.c) x.c[t.dataset.c] = t.value;
+  else if (t.dataset.off) { if (t.checked) delete x.off[t.dataset.off]; else x.off[t.dataset.off] = true; }
+  else if (t.id === 'sw_w') x.w = +t.value;
+  else return;
+  saveInds(); build();
+}
+function closeSettings(ok) { if (!ok && setX) { Object.assign(setX, clone(setOrig)); saveInds(); build(); } $('set').hidden = true; setX = null; }
+$('setTabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { setTab = b.dataset.tab; renderSettings(); } });
+$('setBody').addEventListener('change', readSettings);
+$('setOk').addEventListener('click', () => closeSettings(true));
+$('setCancel').addEventListener('click', () => closeSettings(false));
+$('setReset').addEventListener('click', () => { const d = mkInd(setX.t); nextId--; setX.p = d.p; setX.c = d.c; setX.w = 2; setX.off = {}; saveInds(); build(); renderSettings(); });
+
+/* ---------- Dialog: Chart-Einstellungen ---------- */
+const CFG_DEF = { theme: 'dark', up: '#089981', dn: '#f23645', grid: true, cross: 0, countdown: true, utc: false, ohlc: true };
+function renderCfg() {
+  const c = S.cfg, seg = (k, opts) => `<span class="seg">${opts.map(([v, l]) => `<button data-cfg="${k}" data-v="${v}" aria-pressed="${String(c[k]) === String(v)}">${l}</button>`).join('')}</span>`;
+  const cb = (k, l) => `<div class="irow"><label class="t" for="cf_${k}">${l}</label><input type="checkbox" class="cb" id="cf_${k}" data-cfgb="${k}" ${c[k] ? 'checked' : ''}></div>`;
+  $('cfgBody').innerHTML = `<div class="hsec">Erscheinungsbild</div>
+    <div class="irow"><span class="t">Design</span>${seg('theme', [['auto', 'Auto'], ['light', 'Hell'], ['dark', 'Dunkel']])}</div>
+    ${cb('grid', 'Gitterlinien')}
+    <div class="irow"><span class="t">Fadenkreuz</span>${seg('cross', [[0, 'Frei'], [1, 'Magnet']])}</div>
+    <div class="hsec">Kerzen</div>
+    <div class="irow"><span class="t">Steigend</span><input type="color" data-cfgc="up" value="${c.up}"></div>
+    <div class="irow"><span class="t">Fallend</span><input type="color" data-cfgc="dn" value="${c.dn}"></div>
+    <div class="hsec">Statuszeile und Skala</div>
+    ${cb('ohlc', 'Eröffnung, Hoch, Tief, Schluss anzeigen')}
+    ${cb('countdown', 'Countdown bis Kerzenschluss')}
+    <div class="irow"><span class="t">Zeitzone</span>${seg('utc', [[false, 'Lokal'], [true, 'UTC']])}</div>`;
+}
+function applyCfg(rebuildTimes) {
+  saveCfg(); applyTheme();
+  if (rebuildTimes) B = fixTimes(B);
+  if (B.length) build(); renderCfg();
+}
+function openCfg() { renderCfg(); $('cfg').hidden = false; }
+$('cfgBody').addEventListener('click', e => {
+  const b = e.target.closest('[data-cfg]'); if (!b) return;
+  const k = b.dataset.cfg, v = b.dataset.v; S.cfg[k] = k === 'cross' ? +v : k === 'utc' ? v === 'true' : v;
+  applyCfg(k === 'utc');
+});
+$('cfgBody').addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.cfgb) { S.cfg[t.dataset.cfgb] = t.checked; applyCfg(false); }
+  if (t.dataset.cfgc) { S.cfg[t.dataset.cfgc] = t.value; applyCfg(false); }
+});
+$('cfgReset').addEventListener('click', () => { const utc = S.cfg.utc; S.cfg = clone(CFG_DEF); applyCfg(utc !== S.cfg.utc); });
+
+/* ---------- Kursalarme ---------- */
+const COND = [['cross', 'kreuzt'], ['up', 'steigt über'], ['down', 'fällt unter']];
+let audio = null;
+function openAlerts() {
+  const [b, q] = split(S.sym), last = B.length ? B[B.length - 1].close : PX[S.sym] ? PX[S.sym].c : '';
+  const act = S.alerts.filter(a => !a.done), done = S.alerts.filter(a => a.done);
+  const li = a => { const [ab, aq] = split(a.sym); return `<div class="alrow"><span class="t">${esc(ab)}/${esc(aq)} ${COND.find(c => c[0] === a.cond)[1]} ${fmt(a.p, META[a.sym] ? META[a.sym].d : P)}<small>${a.done ? 'Ausgelöst ' + new Date(a.hit).toLocaleString('de-DE') : 'Aktiv'}${a.msg ? ' · ' + esc(a.msg) : ''}</small></span><button data-adel="${a.id}">Löschen</button></div>`; };
+  $('alrBody').innerHTML = `<div class="irow"><span class="t">Symbol</span><b>${esc(b)}/${esc(q)}</b></div>
+    <div class="irow"><label class="t" for="alC">Bedingung</label><select id="alC">${COND.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div>
+    <div class="irow"><label class="t" for="alP">Preis</label><input type="number" id="alP" step="any" inputmode="decimal" value="${last === '' ? '' : (+last).toFixed(P)}"></div>
+    <div class="irow"><label class="t" for="alM">Nachricht (optional)</label><input type="text" id="alM" maxlength="80"></div>
+    <div class="sfoot"><span class="left" style="border:0;font-size:12.5px;align-self:center">Löst aus, solange Chartwerk geöffnet ist.</span><button class="ok" id="alAdd">Erstellen</button></div>
+    <div class="hsec">Aktive Alarme (${act.length})</div>${act.length ? act.map(li).join('') : '<div class="empty">Keine aktiven Alarme.</div>'}
+    ${done.length ? `<div class="hsec">Ausgelöst</div>${done.slice(-10).reverse().map(li).join('')}` : ''}`;
+  $('alr').hidden = false;
+}
+$('alrBody').addEventListener('click', e => {
+  const d = e.target.closest('[data-adel]');
+  if (d) { S.alerts = S.alerts.filter(a => String(a.id) !== d.dataset.adel); store.set('alerts', S.alerts); redraw(); openAlerts(); connect(); return; }
+  if (e.target.id !== 'alAdd') return;
+  const p = parseFloat(String($('alP').value).replace(',', '.')); if (!isFinite(p) || p <= 0) { $('alP').focus(); return; }
+  const last = B.length ? B[B.length - 1].close : PX[S.sym] ? PX[S.sym].c : null;
+  S.alerts.push({ id: Date.now(), sym: S.sym, cond: $('alC').value, p, msg: $('alM').value.trim(), done: false, last });
+  store.set('alerts', S.alerts); redraw(); connect();
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); } catch (x) {}
+  if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
+  toast('Alarm erstellt', `${split(S.sym).join('/')} ${COND.find(c => c[0] === $('alC').value)[1]} ${fmt(p)}`);
+  openAlerts();
+});
+let alertSave = 0;
+function checkAlerts(sym, price) {
+  let hit = false;
+  for (const a of S.alerts) {
+    if (a.done || a.sym !== sym || !isFinite(price)) continue;
+    const prev = a.last; a.last = price;
+    if (prev == null) continue;
+    const upX = prev < a.p && price >= a.p, dnX = prev > a.p && price <= a.p;
+    if ((a.cond === 'up' && upX) || (a.cond === 'down' && dnX) || (a.cond === 'cross' && (upX || dnX))) { a.done = true; a.hit = Date.now(); hit = true; fire(a, price); }
+  }
+  if (hit || Date.now() - alertSave > 30000) { alertSave = Date.now(); store.set('alerts', S.alerts); }
+  if (hit) { redraw(); connect(); }
+}
+function fire(a, price) {
+  const [b, q] = split(a.sym), title = `Alarm: ${b}/${q} ${COND.find(c => c[0] === a.cond)[1]} ${fmt(a.p, META[a.sym] ? META[a.sym].d : P)}`;
+  const body = `Aktuell ${fmt(price, META[a.sym] ? META[a.sym].d : P)}${a.msg ? ' · ' + a.msg : ''}`;
+  toast(title, ' ' + body, '#ff9800');
+  try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
+  try {
+    if (audio) { const o = audio.createOscillator(), g = audio.createGain(); o.connect(g); g.connect(audio.destination); o.frequency.value = 880; g.gain.setValueAtTime(0.15, audio.currentTime); g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.6); o.start(); o.stop(audio.currentTime + 0.6); }
+  } catch (e) {}
+  try {
+    if ('Notification' in window && Notification.permission === 'granted') {
+      if (navigator.serviceWorker) navigator.serviceWorker.getRegistration().then(r => r ? r.showNotification(title, { body, icon: 'icons/icon-192.png' }) : new Notification(title, { body })).catch(() => {});
+      else new Notification(title, { body });
+    }
+  } catch (e) {}
+}
+
+/* ---------- Screenshot ---------- */
+async function screenshot() {
+  if (!chart) return;
+  try {
+    const shot = chart.takeScreenshot(), hd = 44 * (window.devicePixelRatio || 1), c = document.createElement('canvas');
+    c.width = shot.width; c.height = shot.height + hd;
+    const g = c.getContext('2d'), [b, q] = split(S.sym), last = B[B.length - 1];
+    g.fillStyle = tc('--bg'); g.fillRect(0, 0, c.width, c.height); g.drawImage(shot, 0, hd);
+    g.fillStyle = tc('--ink'); g.font = `600 ${Math.round(hd * 0.36)}px -apple-system,sans-serif`; g.textBaseline = 'middle';
+    g.fillText(`${b}/${q} · ${TF(S.tf)[1]} · Binance · ${fmt(last.close)} · ${new Date().toLocaleString('de-DE')} · Chartwerk`, hd * 0.3, hd / 2);
+    const blob = await new Promise(r => c.toBlob(r, 'image/png')), name = `${b}${q}_${S.tf}_${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.png`;
+    const file = new File([blob], name, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  } catch (e) { if (e && e.name !== 'AbortError') toast('Screenshot nicht möglich', ' Bitte erneut versuchen.'); }
+}
+
+/* ---------- Dialoge schließen, Tastenkürzel, Uhr ---------- */
+document.addEventListener('click', e => {
+  const c = e.target.closest('[data-close]'); if (c) { $(c.dataset.close).hidden = true; if (c.dataset.close === 'txt') setTool(null); return; }
+  for (const id of ['add', 'cfg', 'alr']) if (e.target === $(id)) $(id).hidden = true;
+  if (e.target === $('set')) closeSettings(false);
+});
+const typing = () => /INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || '');
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (!$('set').hidden) closeSettings(false);
+    ['add', 'cfg', 'alr', 'txt'].forEach(id => $(id).hidden = true); closePop(); closeFly(); setTool(null); selectDraw(null); return;
+  }
+  if (typing()) return;
+  const mod = e.metaKey || e.ctrlKey;
+  if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
+  if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && selDraw != null) { e.preventDefault(); deleteDraw(); return; }
+  if (e.altKey && !mod) {
+    const k = e.code.replace('Key', ''), t = Object.keys(TOOL).find(x => TOOL[x].key === k);
+    if (t) { e.preventDefault(); setTool(t); return; }
+    if (k === 'A') { e.preventDefault(); openAlerts(); return; }
+  }
+  if (mod || e.altKey) return;
+  if (e.key === '/') { e.preventDefault(); openAdd(); return; }
+  if (/^[a-zA-Z0-9]$/.test(e.key)) { // wie bei TradingView: einfach lostippen öffnet die Symbolsuche
+    e.preventDefault();
+    if (window.innerWidth >= 900) { $('q').value = e.key.toUpperCase(); $('q').focus(); renderList(); } else openSide(e.key.toUpperCase());
+  }
+});
+function clock() {
+  const d = new Date(), p2 = n => String(n).padStart(2, '0');
+  if (S.cfg.utc) $('clock').textContent = `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}:${p2(d.getUTCSeconds())} UTC`;
+  else { const off = -d.getTimezoneOffset() / 60; $('clock').textContent = `${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())} (UTC${off >= 0 ? '+' : ''}${off})`; }
+}
+setInterval(clock, 1000);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  if (!ws || ws.readyState > 1) { wsBack = 1000; connect(); }
+  refreshRecent();
+});
+window.addEventListener('online', () => { wsBack = 1000; connect(); refreshRecent(); });
+matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', () => { if (S.cfg.theme === 'auto') { applyTheme(); if (B.length) build(); } });
+let wasDesk = window.innerWidth >= 900;
+window.addEventListener('resize', () => { const d = window.innerWidth >= 900; if (d !== wasDesk) { wasDesk = d; renderTools(); placeLegends(); } });
+
+/* ---------- Start ---------- */
+$('ver').textContent = 'Chartwerk · Version ' + VERSION + ' · ' + Object.keys(CAT).length + ' Indikatoren';
+applyTheme(); renderBar(); renderTools(); undoState(); clock(); head();
+load(); loadWatchPx(); renderList(); renderDetails();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
