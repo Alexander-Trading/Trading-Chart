@@ -1,6 +1,6 @@
 /* Chartwerk – Kern: Zustand, Daten, Chart, Indikatoren, Legende. Kurse: Binance öffentliche Marktdaten. Charts: TradingView Lightweight Charts (Apache 2.0). */
 const LC = window.LightweightCharts;
-const VERSION = '2026-12-01.2';
+const VERSION = '2026-12-01.3';
 const API = ['https://data-api.binance.vision', 'https://api.binance.com'];
 const WSS = ['wss://data-stream.binance.vision', 'wss://stream.binance.com:9443'];
 // [Binance-Intervall, Kurzname, Langname, Gruppe, Dauer in ms]
@@ -12,7 +12,8 @@ const TFS = [
   ['1d', '1T', '1 Tag', 'Tage', 864e5], ['3d', '3T', '3 Tage', 'Tage', 2592e5], ['1w', '1W', '1 Woche', 'Tage', 6048e5], ['1M', '1M', '1 Monat', 'Tage', 2629746e3]
 ];
 const TF = k => TFS.find(t => t[0] === k) || TFS[5];
-const RANGES = [['1T', '5m', 1], ['5T', '15m', 5], ['1M', '1h', 30], ['3M', '4h', 91], ['6M', '12h', 182], ['YTD', '1d', -1], ['1J', '1d', 365], ['5J', '1w', 1826], ['Alle', '1M', 0]];
+// Zeiträume wie bei TradingView: [Kürzel, Name, passende Zeiteinheit, Tage (−1 = seit Jahresbeginn, 0 = alles)]
+const RANGES = [['1T', '1 Tag', '5m', 1], ['5T', '5 Tage', '15m', 5], ['1M', '1 Monat', '1h', 30], ['3M', '3 Monate', '4h', 91], ['6M', '6 Monate', '12h', 182], ['YTD', 'Seit Jahresbeginn', '1d', -1], ['1J', '1 Jahr', '1d', 365], ['5J', '5 Jahre', '1w', 1826], ['Alle', 'Gesamte Historie', '1M', 0]];
 const CTYPES = [
   ['candles', 'Kerzen', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 3v4M7 15v6M17 3v6M17 17v4"/><rect x="4.5" y="7" width="5" height="8" rx="1"/><rect x="14.5" y="9" width="5" height="8" rx="1" fill="currentColor"/></svg>'],
   ['hollow', 'Hohle Kerzen', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 3v4M7 15v6M17 3v6M17 17v4"/><rect x="4.5" y="7" width="5" height="8" rx="1"/><rect x="14.5" y="9" width="5" height="8" rx="1"/></svg>'],

@@ -16,7 +16,7 @@ function renderBar() {
   document.querySelectorAll('.typeBtn').forEach(e => { e.innerHTML = ct[2]; e.title = 'Chartart: ' + ct[1]; });
   const favH = TFS.filter(t => S.favs.includes(t[0])).map(t => `<button class="tb" data-tf="${t[0]}" aria-pressed="${t[0] === S.tf}" title="${t[2]}">${t[1]}</button>`).join('');
   document.querySelectorAll('.favs:not(#ranges)').forEach(e => e.innerHTML = favH);
-  $('ranges').innerHTML = RANGES.map(([l, , d]) => `<button class="tb" data-range="${l}" title="${d > 0 ? 'Zeitraum ' + l : d < 0 ? 'Seit Jahresbeginn' : 'Gesamte Historie'}">${l}</button>`).join('');
+  $('ranges').innerHTML = RANGES.map(([l, n, tf]) => `<button class="tb" data-range="${l}" title="Zeitraum: ${n} (${TF(tf)[1]}-Kerzen)">${l}</button>`).join('');
   document.querySelectorAll('[data-cmd=pct]').forEach(b => b.classList.toggle('on', S.scale === 'pct'));
   document.querySelectorAll('[data-cmd=log]').forEach(b => b.classList.toggle('on', S.scale === 'log'));
 }
@@ -25,6 +25,15 @@ function setTf(tf, range) {
   S.tf = tf; store.set('tf', S.tf); pendingRange = range == null ? null : range; renderBar();
   if (chart) { chart.remove(); chart = null; }
   load();
+}
+function goRange(k) {
+  const r = RANGES.find(x => x[0] === k); if (!r) return;
+  if (r[2] === S.tf && chart && B.length) applyRange(r[3]); else setTf(r[2], r[3]);
+  toast('Zeitraum: ' + r[1], ` ${TF(r[2])[1]}-Kerzen`);
+}
+function rangeMenu() {
+  return '<div class="ph">Zeitraum – wählt die passende Kerzengröße</div>' + RANGES.map(([l, n, tf]) =>
+    `<button class="pi" data-range="${l}"><span>${n}</span><small style="color:var(--faint)">${TF(tf)[1]}-Kerzen</small></button>`).join('');
 }
 function openPop(btn, html, key) {
   const p = $('pop'); if (!p.hidden && p.dataset.for === key) { closePop(); return; }
@@ -45,17 +54,18 @@ function tfMenu() {
 }
 $('pop').addEventListener('click', e => {
   e.stopPropagation();
+  const rg = e.target.closest('[data-range]'); if (rg) { closePop(); goRange(rg.dataset.range); return; }
   const f = e.target.closest('[data-fav]');
   if (f) { const k = f.dataset.fav, i = S.favs.indexOf(k); if (i >= 0) S.favs.splice(i, 1); else S.favs.push(k); store.set('favs', S.favs); renderBar(); $('pop').innerHTML = tfMenu(); return; }
   const t = e.target.closest('[data-tf]'); if (t) { closePop(); setTf(t.dataset.tf); return; }
   const c = e.target.closest('[data-ctype]'); if (c) { closePop(); S.ctype = c.dataset.ctype; store.set('ctype', S.ctype); renderBar(); if (B.length) build(); }
 });
 $('pop').addEventListener('keydown', e => { if (e.key === 'Enter') { const t = e.target.closest('[data-tf]'); if (t) { closePop(); setTf(t.dataset.tf); } } });
-document.addEventListener('click', e => { if (!$('pop').hidden && !e.target.closest('#pop') && !e.target.closest('[data-cmd=tf],[data-cmd=type]')) closePop(); });
+document.addEventListener('click', e => { if (!$('pop').hidden && !e.target.closest('#pop') && !e.target.closest('[data-cmd=tf],[data-cmd=type],[data-cmd=range]')) closePop(); });
 document.addEventListener('click', e => {
   const tfb = e.target.closest('.favs [data-tf]'); if (tfb) { setTf(tfb.dataset.tf); return; }
   const rb = e.target.closest('[data-range]');
-  if (rb) { const r = RANGES.find(x => x[0] === rb.dataset.range); if (r[1] === S.tf && chart && B.length) applyRange(r[2]); else setTf(r[1], r[2]); return; }
+  if (rb) { goRange(rb.dataset.range); return; }
   const b = e.target.closest('[data-cmd]'); if (!b || b.disabled) return;
   if (b.closest('#menu')) { $('menu').hidden = true; if (b.dataset.cmd === 'pen') { const pb = $('penBtn'); cmd('pen', pb); return; } }
   cmd(b.dataset.cmd, b);
@@ -63,6 +73,7 @@ document.addEventListener('click', e => {
 function cmd(c, btn) {
   switch (c) {
     case 'tf': openPop(btn, tfMenu(), 'tf'); break;
+    case 'range': openPop(btn, rangeMenu(), 'range'); break;
     case 'type': openPop(btn, CTYPES.map(([k, l, ic]) => `<button class="pi" data-ctype="${k}" aria-current="${k === S.ctype}">${ic}<span>${l}</span></button>`).join(''), 'type'); break;
     case 'ind': openAdd(); break;
     case 'markets': openMarkets(); break;
