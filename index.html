@@ -27,7 +27,7 @@ LAYOUT: Mac: Werkzeugleiste oben, Zeichenleiste links, Watchlist rechts, Zeitlei
 :root[data-theme=light]{color-scheme:light;
   --bg:#ffffff;--panel:#f0f3fa;--raise:#e0e3eb;--hover:#f0f3fa;--line:#e0e3eb;--ink:#131722;--dim:#6a6d78;--faint:#9598a1;--accT:rgba(41,98,255,.1);--shadow:0 8px 30px rgb(0 0 0/.16)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%}
+html,body{height:100%;background:var(--bg)}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 -apple-system,BlinkMacSystemFont,"Trebuchet MS","Segoe UI",Roboto,sans-serif;overflow:hidden;overscroll-behavior:none}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;background:none;border:0;padding:0}
@@ -38,7 +38,7 @@ svg{flex:none}
 [hidden]{display:none!important}
 
 /* Grundgerüst */
-#app{display:grid;height:100%;height:100dvh;padding:var(--st) var(--sr) 0 var(--sl);
+#app{display:grid;position:fixed;inset:0;padding:var(--st) var(--sr) 0 var(--sl);
   grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-areas:"top" "chart" "bar" "tabs"}
 #tabs{grid-area:tabs}
 #top{grid-area:top}#chartWrap{grid-area:chart}#bar{grid-area:bar}
@@ -68,10 +68,11 @@ svg{flex:none}
 #symBtn .chg{font-size:13px;font-weight:500}
 @media(max-width:899px){
   #top{padding:4px 4px 4px 8px}
-  #symBtn{flex:1;justify-content:flex-start;height:44px;padding-left:2px}
+  #symBtn{flex:1;justify-content:flex-start;height:40px;padding-left:2px}
   #symBtn .meta{display:flex;flex-direction:column;align-items:flex-start;line-height:1.2}
   #symBtn .row2{display:flex;gap:8px;align-items:baseline}
-  .tb{height:44px;min-width:42px}
+  .tb{height:40px;min-width:40px}
+  #top{padding:2px 4px 2px 8px}
 }
 @media(min-width:900px){#symBtn .meta{display:flex;align-items:baseline;gap:10px}#symBtn .row2{display:flex;gap:8px;align-items:baseline}}
 #star[aria-pressed=true] svg{fill:#f7a600;stroke:#f7a600}
@@ -91,7 +92,7 @@ svg{flex:none}
 .tl.warn{color:var(--down)}
 #tools .hsep{flex:none;width:28px;height:1px;background:var(--line);margin:4px 0}
 @media(max-width:899px){
-  #tools{position:fixed;left:8px;bottom:calc(112px + var(--sb));z-index:16;flex-direction:row;padding:4px;gap:2px;overflow-x:auto;overflow-y:hidden;
+  #tools{position:fixed;left:8px;bottom:calc(96px + max(calc(var(--sb) - 16px),2px));z-index:16;flex-direction:row;padding:4px;gap:2px;overflow-x:auto;overflow-y:hidden;
     border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);width:max-content;max-width:calc(100% - 16px)}
   #tools>*{flex:none}
   #tools .hsep{width:1px;height:26px;margin:0 3px}
@@ -160,13 +161,13 @@ svg{flex:none}
 #bar .tb{height:30px;min-width:30px;padding:0 7px;font-size:13px}
 #bar .tb.on,#bar .tb[aria-pressed=true]{color:var(--acc)}
 #clock{color:var(--dim);font-size:13px;padding:0 8px}
-@media(max-width:899px){#bar{padding:3px 4px}#bar .tb{height:42px;min-width:40px;padding:0 9px;font-size:14px}#bar .tb svg{width:22px;height:22px}}
+@media(max-width:899px){#bar{padding:1px 4px}#bar .tb{height:38px;min-width:38px;padding:0 8px;font-size:14px}#bar .tb svg{width:22px;height:22px}}
 #penBtn[aria-pressed=true]{background:var(--acc);color:#fff!important}
 
 /* Tab-Leiste unten (iPhone) */
-#tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid var(--line);background:var(--panel);padding:0 0 var(--sb)}
-#tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:54px;color:var(--dim);font-size:11px;font-weight:500}
-#tabs button svg{width:24px;height:24px}
+#tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid var(--line);background:var(--bg);padding:0 0 max(calc(var(--sb) - 16px),2px)}
+#tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:48px;color:var(--dim);font-size:10.5px;font-weight:500}
+#tabs button svg{width:23px;height:23px}
 #tabs button[aria-current=true]{color:var(--acc)}
 #tabs .badge{position:absolute;margin:-26px 0 0 22px;min-width:16px;height:16px;border-radius:8px;background:#ff9800;color:#fff;font-size:10px;line-height:16px;padding:0 4px}
 #tabs button{position:relative}
