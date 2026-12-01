@@ -12,6 +12,24 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<script>
+/* Als App vom Home-Bildschirm meldet iOS teils eine zu kleine Fensterhöhe (Lücke unten).
+   Dort füllt die App immer den ganzen Bildschirm – also die echte Bildschirmhöhe nehmen. */
+(function () {
+  var sa = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  var ios = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (!sa || !ios) return;
+  var r = document.documentElement; r.classList.add('sa');
+  function fit() {
+    var land = window.matchMedia('(orientation: landscape)').matches;
+    var h = land ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
+    r.style.setProperty('--appH', Math.max(h, window.innerHeight) + 'px');
+  }
+  fit();
+  window.addEventListener('resize', fit);
+  window.addEventListener('orientationchange', function () { setTimeout(fit, 300); });
+})();
+</script>
 <style>
 /*
 VOICE: nüchternes Profi-Terminal, alles Werkzeug, keine Deko
@@ -41,6 +59,9 @@ svg{flex:none}
 #app{display:grid;position:fixed;inset:0;padding:var(--st) var(--sr) 0 var(--sl);
   grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-areas:"top" "chart" "bar" "tabs"}
 #tabs{grid-area:tabs}
+/* Home-Bildschirm-App auf dem iPhone: echte Bildschirmhöhe, Kopfzeile unter den Unschärfe-Streifen der Statusleiste */
+:root.sa,:root.sa body{height:var(--appH,100%)}
+:root.sa #app{bottom:auto;height:var(--appH,100%);padding-top:calc(var(--st) + 14px)}
 #top{grid-area:top}#chartWrap{grid-area:chart}#bar{grid-area:bar}
 @media(min-width:900px){
   #app{grid-template-columns:46px minmax(0,1fr) 310px;grid-template-rows:42px minmax(0,1fr) 34px;
