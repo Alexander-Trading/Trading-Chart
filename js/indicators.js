@@ -330,7 +330,7 @@ const CAT = {
 // Liquidations-Level: Daten (Open Interest, Live-Liquidationen) und Zeichnung stecken in js/liq.js
 CAT.LIQ = { cat: 'liq', short: 'Liq-Heatmap', name: 'Liquidations-Heatmap (wie CoinGlass)', desc: 'Geschätzte Liquidationszonen als Raster aus dem Open Interest von Binance-Futures, plus Live-Liquidationen', overlay: true, liq: true, fmt: 'price',
   p: [['l1', 'Hebel 1 (x, 0 = aus)', 10, 0, 125, 1], ['l2', 'Hebel 2 (x)', 25, 0, 125, 1], ['l3', 'Hebel 3 (x)', 50, 0, 125, 1], ['l4', 'Hebel 4 (x)', 100, 0, 125, 1],
-    ['bin', 'Preisstufe in %', 0.1, 0.02, 1, 0.02], ['int', 'Helligkeit', 1, 0.3, 5, 0.1], ['soft', 'Weichheit (0 = scharf, 3 = weich)', 0.5, 0, 3, 0.5], ['dec', 'Abbau: Halbwertszeit in Tagen (0 = aus)', 10, 0, 60, 1],
+    ['bin', 'Preisstufe in %', 0.1, 0.02, 1, 0.02], ['hi', 'Farbskala bis (% vom Maximum)', 37, 2, 100, 1], ['lo', 'Farbskala ab (% vom Maximum)', 1, 0, 50, 1], ['soft', 'Weichheit (0 = scharf, 3 = weich)', 1, 0, 3, 0.5], ['dec', 'Abbau: Halbwertszeit in Tagen (0 = aus)', 10, 0, 60, 1],
     ['prof', 'Kurven und Schilder rechts (1 = an)', 1, 0, 1, 1], ['live', 'Live-Liquidationen (1 = an)', 1, 0, 1, 1]],
   c: [['sh', 'Short-Liquidationen (darüber)', '#f23645'], ['lo', 'Long-Liquidationen (darunter)', '#089981']], out: [], calc: () => ({}) };
 const CATS = [['fav', 'Favoriten'], ['all', 'Alle'], ['ma', 'Gleitende Durchschnitte'], ['band', 'Bänder & Kanäle'], ['trend', 'Trend'], ['osc', 'Oszillatoren'], ['vol', 'Volumen'], ['vola', 'Volatilität'], ['liq', 'Liquidationen']];

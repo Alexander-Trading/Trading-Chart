@@ -87,7 +87,8 @@ function liqModel(x, rows) {
   const nz = []; for (let i = 0; i < grid.length; i += 7) if (grid[i] > 0) nz.push(grid[i]);
   nz.sort((a, b) => a - b);
   const vmax = nz.length ? nz[Math.min(nz.length - 1, Math.floor(nz.length * 0.995))] : 1;
-  return { grid, side, nb, cols, c0, bmin, bs, vmax, img: null, imgInt: null };
+  let gmax = 0; for (let i = 0; i < grid.length; i++) if (grid[i] > gmax) gmax = grid[i];
+  return { grid, side, nb, cols, c0, bmin, bs, vmax, gmax: gmax || 1, img: null, imgKey: null };
 }
 // Raster nur leicht in Preisrichtung weichzeichnen (Stärke einstellbar, 0 = gestochen scharf)
 function blurGrid(g, cols, nb, sg) {
@@ -101,22 +102,23 @@ function blurGrid(g, cols, nb, sg) {
   }
 }
 // Farbskala wie bei CoinGlass: dunkelviolett (wenig) über Blau und Türkis bis Gelb (viel)
-const HEAT = [[46, 12, 70], [66, 40, 128], [52, 96, 150], [33, 145, 140], [94, 201, 98], [253, 231, 37]];
+const HEAT = [[59, 10, 82], [68, 57, 131], [49, 104, 142], [33, 145, 140], [53, 183, 121], [144, 215, 67], [240, 230, 70]];
 function heatRGB(t) {
   t = Math.max(0, Math.min(1, t)); const f = t * (HEAT.length - 1), i = Math.min(HEAT.length - 2, Math.floor(f)), r = f - i;
   return HEAT[i].map((v, k) => Math.round(v + (HEAT[i + 1][k] - v) * r));
 }
 // Raster einmal als Bild malen (Spalte = Kerze, Zeile = Preisstufe, oben = höchster Preis)
-function liqImage(m, intensity) {
-  if (m.img && m.imgInt === intensity) return m.img;
+// Wie bei CoinGlass: deckende Fläche, Farbskala zwischen „ab“ und „bis“ (in % des größten Werts);
+// alles darüber leuchtet voll gelb, alles darunter bleibt dunkelviolett
+function liqImage(m, lo, hi) {
+  const key = lo + '|' + hi; if (m.img && m.imgKey === key) return m.img;
   const cv = document.createElement('canvas'); cv.width = m.cols; cv.height = m.nb;
-  const g = cv.getContext('2d'), im = g.createImageData(m.cols, m.nb), d = im.data;
+  const g = cv.getContext('2d'), im = g.createImageData(m.cols, m.nb), d = im.data, a = m.gmax * lo / 100, b = Math.max(a + 1e-12, m.gmax * hi / 100);
   for (let c = 0; c < m.cols; c++) for (let r = 0; r < m.nb; r++) {
-    const v = m.grid[c * m.nb + r]; if (!(v > 0)) continue;
-    const t = Math.pow(Math.min(1, v / m.vmax * intensity), 0.75), [R, G, Bc] = heatRGB(t), o = ((m.nb - 1 - r) * m.cols + c) * 4;
-    d[o] = R; d[o + 1] = G; d[o + 2] = Bc; d[o + 3] = Math.round(255 * Math.min(0.92, 0.1 + t * 1.15));
+    const v = m.grid[c * m.nb + r], t = v > a ? Math.min(1, (v - a) / (b - a)) : 0, [R, G, Bc] = heatRGB(t), o = ((m.nb - 1 - r) * m.cols + c) * 4;
+    d[o] = R; d[o + 1] = G; d[o + 2] = Bc; d[o + 3] = 255;
   }
-  g.putImageData(im, 0, 0); m.img = cv; m.imgInt = intensity; return cv;
+  g.putImageData(im, 0, 0); m.img = cv; m.imgKey = key; return cv;
 }
 const usd = v => '$' + cf.format(v);
 function liqReq() { if (LIQ.prim && LIQ.prim.req) LIQ.prim.req(); }
@@ -161,7 +163,7 @@ class LiqPrim {
   drawHeat(target) {
     const x = this.x, m = this.m, s = this.series; if (!m || !s || x.hide || !chart) return;
     const ts = chart.timeScale(), vr = ts.getVisibleLogicalRange(); if (!vr) return;
-    const img = liqImage(m, x.p.int);
+    const img = liqImage(m, x.p.lo, x.p.hi);
     target.useBitmapCoordinateSpace(sc => {
       const c = sc.context, hr = sc.horizontalPixelRatio, vrr = sc.verticalPixelRatio, W = sc.bitmapSize.width / hr;
       const yTop = s.priceToCoordinate((m.bmin + m.nb - 0.5) * m.bs), yBot = s.priceToCoordinate((m.bmin - 0.5) * m.bs);
@@ -169,6 +171,8 @@ class LiqPrim {
       const a = Math.max(m.c0, Math.floor(vr.from) - 1), b = Math.min(m.c0 + m.cols - 1, Math.ceil(vr.to) + 1); if (b < a) return;
       const xa = ts.logicalToCoordinate(a), xb = ts.logicalToCoordinate(b), bw = b > a ? (xb - xa) / (b - a) : 6;
       if (xa == null || xb == null) return;
+      c.fillStyle = 'rgb(' + HEAT[0].join(',') + ')'; // dunkelviolette Grundfläche wie bei CoinGlass
+      c.fillRect(Math.max(0, xa - bw / 2) * hr, 0, sc.bitmapSize.width, sc.bitmapSize.height);
       c.imageSmoothingEnabled = x.p.soft >= 2; // scharfe Zellen wie die CoinGlass-Ansicht „Heat“
       c.drawImage(img, a - m.c0, 0, b - a + 1, m.nb, (xa - bw / 2) * hr, yTop * vrr, (xb - xa + bw) * hr, (yBot - yTop) * vrr);
       // rechts neben der letzten Kerze den aktuellen Stand fortschreiben (Zonen, die noch vor uns liegen)
