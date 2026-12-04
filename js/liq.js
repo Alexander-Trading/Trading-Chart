@@ -15,17 +15,24 @@ function oiPeriod(tf) { return { '1m': '5m', '3m': '5m', '5m': '5m', '15m': '15m
 function liqStep(x) {
   if (x.p.pstep > 0) return x.p.pstep;
   const ms = tfMs();
-  return ms <= 3e5 ? 0.04 : ms <= 9e5 ? 0.06 : ms <= 18e5 ? 0.08 : ms <= 36e5 ? 0.1 : ms <= 144e5 ? 0.2 : ms <= 432e5 ? 0.3 : ms <= 864e5 ? 0.5 : 1;
+  return ms <= 3e5 ? 0.1 : ms <= 9e5 ? 0.15 : ms <= 18e5 ? 0.2 : ms <= 36e5 ? 0.25 : ms <= 144e5 ? 0.4 : ms <= 432e5 ? 0.6 : ms <= 864e5 ? 0.8 : 1.5;
+}
+// Zeitraum, aus dem Positionen eingerechnet werden (wie die Auswahl „12 Std.“, „24 Std.“ … bei CoinGlass), in Stunden
+function liqWin(x) {
+  if (x.p.win > 0) return x.p.win;
+  const ms = tfMs();
+  return ms <= 6e4 ? 6 : ms <= 3e5 ? 12 : ms <= 9e5 ? 24 : ms <= 18e5 ? 48 : ms <= 36e5 ? 72 : ms <= 72e5 ? 168 : ms <= 144e5 ? 336 : 720;
 }
 const PERIOD_MS = { '5m': 3e5, '15m': 9e5, '30m': 18e5, '1h': 36e5, '2h': 72e5, '4h': 144e5, '6h': 216e5, '12h': 432e5, '1d': 864e5 };
 
 /* Open-Interest-Verlauf laden (Binance hält nur die letzten 30 Tage vor) */
-async function liqFetch(fs, period) {
+async function liqFetch(fs, period, hours) {
   const key = fs + '|' + period, st = LIQ.state[key] || (LIQ.state[key] = {});
-  if (st.loading || (st.at && Date.now() - st.at < 5 * 6e4)) return;
+  const need = Math.max(Date.now() - 30 * 864e5 + PERIOD_MS[period], Date.now() - (hours + 2) * 36e5);
+  if (st.loading || (st.at && Date.now() - st.at < 5 * 6e4 && st.from <= need + 6e4)) return;
   st.loading = true; st.err = null;
   try {
-    const from = Math.max(Date.now() - 30 * 864e5 + PERIOD_MS[period], B.length ? B[0].t0 - PERIOD_MS[period] : 0);
+    const from = need;
     const pages = Math.min(8, Math.ceil((Date.now() - from) / (PERIOD_MS[period] * 500)));
     let start = from, out = [];
     for (let i = 0; i < pages; i++) {
@@ -37,7 +44,7 @@ async function liqFetch(fs, period) {
       if (d.length < 500) break;
     }
     LIQ.data[key] = out.filter((x, i, a) => !i || x.t > a[i - 1].t);
-    st.at = Date.now(); LIQ.ver++;
+    st.at = Date.now(); st.from = from; LIQ.ver++;
   } catch (e) {
     st.err = /Futures/.test(e.message) ? 'Für dieses Symbol gibt es keinen Binance-Futures-Kontrakt.' : 'Binance-Futures-Daten gerade nicht abrufbar.';
     st.at = Date.now() - 4 * 6e4; // in einer Minute erneut versuchen
@@ -55,7 +62,9 @@ function liqModel(x, rows) {
   const F = new Float64Array(n).fill(1); // Faktor für Abbau und Positionsschließungen je Spalte
   const decay = x.p.dec > 0 ? Math.pow(0.5, tfMs() / (x.p.dec * 864e5)) : 1;
   const oiAt = new Map(); let c0 = n;
+  const tStart = B[n - 1].t0 + tfMs() - liqWin(x) * 36e5; // nur Positionen aus dem gewählten Zeitraum
   for (let k = 1; k < rows.length; k++) {
+    if (rows[k].t < tStart) continue;
     const l = t2l(rows[k].t); if (l == null || l < 0 || l > n - 1) continue;
     const j = Math.min(n - 1, Math.max(0, Math.round(l))); c0 = Math.min(c0, j);
     const prev = oiAt.get(j); oiAt.set(j, { d: (prev ? prev.d : 0) + rows[k].oi - rows[k - 1].oi, r: (prev ? prev.r : 1) * (rows[k].oi / rows[k - 1].oi) });
@@ -157,10 +166,10 @@ class LiqPrim {
   updateAllViews() {
     const x = this.x, key = this.key(); this.av = [];
     if (!key || !B.length) { this.m = null; return; }
-    liqFetch(key.split('|')[0], key.split('|')[1]);
+    liqFetch(key.split('|')[0], key.split('|')[1], liqWin(x));
     const rows = LIQ.data[key]; if (!rows || rows.length < 2) { this.m = null; return; }
     // neu rechnen bei neuen Daten, neuer Kerze oder geänderten Einstellungen; laufende Kerze alle 15 s
-    const sig = [key, LIQ.ver, B[0].t0, B.length, x.p.l1, x.p.l2, x.p.l3, x.p.l4, liqStep(x), S.tf, x.p.dec, x.p.soft, Math.floor(Date.now() / 15000)].join('|');
+    const sig = [key, LIQ.ver, B[0].t0, B.length, x.p.l1, x.p.l2, x.p.l3, x.p.l4, liqStep(x), liqWin(x), S.tf, x.p.dec, x.p.soft, Math.floor(Date.now() / 15000)].join('|');
     if (sig !== this.sig) { this.m = liqModel(x, rows); this.sig = sig; x.liq = this.m; if (!hovering) setTimeout(() => legend(), 0); }
     if (this.m && x.p.prof && !x.hide) {
       const now = liqNow(this.m), lab = (p, txt, col) => ({ coordinate: () => this.series.priceToCoordinate(p), text: () => txt, textColor: () => '#fff', backColor: () => col, visible: () => true, tickVisible: () => true });
@@ -283,7 +292,7 @@ class LiqPrim {
           const H = sc.bitmapSize.height / vrr;
           c.setLineDash([4 * hr, 4 * hr]); c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = Math.max(1, Math.round(hr));
           c.beginPath(); c.moveTo(xs * hr, 0); c.lineTo(xs * hr, H * vrr); c.stroke(); c.setLineDash([]);
-          const d = new Date(B[m.c0].t0), t = `Liq-Daten ab ${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}. (Binance: 30 Tage)`;
+          const d = new Date(B[m.c0].t0), t = `Heatmap ab ${liqWin(x) < 48 ? String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ' Uhr' : String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.'} (Zeitraum ${liqWin(x) >= 48 ? Math.round(liqWin(x) / 24) + ' Tage' : liqWin(x) + ' Std.'})`;
           c.font = `500 ${Math.round(11 * vrr)}px -apple-system,BlinkMacSystemFont,sans-serif`; c.textBaseline = 'bottom'; c.fillStyle = 'rgba(255,255,255,.6)';
           c.fillText(t, (xs - 6) * hr - c.measureText(t).width, (H - 8) * vrr);
         }
