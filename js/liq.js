@@ -2,7 +2,13 @@
    und echte Live-Liquidationen. Schätzmodell, keine echten Positionsdaten. */
 const FAPI = 'https://fapi.binance.com';
 const FWS = 'wss://fstream.binance.com/ws/';
-const LEV_W = [0.3, 0.3, 0.25, 0.15]; // angenommene Verteilung der neuen Positionen auf die vier Hebel
+const LEV_W = [0.3, 0.3, 0.25, 0.15]; // Modus „4 feste Hebel“: Anteil je Hebel
+// Modus „breite Verteilung“ (Standard, ähnlich CoinGlass): typische Hebel mit geschätztem Anteil an neuen Positionen.
+// Jeder Positionsaufbau fächert sich so über viele Preise auf, statt nur acht dünne Linien zu erzeugen.
+const LEV_DIST = (() => {
+  const d = [[3, 3], [5, 7], [7, 5], [10, 14], [12, 6], [15, 9], [20, 12], [25, 10], [30, 6], [40, 5], [50, 9], [75, 4], [100, 7], [125, 3]];
+  const t = d.reduce((a, [, w]) => a + w, 0); return d.map(([L, w]) => [L, w / t]);
+})();
 const MMR = 0.004; // grobe Wartungsmarge: Liquidation etwas vor dem rechnerischen Totalverlust
 const LIQ = { data: {}, state: {}, ver: 0, ev: store.get('liqev', {}) };
 
@@ -57,7 +63,7 @@ async function liqFetch(fs, period, hours) {
    kleiner; zusätzlich bauen sie mit der eingestellten Halbwertszeit ab. Eine Zone verschwindet ab der
    Kerze, in der der Kurs sie erreicht. Ergebnis: für jede Kerze (Spalte) und Preisstufe (Zeile) ein Wert. */
 function liqModel(x, rows) {
-  const levs = [x.p.l1, x.p.l2, x.p.l3, x.p.l4], n = B.length, last = B[n - 1].close, bs = last * liqStep(x) / 100;
+  const levs = x.p.mode === 'four' ? [x.p.l1, x.p.l2, x.p.l3, x.p.l4].map((L, i) => [L, LEV_W[i]]) : LEV_DIST, n = B.length, last = B[n - 1].close, bs = last * liqStep(x) / 100;
   const segs = [];
   const F = new Float64Array(n).fill(1); // Faktor für Abbau und Positionsschließungen je Spalte
   const decay = x.p.dec > 0 ? Math.pow(0.5, tfMs() / (x.p.dec * 864e5)) : 1;
@@ -75,11 +81,11 @@ function liqModel(x, rows) {
     const o = oiAt.get(j); if (!o) continue;
     if (o.d < 0) { F[j] *= o.r; continue; }
     const b = B[j], p = (b.high + b.low + b.close) / 3, val = o.d * p;
-    levs.forEach((L, li) => {
+    levs.forEach(([L, w]) => {
       if (!(L > 1)) return;
       for (const side of ['L', 'S']) {
         const lp = side === 'L' ? p * (1 - 1 / L + MMR) : p * (1 + 1 / L - MMR);
-        segs.push({ side, bin: Math.round(lp / bs), i0: j, v: val * LEV_W[li] / 2 / F[j], hit: null });
+        segs.push({ side, bin: Math.round(lp / bs), i0: j, v: val * w / 2 / F[j], hit: null });
       }
     });
   }
@@ -169,7 +175,7 @@ class LiqPrim {
     liqFetch(key.split('|')[0], key.split('|')[1], liqWin(x));
     const rows = LIQ.data[key]; if (!rows || rows.length < 2) { this.m = null; return; }
     // neu rechnen bei neuen Daten, neuer Kerze oder geänderten Einstellungen; laufende Kerze alle 15 s
-    const sig = [key, LIQ.ver, B[0].t0, B.length, x.p.l1, x.p.l2, x.p.l3, x.p.l4, liqStep(x), liqWin(x), S.tf, x.p.dec, x.p.soft, Math.floor(Date.now() / 15000)].join('|');
+    const sig = [key, LIQ.ver, B[0].t0, B.length, x.p.mode, x.p.l1, x.p.l2, x.p.l3, x.p.l4, liqStep(x), liqWin(x), S.tf, x.p.dec, x.p.soft, Math.floor(Date.now() / 15000)].join('|');
     if (sig !== this.sig) { this.m = liqModel(x, rows); this.sig = sig; x.liq = this.m; if (!hovering) setTimeout(() => legend(), 0); }
     if (this.m && x.p.prof && !x.hide) {
       const now = liqNow(this.m), lab = (p, txt, col) => ({ coordinate: () => this.series.priceToCoordinate(p), text: () => txt, textColor: () => '#fff', backColor: () => col, visible: () => true, tickVisible: () => true });

@@ -477,19 +477,23 @@ window.addEventListener('resize', () => { const d = window.innerWidth >= 900; if
 /* ---------- Freies Verschieben in beide Richtungen (wie bei TradingView) ---------- */
 // Der Chart lässt sich nur senkrecht verschieben, wenn die automatische Skalierung aus ist.
 // Deshalb beim Anfassen ausschalten; war die Bewegung rein waagerecht, wieder einschalten.
-let pan = null;
+let pan = null, touches = 0;
 function autoState() { const on = chart ? chart.priceScale('right').options().autoScale : true; document.querySelectorAll('[data-cmd=auto]').forEach(b => b.classList.toggle('on', !on)); }
 $('chart').addEventListener('pointerdown', e => {
+  if (e.pointerType === 'touch') touches++;
+  if (pan && touches > 1) pan.multi = true; // zweiter Finger: Zoomen, nicht verschieben
   if (!chart || tool || drag || brushing || pan) return;
   if (!panePos(e)) return; // nur im Kursbereich, nicht auf den Achsen oder in RSI & Co.
   const ps = chart.priceScale('right');
-  pan = { id: e.pointerId, y: e.clientY, dy: 0, wasAuto: ps.options().autoScale };
+  pan = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, multi: false, wasAuto: ps.options().autoScale };
   if (pan.wasAuto) ps.applyOptions({ autoScale: false });
 }, true);
-window.addEventListener('pointermove', e => { if (pan && e.pointerId === pan.id) pan.dy = Math.max(pan.dy, Math.abs(e.clientY - pan.y)); });
+window.addEventListener('pointermove', e => { if (pan && e.pointerId === pan.id) { pan.dx = Math.max(pan.dx, Math.abs(e.clientX - pan.x)); pan.dy = Math.max(pan.dy, Math.abs(e.clientY - pan.y)); } });
 function panEnd(e) {
+  if (e && e.pointerType === 'touch') touches = Math.max(0, touches - 1);
   if (!pan || (e && e.pointerId !== pan.id)) return;
-  if (pan.wasAuto && pan.dy < 8 && chart) chart.priceScale('right').applyOptions({ autoScale: true });
+  // automatische Anpassung wieder an, wenn kaum senkrecht verschoben wurde, die Bewegung vor allem waagerecht war oder mit zwei Fingern gezoomt wurde
+  if (pan.wasAuto && chart && (pan.multi || pan.dy < 12 || pan.dy < pan.dx * 0.6)) chart.priceScale('right').applyOptions({ autoScale: true });
   pan = null; autoState();
 }
 window.addEventListener('pointerup', panEnd);
