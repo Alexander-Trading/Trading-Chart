@@ -83,10 +83,26 @@ function liqModel(x, rows) {
     const f = F[c0 + c], close = B[c0 + c].close;
     for (let r = 0; r < nb; r++) { const v = cur[r] > 1e-9 ? cur[r] * f : 0; grid[c * nb + r] = v; side[c * nb + r] = (bmin + r) * bs > close ? 1 : -1; }
   }
+  blurGrid(grid, cols, nb);
   const nz = []; for (let i = 0; i < grid.length; i += 7) if (grid[i] > 0) nz.push(grid[i]);
   nz.sort((a, b) => a - b);
   const vmax = nz.length ? nz[Math.min(nz.length - 1, Math.floor(nz.length * 0.995))] : 1;
   return { grid, side, nb, cols, c0, bmin, bs, vmax, img: null, imgInt: null };
+}
+// Raster weichzeichnen, damit Bänder fließend ineinander übergehen: senkrecht Gauß über 9 Stufen, waagerecht 3 Spalten
+const GK = (() => { const k = [], sg = 1.7; for (let i = -4; i <= 4; i++) k.push(Math.exp(-i * i / (2 * sg * sg))); const t = k.reduce((a, b) => a + b); return k.map(v => v / t); })();
+function blurGrid(g, cols, nb) {
+  const col = new Float64Array(nb);
+  for (let c = 0; c < cols; c++) {
+    const o = c * nb; for (let r = 0; r < nb; r++) col[r] = g[o + r];
+    for (let r = 0; r < nb; r++) { let s = 0; for (let k = -4; k <= 4; k++) { const rr = r + k; if (rr >= 0 && rr < nb) s += col[rr] * GK[k + 4]; } g[o + r] = s; }
+  }
+  const prev = new Float64Array(nb), cur = new Float64Array(nb);
+  for (let c = 0; c < cols; c++) {
+    const o = c * nb; for (let r = 0; r < nb; r++) cur[r] = g[o + r];
+    if (c > 0 && c < cols - 1) for (let r = 0; r < nb; r++) g[o + r] = 0.2 * prev[r] + 0.6 * cur[r] + 0.2 * g[o + nb + r];
+    prev.set(cur);
+  }
 }
 // Farbskala wie bei CoinGlass: dunkelviolett (wenig) über Blau und Türkis bis Gelb (viel)
 const HEAT = [[46, 12, 70], [66, 40, 128], [52, 96, 150], [33, 145, 140], [94, 201, 98], [253, 231, 37]];
@@ -101,8 +117,8 @@ function liqImage(m, intensity) {
   const g = cv.getContext('2d'), im = g.createImageData(m.cols, m.nb), d = im.data;
   for (let c = 0; c < m.cols; c++) for (let r = 0; r < m.nb; r++) {
     const v = m.grid[c * m.nb + r]; if (!(v > 0)) continue;
-    const t = Math.pow(Math.min(1, v / m.vmax * intensity), 0.6), [R, G, Bc] = heatRGB(t), o = ((m.nb - 1 - r) * m.cols + c) * 4;
-    d[o] = R; d[o + 1] = G; d[o + 2] = Bc; d[o + 3] = Math.round(255 * Math.min(0.92, 0.55 + t * 0.45));
+    const t = Math.pow(Math.min(1, v / m.vmax * intensity), 0.75), [R, G, Bc] = heatRGB(t), o = ((m.nb - 1 - r) * m.cols + c) * 4;
+    d[o] = R; d[o + 1] = G; d[o + 2] = Bc; d[o + 3] = Math.round(255 * Math.min(0.92, 0.1 + t * 1.15));
   }
   g.putImageData(im, 0, 0); m.img = cv; m.imgInt = intensity; return cv;
 }
@@ -123,8 +139,12 @@ class LiqPrim {
     this.x = x; this.m = null; this.sig = ''; this.av = []; const me = this;
     this.pv = [{ zOrder: () => 'bottom', renderer: () => ({ draw: t => me.drawHeat(t) }) }, { zOrder: () => 'top', renderer: () => ({ draw: t => me.drawTop(t) }) }];
   }
-  attached(p) { this.series = p.series; this.req = p.requestUpdate; LIQ.prim = this; }
-  detached() { this.series = null; if (LIQ.prim === this) LIQ.prim = null; }
+  attached(p) {
+    this.series = p.series; this.req = p.requestUpdate; LIQ.prim = this; this.chart = p.chart;
+    this.onX = q => { const y = q && q.point && (q.paneIndex || 0) === 0 ? q.point.y : null; if (y !== this.hy) { this.hy = y; if (this.req) this.req(); } };
+    p.chart.subscribeCrosshairMove(this.onX);
+  }
+  detached() { if (this.chart && this.onX) this.chart.unsubscribeCrosshairMove(this.onX); this.series = null; if (LIQ.prim === this) LIQ.prim = null; }
   paneViews() { return this.pv; }
   priceAxisViews() { return this.av; }
   key() { const fs = futSym(S.sym); return fs ? fs + '|' + oiPeriod(S.tf) : null; }
@@ -153,7 +173,7 @@ class LiqPrim {
       const a = Math.max(m.c0, Math.floor(vr.from) - 1), b = Math.min(m.c0 + m.cols - 1, Math.ceil(vr.to) + 1); if (b < a) return;
       const xa = ts.logicalToCoordinate(a), xb = ts.logicalToCoordinate(b), bw = b > a ? (xb - xa) / (b - a) : 6;
       if (xa == null || xb == null) return;
-      c.imageSmoothingEnabled = true;
+      c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
       c.drawImage(img, a - m.c0, 0, b - a + 1, m.nb, (xa - bw / 2) * hr, yTop * vrr, (xb - xa + bw) * hr, (yBot - yTop) * vrr);
       // rechts neben der letzten Kerze den aktuellen Stand fortschreiben (Zonen, die noch vor uns liegen)
       if (b === m.c0 + m.cols - 1 && xb + bw / 2 < W) c.drawImage(img, m.cols - 1, 0, 1, m.nb, (xb + bw / 2) * hr, yTop * vrr, (W - xb - bw / 2) * hr, (yBot - yTop) * vrr);
@@ -164,26 +184,68 @@ class LiqPrim {
     const ts = chart.timeScale(), m = this.m;
     target.useBitmapCoordinateSpace(sc => {
       const c = sc.context, hr = sc.horizontalPixelRatio, vrr = sc.verticalPixelRatio, W = sc.bitmapSize.width / hr;
-      // kumulierte Kurven rechts: Shorts vom Kurs nach oben, Longs vom Kurs nach unten aufsummiert
+      // kumulierte Flächen rechts: ab dem aktuellen Kurs Shorts nach oben, Longs nach unten aufsummiert,
+      // skaliert auf den sichtbaren Preisbereich
       if (m && x.p.prof) {
-        const col = m.cols - 1, close = B[B.length - 1].close, rows = [];
-        for (let r = 0; r < m.nb; r++) rows.push({ p: (m.bmin + r) * m.bs, v: m.grid[col * m.nb + r] });
-        const up = rows.filter(r => r.p > close), dn = rows.filter(r => r.p <= close).reverse();
-        let su = 0, sd = 0; up.forEach(r => r.cum = (su += r.v)); dn.forEach(r => r.cum = (sd += r.v));
-        const mx = Math.max(su, sd, 1), w = Math.min(150, W * 0.2);
-        for (const [arr, colr] of [[up, x.c.sh], [dn, x.c.lo]]) {
-          if (!arr.length) continue;
-          c.beginPath(); let first = true;
-          for (const r of arr) { const y = s.priceToCoordinate(r.p); if (y == null) continue; const X = W - 4 - w * r.cum / mx; if (first) { c.moveTo(X * hr, y * vrr); first = false; } else c.lineTo(X * hr, y * vrr); }
-          c.strokeStyle = colr; c.lineWidth = Math.max(1, Math.round(1.6 * hr)); c.stroke();
+        const H = sc.bitmapSize.height / vrr, col = m.cols - 1, close = B[B.length - 1].close, yC = s.priceToCoordinate(close);
+        const pTop = s.coordinateToPrice(0), pBot = s.coordinateToPrice(H);
+        if (yC != null && pTop != null && pBot != null) {
+          const up = [], dn = []; let su = 0, sd = 0;
+          for (let r = 0; r < m.nb; r++) { const p = (m.bmin + r) * m.bs; if (p > close && p <= pTop) up.push({ p, v: m.grid[col * m.nb + r] }); }
+          for (let r = m.nb - 1; r >= 0; r--) { const p = (m.bmin + r) * m.bs; if (p <= close && p >= pBot) dn.push({ p, v: m.grid[col * m.nb + r] }); }
+          up.forEach(z => z.cum = (su += z.v)); dn.forEach(z => z.cum = (sd += z.v));
+          const mx = Math.max(su, sd, 1), w = Math.min(180, W * 0.26), x0 = W - 2;
+          const pt = z => [x0 - w * z.cum / mx, s.priceToCoordinate(z.p)];
+          c.font = `600 ${Math.round(11 * vrr)}px -apple-system,BlinkMacSystemFont,sans-serif`;
+          for (const [arr, colr, tot, dir] of [[up, x.c.sh, su, -1], [dn, x.c.lo, sd, 1]]) {
+            if (!arr.length) continue;
+            const pts = arr.map(pt).filter(q => q[1] != null);
+            // Fläche mit Verlauf
+            const yEnd = pts.length ? pts[pts.length - 1][1] : yC, gr = c.createLinearGradient(0, yC * vrr, 0, yEnd * vrr);
+            gr.addColorStop(0, rgba(colr, 0.05)); gr.addColorStop(1, rgba(colr, 0.32));
+            c.beginPath(); c.moveTo(x0 * hr, yC * vrr);
+            for (const [X, Y] of pts) c.lineTo(X * hr, Y * vrr);
+            c.lineTo(x0 * hr, yEnd * vrr); c.closePath(); c.fillStyle = gr; c.fill();
+            c.beginPath(); c.moveTo(x0 * hr, yC * vrr); for (const [X, Y] of pts) c.lineTo(X * hr, Y * vrr);
+            c.strokeStyle = colr; c.lineWidth = Math.max(1, Math.round(2 * hr)); c.lineJoin = 'round'; c.stroke();
+            // Summe am Ende der Kurve (Rand des sichtbaren Bereichs)
+            if (pts.length) {
+              const [X, Y] = pts[pts.length - 1], txt = `Σ ${usd(tot)}`, tw = c.measureText(txt).width / hr;
+              c.fillStyle = colr; c.textBaseline = dir < 0 ? 'top' : 'bottom';
+              c.fillText(txt, Math.min(X, x0 - tw - 4) * hr, (Y + (dir < 0 ? 4 : -4)) * vrr);
+            }
+          }
+          // Abstandsmarken ±1 %, ±2 %, ±5 % an der Kurve
+          c.textBaseline = 'middle';
+          for (const pc of [1, 2, 5]) for (const [arr, sign, colr] of [[up, 1, x.c.sh], [dn, -1, x.c.lo]]) {
+            const tp = close * (1 + sign * pc / 100); let z = null; for (const q of arr) { if ((sign > 0 && q.p <= tp) || (sign < 0 && q.p >= tp)) z = q; else break; }
+            const Y = s.priceToCoordinate(tp); if (!z || Y == null || Y < 10 || Y > H - 10) continue;
+            const X = x0 - w * z.cum / mx; c.fillStyle = rgba(colr, 0.9); c.fillRect((X - 3) * hr, (Y - 0.5) * vrr, 6 * hr, Math.max(1, vrr));
+            c.fillStyle = 'rgba(255,255,255,.75)'; const t = `${sign > 0 ? '+' : '−'}${pc} %`; c.fillText(t, (X - 8 - c.measureText(t).width / hr) * hr, Y * vrr);
+          }
+          // Anzeige für den Preis unter Finger/Maus: wie viel bis dorthin liquidiert würde
+          if (this.hy != null && this.hy > 0 && this.hy < H) {
+            const hp = s.coordinateToPrice(this.hy), isUp = hp > close, arr = isUp ? up : dn; let z = null;
+            for (const q of arr) { if (isUp ? q.p <= hp : q.p >= hp) z = q; else break; }
+            if (z) {
+              const X = x0 - w * z.cum / mx, colr = isUp ? x.c.sh : x.c.lo;
+              c.beginPath(); c.arc(X * hr, this.hy * vrr, 4 * hr, 0, Math.PI * 2); c.fillStyle = colr; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = Math.round(hr); c.stroke();
+              const t = `${isUp ? 'Shorts' : 'Longs'} bis hier: ${usd(z.cum)} (${pf.format((hp / close - 1) * 100)} %)`, tw = c.measureText(t).width / hr + 12, bx = Math.max(4, X - tw - 10);
+              c.fillStyle = 'rgba(0,0,0,.8)'; c.fillRect(bx * hr, (this.hy - 10) * vrr, tw * hr, 20 * vrr);
+              c.strokeStyle = colr; c.strokeRect(bx * hr, (this.hy - 10) * vrr, tw * hr, 20 * vrr);
+              c.fillStyle = '#fff'; c.fillText(t, (bx + 6) * hr, this.hy * vrr);
+            }
+          }
         }
         const now = liqNow(m);
         c.font = `600 ${Math.round(11 * vrr)}px -apple-system,BlinkMacSystemFont,sans-serif`; c.textBaseline = 'middle';
         for (const [z, colr, txt] of [[now.up, x.c.sh, 'Max. Short-Liq'], [now.dn, x.c.lo, 'Max. Long-Liq']]) {
           if (!z) continue; const y = s.priceToCoordinate(z.p); if (y == null) continue;
-          const t = `${txt} ${usd(z.v)}`, tw = c.measureText(t).width / hr + 12, X = W - tw - 6;
+          const t = `${txt} ${usd(z.v)}`, tw = c.measureText(t).width / hr + 12, X = Math.max(8, W - Math.min(180, W * 0.26) - tw - 14);
           c.fillStyle = colr; c.beginPath(); c.roundRect ? c.roundRect(X * hr, (y - 9) * vrr, tw * hr, 18 * vrr, 3 * hr) : c.rect(X * hr, (y - 9) * vrr, tw * hr, 18 * vrr); c.fill();
           c.fillStyle = '#fff'; c.fillText(t, (X + 6) * hr, y * vrr);
+          c.setLineDash([3 * hr, 3 * hr]); c.strokeStyle = rgba(colr, 0.8); c.lineWidth = Math.max(1, Math.round(hr));
+          c.beginPath(); c.moveTo((X + tw) * hr, y * vrr); c.lineTo(W * hr, y * vrr); c.stroke(); c.setLineDash([]);
         }
       }
       // echte Liquidationen als Blasen
