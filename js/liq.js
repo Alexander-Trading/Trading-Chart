@@ -83,25 +83,21 @@ function liqModel(x, rows) {
     const f = F[c0 + c], close = B[c0 + c].close;
     for (let r = 0; r < nb; r++) { const v = cur[r] > 1e-9 ? cur[r] * f : 0; grid[c * nb + r] = v; side[c * nb + r] = (bmin + r) * bs > close ? 1 : -1; }
   }
-  blurGrid(grid, cols, nb);
+  blurGrid(grid, cols, nb, x.p.soft);
   const nz = []; for (let i = 0; i < grid.length; i += 7) if (grid[i] > 0) nz.push(grid[i]);
   nz.sort((a, b) => a - b);
   const vmax = nz.length ? nz[Math.min(nz.length - 1, Math.floor(nz.length * 0.995))] : 1;
   return { grid, side, nb, cols, c0, bmin, bs, vmax, img: null, imgInt: null };
 }
-// Raster weichzeichnen, damit Bänder fließend ineinander übergehen: senkrecht Gauß über 9 Stufen, waagerecht 3 Spalten
-const GK = (() => { const k = [], sg = 1.7; for (let i = -4; i <= 4; i++) k.push(Math.exp(-i * i / (2 * sg * sg))); const t = k.reduce((a, b) => a + b); return k.map(v => v / t); })();
-function blurGrid(g, cols, nb) {
+// Raster nur leicht in Preisrichtung weichzeichnen (Stärke einstellbar, 0 = gestochen scharf)
+function blurGrid(g, cols, nb, sg) {
+  if (!(sg > 0)) return;
+  const R = Math.max(1, Math.ceil(sg * 2.5)), k = []; for (let i = -R; i <= R; i++) k.push(Math.exp(-i * i / (2 * sg * sg)));
+  const t = k.reduce((a, b) => a + b); for (let i = 0; i < k.length; i++) k[i] /= t;
   const col = new Float64Array(nb);
   for (let c = 0; c < cols; c++) {
     const o = c * nb; for (let r = 0; r < nb; r++) col[r] = g[o + r];
-    for (let r = 0; r < nb; r++) { let s = 0; for (let k = -4; k <= 4; k++) { const rr = r + k; if (rr >= 0 && rr < nb) s += col[rr] * GK[k + 4]; } g[o + r] = s; }
-  }
-  const prev = new Float64Array(nb), cur = new Float64Array(nb);
-  for (let c = 0; c < cols; c++) {
-    const o = c * nb; for (let r = 0; r < nb; r++) cur[r] = g[o + r];
-    if (c > 0 && c < cols - 1) for (let r = 0; r < nb; r++) g[o + r] = 0.2 * prev[r] + 0.6 * cur[r] + 0.2 * g[o + nb + r];
-    prev.set(cur);
+    for (let r = 0; r < nb; r++) { let s = 0; for (let j = -R; j <= R; j++) { const rr = r + j; if (rr >= 0 && rr < nb) s += col[rr] * k[j + R]; } g[o + r] = s; }
   }
 }
 // Farbskala wie bei CoinGlass: dunkelviolett (wenig) über Blau und Türkis bis Gelb (viel)
@@ -154,7 +150,7 @@ class LiqPrim {
     liqFetch(key.split('|')[0], key.split('|')[1]);
     const rows = LIQ.data[key]; if (!rows || rows.length < 2) { this.m = null; return; }
     // neu rechnen bei neuen Daten, neuer Kerze oder geänderten Einstellungen; laufende Kerze alle 15 s
-    const sig = [key, LIQ.ver, B[0].t0, B.length, x.p.l1, x.p.l2, x.p.l3, x.p.l4, x.p.bin, x.p.dec, Math.floor(Date.now() / 15000)].join('|');
+    const sig = [key, LIQ.ver, B[0].t0, B.length, x.p.l1, x.p.l2, x.p.l3, x.p.l4, x.p.bin, x.p.dec, x.p.soft, Math.floor(Date.now() / 15000)].join('|');
     if (sig !== this.sig) { this.m = liqModel(x, rows); this.sig = sig; x.liq = this.m; if (!hovering) setTimeout(() => legend(), 0); }
     if (this.m && x.p.prof && !x.hide) {
       const now = liqNow(this.m), lab = (p, txt, col) => ({ coordinate: () => this.series.priceToCoordinate(p), text: () => txt, textColor: () => '#fff', backColor: () => col, visible: () => true, tickVisible: () => true });
@@ -173,7 +169,7 @@ class LiqPrim {
       const a = Math.max(m.c0, Math.floor(vr.from) - 1), b = Math.min(m.c0 + m.cols - 1, Math.ceil(vr.to) + 1); if (b < a) return;
       const xa = ts.logicalToCoordinate(a), xb = ts.logicalToCoordinate(b), bw = b > a ? (xb - xa) / (b - a) : 6;
       if (xa == null || xb == null) return;
-      c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+      c.imageSmoothingEnabled = x.p.soft >= 2; // scharfe Zellen wie die CoinGlass-Ansicht „Heat“
       c.drawImage(img, a - m.c0, 0, b - a + 1, m.nb, (xa - bw / 2) * hr, yTop * vrr, (xb - xa + bw) * hr, (yBot - yTop) * vrr);
       // rechts neben der letzten Kerze den aktuellen Stand fortschreiben (Zonen, die noch vor uns liegen)
       if (b === m.c0 + m.cols - 1 && xb + bw / 2 < W) c.drawImage(img, m.cols - 1, 0, 1, m.nb, (xb + bw / 2) * hr, yTop * vrr, (W - xb - bw / 2) * hr, (yBot - yTop) * vrr);
