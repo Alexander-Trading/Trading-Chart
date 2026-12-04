@@ -328,10 +328,11 @@ const CAT = {
     out: [{ k: 'l', t: 'line', c: 'l' }], calc: (B, p, ctx) => { const r = B.map((b, i) => i ? Math.log(b.close / B[i - 1].close) : null); const f = Math.sqrt(ctx && ctx.week ? 52 : 365); return { l: map(stdev(r, p.n), x => 100 * x * f) }; } }
 };
 // Liquidations-Level: Daten (Open Interest, Live-Liquidationen) und Zeichnung stecken in js/liq.js
-CAT.LIQ = { cat: 'liq', short: 'Liq-Level', name: 'Liquidations-Level (Heatmap)', desc: 'Geschätzte Liquidationszonen aus Open Interest (Binance-Futures) plus Live-Liquidationen', overlay: true, liq: true, fmt: 'price',
+CAT.LIQ = { cat: 'liq', short: 'Liq-Heatmap', name: 'Liquidations-Heatmap (wie CoinGlass)', desc: 'Geschätzte Liquidationszonen als Raster aus dem Open Interest von Binance-Futures, plus Live-Liquidationen', overlay: true, liq: true, fmt: 'price',
   p: [['l1', 'Hebel 1 (x, 0 = aus)', 10, 0, 125, 1], ['l2', 'Hebel 2 (x)', 25, 0, 125, 1], ['l3', 'Hebel 3 (x)', 50, 0, 125, 1], ['l4', 'Hebel 4 (x)', 100, 0, 125, 1],
-    ['bin', 'Bündelung in %', 0.2, 0.05, 2, 0.05], ['prof', 'Profil rechts (1 = an)', 1, 0, 1, 1], ['live', 'Live-Liquidationen (1 = an)', 1, 0, 1, 1]],
-  c: [['lo', 'Long-Liquidationen', '#f23645'], ['sh', 'Short-Liquidationen', '#089981']], out: [], calc: () => ({}) };
+    ['bin', 'Preisstufe in %', 0.1, 0.02, 1, 0.02], ['int', 'Helligkeit', 1, 0.3, 5, 0.1], ['dec', 'Abbau: Halbwertszeit in Tagen (0 = aus)', 10, 0, 60, 1],
+    ['prof', 'Kurven und Schilder rechts (1 = an)', 1, 0, 1, 1], ['live', 'Live-Liquidationen (1 = an)', 1, 0, 1, 1]],
+  c: [['sh', 'Short-Liquidationen (darüber)', '#f23645'], ['lo', 'Long-Liquidationen (darunter)', '#089981']], out: [], calc: () => ({}) };
 const CATS = [['fav', 'Favoriten'], ['all', 'Alle'], ['ma', 'Gleitende Durchschnitte'], ['band', 'Bänder & Kanäle'], ['trend', 'Trend'], ['osc', 'Oszillatoren'], ['vol', 'Volumen'], ['vola', 'Volatilität'], ['liq', 'Liquidationen']];
 return { CAT, CATS, SRCS, blank };
 })();

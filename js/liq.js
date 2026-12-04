@@ -38,100 +38,163 @@ async function liqFetch(fs, period) {
   } finally { st.loading = false; liqReq(); legend(hoverIdx); }
 }
 
-/* Schätzmodell: Jeder Anstieg des Open Interest sind neue Positionen beim damaligen Kurs.
-   Je Hebel liegt deren Liquidation bei Kurs × (1 ∓ 1/Hebel). Eine Zone gilt als abgeräumt,
-   sobald der Kurs sie danach erreicht. */
+/* Schätzmodell (Raster wie die CoinGlass-Heatmap):
+   Jeder Anstieg des Open Interest sind neue Positionen beim damaligen Kurs. Je Hebel liegt deren
+   Liquidation bei Kurs × (1 ∓ 1/Hebel). Sinkt das Open Interest, werden alle offenen Zonen anteilig
+   kleiner; zusätzlich bauen sie mit der eingestellten Halbwertszeit ab. Eine Zone verschwindet ab der
+   Kerze, in der der Kurs sie erreicht. Ergebnis: für jede Kerze (Spalte) und Preisstufe (Zeile) ein Wert. */
 function liqModel(x, rows) {
-  const levs = [x.p.l1, x.p.l2, x.p.l3, x.p.l4], last = B[B.length - 1].close, bs = last * x.p.bin / 100;
-  const map = new Map();
+  const levs = [x.p.l1, x.p.l2, x.p.l3, x.p.l4], n = B.length, last = B[n - 1].close, bs = last * x.p.bin / 100;
+  const segs = [];
+  const F = new Float64Array(n).fill(1); // Faktor für Abbau und Positionsschließungen je Spalte
+  const decay = x.p.dec > 0 ? Math.pow(0.5, tfMs() / (x.p.dec * 864e5)) : 1;
+  const oiAt = new Map(); let c0 = n;
   for (let k = 1; k < rows.length; k++) {
-    const d = rows[k].oi - rows[k - 1].oi; if (!(d > 0)) continue;
-    const l = t2l(rows[k].t); if (l == null || l < 0 || l > B.length - 1) continue;
-    const j = Math.min(B.length - 1, Math.max(0, Math.round(l))), b = B[j], p = (b.high + b.low + b.close) / 3, val = d * p;
+    const l = t2l(rows[k].t); if (l == null || l < 0 || l > n - 1) continue;
+    const j = Math.min(n - 1, Math.max(0, Math.round(l))); c0 = Math.min(c0, j);
+    const prev = oiAt.get(j); oiAt.set(j, { d: (prev ? prev.d : 0) + rows[k].oi - rows[k - 1].oi, r: (prev ? prev.r : 1) * (rows[k].oi / rows[k - 1].oi) });
+  }
+  if (c0 >= n) return null;
+  for (let j = c0; j < n; j++) {
+    F[j] = (j > c0 ? F[j - 1] * decay : 1);
+    const o = oiAt.get(j); if (!o) continue;
+    if (o.d < 0) { F[j] *= o.r; continue; }
+    const b = B[j], p = (b.high + b.low + b.close) / 3, val = o.d * p;
     levs.forEach((L, li) => {
       if (!(L > 1)) return;
       for (const side of ['L', 'S']) {
-        const lp = side === 'L' ? p * (1 - 1 / L + MMR) : p * (1 + 1 / L - MMR), pb = Math.round(lp / bs) * bs;
-        const key = side + j + '|' + pb, cur = map.get(key);
-        if (cur) cur.v += val * LEV_W[li] / 2; else map.set(key, { side, p: pb, i0: j, v: val * LEV_W[li] / 2, hit: null });
+        const lp = side === 'L' ? p * (1 - 1 / L + MMR) : p * (1 + 1 / L - MMR);
+        segs.push({ side, bin: Math.round(lp / bs), i0: j, v: val * LEV_W[li] / 2 / F[j], hit: null });
       }
     });
   }
-  const segs = [...map.values()];
-  for (const s of segs) for (let k = s.i0 + 1; k < B.length; k++) if (s.side === 'L' ? B[k].low <= s.p : B[k].high >= s.p) { s.hit = k; break; }
-  const vs = segs.map(s => s.v).sort((a, b) => a - b), vmax = vs.length ? vs[Math.floor(vs.length * 0.97)] || vs[vs.length - 1] : 1;
-  return { segs, bs, vmax };
+  // erreichte Zonen: ab dieser Kerze weg
+  for (const g of segs) { const p = g.bin * bs; for (let k = g.i0 + 1; k < n; k++) if (g.side === 'L' ? B[k].low <= p : B[k].high >= p) { g.hit = k; break; } }
+  if (!segs.length) return null;
+  let bmin = Infinity, bmax = -Infinity; for (const g of segs) { if (g.bin < bmin) bmin = g.bin; if (g.bin > bmax) bmax = g.bin; }
+  const nb = bmax - bmin + 1, cols = n - c0;
+  if (nb * cols > 6e6) return null;
+  // Differenzen je Spalte sammeln, dann Spalte für Spalte aufsummieren
+  const add = Array.from({ length: cols + 1 }, () => []);
+  for (const g of segs) { add[g.i0 + 1 - c0].push(g.bin - bmin, g.v); const e = (g.hit == null ? n : g.hit) - c0; if (e <= cols) add[e].push(g.bin - bmin, -g.v); }
+  const grid = new Float32Array(cols * nb), cur = new Float64Array(nb), side = new Int8Array(cols * nb);
+  for (let c = 0; c < cols; c++) {
+    const ev = add[c]; for (let i = 0; i < ev.length; i += 2) cur[ev[i]] += ev[i + 1];
+    const f = F[c0 + c], close = B[c0 + c].close;
+    for (let r = 0; r < nb; r++) { const v = cur[r] > 1e-9 ? cur[r] * f : 0; grid[c * nb + r] = v; side[c * nb + r] = (bmin + r) * bs > close ? 1 : -1; }
+  }
+  const nz = []; for (let i = 0; i < grid.length; i += 7) if (grid[i] > 0) nz.push(grid[i]);
+  nz.sort((a, b) => a - b);
+  const vmax = nz.length ? nz[Math.min(nz.length - 1, Math.floor(nz.length * 0.995))] : 1;
+  return { grid, side, nb, cols, c0, bmin, bs, vmax, img: null, imgInt: null };
 }
-// Farbskala wie bei Heatmaps: dunkelviolett (wenig) über Blau und Türkis bis Gelb (viel)
-const HEAT = [[59, 31, 110], [41, 98, 255], [0, 188, 212], [76, 175, 80], [247, 208, 56]];
-function heat(t) {
+// Farbskala wie bei CoinGlass: dunkelviolett (wenig) über Blau und Türkis bis Gelb (viel)
+const HEAT = [[46, 12, 70], [66, 40, 128], [52, 96, 150], [33, 145, 140], [94, 201, 98], [253, 231, 37]];
+function heatRGB(t) {
   t = Math.max(0, Math.min(1, t)); const f = t * (HEAT.length - 1), i = Math.min(HEAT.length - 2, Math.floor(f)), r = f - i;
-  const c = HEAT[i].map((v, k) => Math.round(v + (HEAT[i + 1][k] - v) * r));
-  return `rgba(${c[0]},${c[1]},${c[2]},${(0.06 + 0.86 * Math.pow(t, 1.3)).toFixed(3)})`;
+  return HEAT[i].map((v, k) => Math.round(v + (HEAT[i + 1][k] - v) * r));
+}
+// Raster einmal als Bild malen (Spalte = Kerze, Zeile = Preisstufe, oben = höchster Preis)
+function liqImage(m, intensity) {
+  if (m.img && m.imgInt === intensity) return m.img;
+  const cv = document.createElement('canvas'); cv.width = m.cols; cv.height = m.nb;
+  const g = cv.getContext('2d'), im = g.createImageData(m.cols, m.nb), d = im.data;
+  for (let c = 0; c < m.cols; c++) for (let r = 0; r < m.nb; r++) {
+    const v = m.grid[c * m.nb + r]; if (!(v > 0)) continue;
+    const t = Math.pow(Math.min(1, v / m.vmax * intensity), 0.6), [R, G, Bc] = heatRGB(t), o = ((m.nb - 1 - r) * m.cols + c) * 4;
+    d[o] = R; d[o + 1] = G; d[o + 2] = Bc; d[o + 3] = Math.round(255 * Math.min(0.92, 0.55 + t * 0.45));
+  }
+  g.putImageData(im, 0, 0); m.img = cv; m.imgInt = intensity; return cv;
 }
 const usd = v => '$' + cf.format(v);
 function liqReq() { if (LIQ.prim && LIQ.prim.req) LIQ.prim.req(); }
+// letzte Spalte: Werte je Preisstufe, stärkste Short-Zone darüber und Long-Zone darunter
+function liqNow(m) {
+  const c = m.cols - 1, close = B[B.length - 1].close, out = { up: null, dn: null };
+  for (let r = 0; r < m.nb; r++) {
+    const v = m.grid[c * m.nb + r], p = (m.bmin + r) * m.bs; if (!(v > 0)) continue;
+    if (p > close) { if (!out.up || v > out.up.v) out.up = { p, v }; } else if (!out.dn || v > out.dn.v) out.dn = { p, v };
+  }
+  return out;
+}
 
 class LiqPrim {
   constructor(x) {
-    this.x = x; this.m = null; this.sig = ''; const me = this;
-    this.pv = [{ zOrder: () => 'bottom', renderer: () => ({ draw: t => me.drawHeat(t) }) }, { zOrder: () => 'top', renderer: () => ({ draw: t => me.drawLive(t) }) }];
+    this.x = x; this.m = null; this.sig = ''; this.av = []; const me = this;
+    this.pv = [{ zOrder: () => 'bottom', renderer: () => ({ draw: t => me.drawHeat(t) }) }, { zOrder: () => 'top', renderer: () => ({ draw: t => me.drawTop(t) }) }];
   }
   attached(p) { this.series = p.series; this.req = p.requestUpdate; LIQ.prim = this; }
   detached() { this.series = null; if (LIQ.prim === this) LIQ.prim = null; }
   paneViews() { return this.pv; }
+  priceAxisViews() { return this.av; }
   key() { const fs = futSym(S.sym); return fs ? fs + '|' + oiPeriod(S.tf) : null; }
   updateAllViews() {
-    const x = this.x, key = this.key(); if (!key || !B.length) { this.m = null; return; }
+    const x = this.x, key = this.key(); this.av = [];
+    if (!key || !B.length) { this.m = null; return; }
     liqFetch(key.split('|')[0], key.split('|')[1]);
     const rows = LIQ.data[key]; if (!rows || rows.length < 2) { this.m = null; return; }
-    const sig = [key, LIQ.ver, B[0].t0, B.length, x.p.l1, x.p.l2, x.p.l3, x.p.l4, x.p.bin].join('|');
+    // neu rechnen bei neuen Daten, neuer Kerze oder geänderten Einstellungen; laufende Kerze alle 15 s
+    const sig = [key, LIQ.ver, B[0].t0, B.length, x.p.l1, x.p.l2, x.p.l3, x.p.l4, x.p.bin, x.p.dec, Math.floor(Date.now() / 15000)].join('|');
     if (sig !== this.sig) { this.m = liqModel(x, rows); this.sig = sig; x.liq = this.m; if (!hovering) setTimeout(() => legend(), 0); }
-    else { // laufende Kerze: neu erreichte Zonen abräumen
-      const k = B.length - 1, b = B[k];
-      for (const s of this.m.segs) if (s.hit == null && s.i0 < k && (s.side === 'L' ? b.low <= s.p : b.high >= s.p)) s.hit = k;
+    if (this.m && x.p.prof && !x.hide) {
+      const now = liqNow(this.m), lab = (p, txt, col) => ({ coordinate: () => this.series.priceToCoordinate(p), text: () => txt, textColor: () => '#fff', backColor: () => col, visible: () => true, tickVisible: () => true });
+      if (now.up) this.av.push(lab(now.up.p, fmt(now.up.p), x.c.sh));
+      if (now.dn) this.av.push(lab(now.dn.p, fmt(now.dn.p), x.c.lo));
     }
-    x.liq = this.m;
   }
   drawHeat(target) {
     const x = this.x, m = this.m, s = this.series; if (!m || !s || x.hide || !chart) return;
     const ts = chart.timeScale(), vr = ts.getVisibleLogicalRange(); if (!vr) return;
+    const img = liqImage(m, x.p.int);
     target.useBitmapCoordinateSpace(sc => {
-      const c = sc.context, hr = sc.horizontalPixelRatio, vr2 = sc.verticalPixelRatio, W = sc.bitmapSize.width / hr;
-      const hpx = Math.max(2, Math.abs((s.priceToCoordinate(B[B.length - 1].close) || 0) - (s.priceToCoordinate(B[B.length - 1].close + m.bs) || 0)));
-      for (const g of m.segs) {
-        if (g.i0 > vr.to || (g.hit != null && g.hit < vr.from) || g.v < m.vmax * 0.06) continue; // schwache Zonen ausblenden
-        const y = s.priceToCoordinate(g.p); if (y == null) continue;
-        const x1 = ts.logicalToCoordinate(Math.max(g.i0, Math.floor(vr.from) - 1)), x2 = g.hit == null ? W : ts.logicalToCoordinate(g.hit);
-        if (x1 == null || x2 == null) continue;
-        c.fillStyle = heat(g.v / m.vmax);
-        c.fillRect(x1 * hr, (y - hpx / 2) * vr2, Math.max(1, (x2 - x1)) * hr, hpx * vr2);
-      }
-      if (!x.p.prof) return;
-      // Profil rechts: noch offene Liquidationen je Preisstufe
-      const prof = new Map();
-      for (const g of m.segs) if (g.hit == null) { const k = g.side + g.p, cur = prof.get(k); if (cur) cur.v += g.v; else prof.set(k, { side: g.side, p: g.p, v: g.v }); }
-      const arr = [...prof.values()], pm = Math.max(1, ...arr.map(a => a.v)), maxW = Math.min(160, W * 0.22);
-      for (const a of arr) {
-        const y = s.priceToCoordinate(a.p); if (y == null) continue;
-        const w = maxW * a.v / pm; c.fillStyle = rgba(x.c[a.side === 'L' ? 'lo' : 'sh'], 0.55);
-        c.fillRect((W - w) * hr, (y - hpx / 2) * vr2, w * hr, Math.max(1, hpx - 1) * vr2);
-      }
+      const c = sc.context, hr = sc.horizontalPixelRatio, vrr = sc.verticalPixelRatio, W = sc.bitmapSize.width / hr;
+      const yTop = s.priceToCoordinate((m.bmin + m.nb - 0.5) * m.bs), yBot = s.priceToCoordinate((m.bmin - 0.5) * m.bs);
+      if (yTop == null || yBot == null) return;
+      const a = Math.max(m.c0, Math.floor(vr.from) - 1), b = Math.min(m.c0 + m.cols - 1, Math.ceil(vr.to) + 1); if (b < a) return;
+      const xa = ts.logicalToCoordinate(a), xb = ts.logicalToCoordinate(b), bw = b > a ? (xb - xa) / (b - a) : 6;
+      if (xa == null || xb == null) return;
+      c.imageSmoothingEnabled = true;
+      c.drawImage(img, a - m.c0, 0, b - a + 1, m.nb, (xa - bw / 2) * hr, yTop * vrr, (xb - xa + bw) * hr, (yBot - yTop) * vrr);
+      // rechts neben der letzten Kerze den aktuellen Stand fortschreiben (Zonen, die noch vor uns liegen)
+      if (b === m.c0 + m.cols - 1 && xb + bw / 2 < W) c.drawImage(img, m.cols - 1, 0, 1, m.nb, (xb + bw / 2) * hr, yTop * vrr, (W - xb - bw / 2) * hr, (yBot - yTop) * vrr);
     });
   }
-  drawLive(target) {
-    const x = this.x, s = this.series; if (!s || x.hide || !x.p.live || !chart || !B.length) return;
-    const ev = LIQ.ev[S.sym] || []; if (!ev.length) return;
-    const ts = chart.timeScale();
+  drawTop(target) {
+    const x = this.x, s = this.series; if (!s || x.hide || !chart || !B.length) return;
+    const ts = chart.timeScale(), m = this.m;
     target.useBitmapCoordinateSpace(sc => {
-      const c = sc.context, hr = sc.horizontalPixelRatio, vr2 = sc.verticalPixelRatio;
-      for (const e of ev) {
+      const c = sc.context, hr = sc.horizontalPixelRatio, vrr = sc.verticalPixelRatio, W = sc.bitmapSize.width / hr;
+      // kumulierte Kurven rechts: Shorts vom Kurs nach oben, Longs vom Kurs nach unten aufsummiert
+      if (m && x.p.prof) {
+        const col = m.cols - 1, close = B[B.length - 1].close, rows = [];
+        for (let r = 0; r < m.nb; r++) rows.push({ p: (m.bmin + r) * m.bs, v: m.grid[col * m.nb + r] });
+        const up = rows.filter(r => r.p > close), dn = rows.filter(r => r.p <= close).reverse();
+        let su = 0, sd = 0; up.forEach(r => r.cum = (su += r.v)); dn.forEach(r => r.cum = (sd += r.v));
+        const mx = Math.max(su, sd, 1), w = Math.min(150, W * 0.2);
+        for (const [arr, colr] of [[up, x.c.sh], [dn, x.c.lo]]) {
+          if (!arr.length) continue;
+          c.beginPath(); let first = true;
+          for (const r of arr) { const y = s.priceToCoordinate(r.p); if (y == null) continue; const X = W - 4 - w * r.cum / mx; if (first) { c.moveTo(X * hr, y * vrr); first = false; } else c.lineTo(X * hr, y * vrr); }
+          c.strokeStyle = colr; c.lineWidth = Math.max(1, Math.round(1.6 * hr)); c.stroke();
+        }
+        const now = liqNow(m);
+        c.font = `600 ${Math.round(11 * vrr)}px -apple-system,BlinkMacSystemFont,sans-serif`; c.textBaseline = 'middle';
+        for (const [z, colr, txt] of [[now.up, x.c.sh, 'Max. Short-Liq'], [now.dn, x.c.lo, 'Max. Long-Liq']]) {
+          if (!z) continue; const y = s.priceToCoordinate(z.p); if (y == null) continue;
+          const t = `${txt} ${usd(z.v)}`, tw = c.measureText(t).width / hr + 12, X = W - tw - 6;
+          c.fillStyle = colr; c.beginPath(); c.roundRect ? c.roundRect(X * hr, (y - 9) * vrr, tw * hr, 18 * vrr, 3 * hr) : c.rect(X * hr, (y - 9) * vrr, tw * hr, 18 * vrr); c.fill();
+          c.fillStyle = '#fff'; c.fillText(t, (X + 6) * hr, y * vrr);
+        }
+      }
+      // echte Liquidationen als Blasen
+      if (!x.p.live) return;
+      for (const e of LIQ.ev[S.sym] || []) {
         if (e.t < B[0].t0) continue;
         const l = t2l(e.t), X = l == null ? null : ts.logicalToCoordinate(Math.round(l)), Y = s.priceToCoordinate(e.p);
         if (X == null || Y == null) continue;
-        const r = Math.max(3, Math.min(18, 3 + 2.4 * Math.log10(Math.max(1, e.v / 1000)))), col = x.c[e.side === 'L' ? 'lo' : 'sh'];
-        c.beginPath(); c.arc(X * hr, Y * vr2, r * hr, 0, Math.PI * 2); c.fillStyle = rgba(col, 0.45); c.fill();
-        c.lineWidth = Math.max(1, Math.round(hr)); c.strokeStyle = col; c.stroke();
+        const r = Math.max(3, Math.min(18, 3 + 2.4 * Math.log10(Math.max(1, e.v / 1000)))), col = e.side === 'L' ? x.c.lo : x.c.sh;
+        c.beginPath(); c.arc(X * hr, Y * vrr, r * hr, 0, Math.PI * 2); c.fillStyle = rgba(col, 0.5); c.fill();
+        c.lineWidth = Math.max(1, Math.round(hr)); c.strokeStyle = '#fff'; c.stroke();
       }
     });
   }
@@ -143,12 +206,8 @@ function liqVals(x) {
   const st = LIQ.state[fs + '|' + oiPeriod(S.tf)] || {};
   if (st.err) return `<span style="color:var(--down)">${esc(st.err)}</span>`;
   const m = x.liq; if (!m) return '<span>lädt Open Interest …</span>';
-  const last = B[B.length - 1].close, bin = new Map();
-  for (const g of m.segs) if (g.hit == null) bin.set(g.side + g.p, (bin.get(g.side + g.p) || 0) + g.v);
-  let up = null, dn = null;
-  for (const [k, v] of bin) { const p = +k.slice(1); if (p > last && (!up || v > up.v)) up = { p, v }; if (p < last && (!dn || v > dn.v)) dn = { p, v }; }
-  const ev = (LIQ.ev[S.sym] || []).filter(e => Date.now() - e.t < 864e5), sum = side => ev.filter(e => e.side === side).reduce((a, e) => a + e.v, 0);
-  return (up ? `<span style="color:${x.c.sh}">▲ ${fmt(up.p)} (${usd(up.v)})</span>` : '') + (dn ? `<span style="color:${x.c.lo}">▼ ${fmt(dn.p)} (${usd(dn.v)})</span>` : '')
+  const now = liqNow(m), ev = (LIQ.ev[S.sym] || []).filter(e => Date.now() - e.t < 864e5), sum = side => ev.filter(e => e.side === side).reduce((a, e) => a + e.v, 0);
+  return (now.up ? `<span style="color:${x.c.sh}">▲ ${fmt(now.up.p)} (${usd(now.up.v)})</span>` : '') + (now.dn ? `<span style="color:${x.c.lo}">▼ ${fmt(now.dn.p)} (${usd(now.dn.v)})</span>` : '')
     + (x.p.live && ev.length ? `<span>24 h: Longs ${usd(sum('L'))} · Shorts ${usd(sum('S'))}</span>` : '');
 }
 
