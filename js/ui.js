@@ -264,7 +264,7 @@ $('setCancel').addEventListener('click', () => closeSettings(false));
 $('setReset').addEventListener('click', () => { const d = mkInd(setX.t); nextId--; setX.p = d.p; setX.c = d.c; setX.w = 2; setX.off = {}; saveInds(); build(); renderSettings(); });
 
 /* ---------- Dialog: Chart-Einstellungen ---------- */
-const CFG_DEF = { theme: 'dark', up: '#089981', dn: '#f23645', grid: true, cross: 0, countdown: true, utc: false, ohlc: true };
+const CFG_DEF = { v2: true, theme: 'dark', up: '#089981', dn: '#f23645', grid: false, cross: 0, countdown: true, utc: false, ohlc: true };
 function renderCfg() {
   const c = S.cfg, seg = (k, opts) => `<span class="seg">${opts.map(([v, l]) => `<button data-cfg="${k}" data-v="${v}" aria-pressed="${String(c[k]) === String(v)}">${l}</button>`).join('')}</span>`;
   const cb = (k, l) => `<div class="irow"><label class="t" for="cf_${k}">${l}</label><input type="checkbox" class="cb" id="cf_${k}" data-cfgb="${k}" ${c[k] ? 'checked' : ''}></div>`;

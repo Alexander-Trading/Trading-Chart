@@ -186,7 +186,24 @@ function shape(d, W, H) {
 }
 
 class DrawPrim {
-  constructor() { this.items = []; this.pav = []; this.tav = []; const me = this; this.pv = [{ zOrder: () => 'top', renderer: () => ({ draw: t => me.draw(t) }) }]; }
+  constructor() {
+    this.items = []; this.pav = []; this.tav = []; this.band = null; const me = this;
+    this.pv = [{ zOrder: () => 'top', renderer: () => ({ draw: t => me.draw(t) }) }];
+    // Markierung des Preis- und Zeitbereichs der ausgewählten Zeichnung auf den Achsen (wie bei TradingView)
+    this.ppv = [{ zOrder: () => 'bottom', renderer: () => ({ draw: t => me.drawBand(t, 'y') }) }];
+    this.tpv = [{ zOrder: () => 'bottom', renderer: () => ({ draw: t => me.drawBand(t, 'x') }) }];
+  }
+  priceAxisPaneViews() { return this.ppv; }
+  timeAxisPaneViews() { return this.tpv; }
+  drawBand(target, ax) {
+    const b = this.band; if (!b || b[ax] == null) return;
+    target.useBitmapCoordinateSpace(sc => {
+      const c = sc.context, [a1, a2] = b[ax], hr = sc.horizontalPixelRatio, vr = sc.verticalPixelRatio;
+      c.fillStyle = rgba(b.c, 0.28);
+      if (ax === 'y') c.fillRect(0, Math.min(a1, a2) * vr, sc.bitmapSize.width, Math.max(1, Math.abs(a2 - a1)) * vr);
+      else c.fillRect(Math.min(a1, a2) * hr, 0, Math.max(1, Math.abs(a2 - a1)) * hr, sc.bitmapSize.height);
+    });
+  }
   attached(p) { this.req = p.requestUpdate; }
   detached() { this.req = null; }
   paneViews() { return this.pv; }
@@ -202,7 +219,20 @@ class DrawPrim {
     for (const { d } of this.items) {
       if (d === tmp && tmp.n != null && d.pts.length < 2) continue;
       for (const [p, col] of axisPrices(d)) { const y = p == null ? null : cs.priceToCoordinate(p); if (y != null) this.pav.push(lab(y, fmt(p), col)); }
-      if (['vline', 'cross'].includes(d.k)) { const l = t2l(d.pts[0].t), x = l == null ? null : chart.timeScale().logicalToCoordinate(l); if (x != null) this.tav.push(lab(x, dateText(d.pts[0].t), d.c)); }
+      const selNow = d.id === selDraw || d === tmp;
+      if (['vline', 'cross'].includes(d.k) || (selNow && !['hline', 'hray', 'text', 'brush'].includes(d.k))) {
+        const ts = [...new Set(d.pts.map(q => q.t))];
+        for (const t of ts) { const l = t2l(t), x = l == null ? null : chart.timeScale().logicalToCoordinate(l); if (x != null) this.tav.push(lab(x, dateText(t), d.c)); }
+      }
+    }
+    // Bereich der ausgewählten Zeichnung auf den Achsen hervorheben
+    this.band = null;
+    const sd = tmp || (selDraw != null && curDraws().find(x => x.id === selDraw));
+    if (sd && !S.hideDraw && !['hline', 'vline', 'cross', 'text'].includes(sd.k)) {
+      const ps = axisPrices(sd).map(([p]) => p).concat(sd.pts.map(q => q.p)).filter(p => p != null && isFinite(p));
+      const ys = ps.map(p => cs.priceToCoordinate(p)).filter(y => y != null);
+      const xs = sd.k === 'hray' ? [] : sd.pts.map(q => { const l = t2l(q.t); return l == null ? null : chart.timeScale().logicalToCoordinate(l); }).filter(x => x != null);
+      this.band = { c: sd.c && sd.c[0] === '#' ? sd.c : '#2962ff', y: ys.length > 1 ? [Math.min(...ys), Math.max(...ys)] : null, x: xs.length > 1 ? [Math.min(...xs), Math.max(...xs)] : null };
     }
     for (const a of S.alerts) if (a.sym === S.sym && !a.done) { const y = cs.priceToCoordinate(a.p); if (y != null) this.pav.push(lab(y, fmt(a.p), '#ff9800')); }
     // Countdown bis zum Kerzenschluss unter dem letzten Kurs

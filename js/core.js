@@ -1,6 +1,6 @@
 /* Chartwerk – Kern: Zustand, Daten, Chart, Indikatoren, Legende. Kurse: Binance öffentliche Marktdaten. Charts: TradingView Lightweight Charts (Apache 2.0). */
 const LC = window.LightweightCharts;
-const VERSION = '2026-12-04.1';
+const VERSION = '2026-12-04.2';
 const API = ['https://data-api.binance.vision', 'https://api.binance.com'];
 const WSS = ['wss://data-stream.binance.vision', 'wss://stream.binance.com:9443'];
 // [Binance-Intervall, Kurzname, Langname, Gruppe, Dauer in ms]
@@ -62,7 +62,7 @@ const S = {
   scale: store.get('scale', 'normal'), favs: store.get('favs', ['15m', '1h', '4h', '1d']), coll: store.get('coll', false),
   magnet: store.get('magnet', false), lockDraw: store.get('lockDraw', false), hideDraw: store.get('hideDraw', false),
   ifav: store.get('ifav', ['RSI', 'MACD', 'BB', 'EMA']), alerts: store.get('alerts', []),
-  cfg: Object.assign({ theme: 'dark', up: '#089981', dn: '#f23645', grid: true, cross: 0, countdown: true, utc: false, ohlc: true }, store.get('cfg', {}))
+  cfg: Object.assign({ theme: 'dark', up: '#089981', dn: '#f23645', grid: false, cross: 0, countdown: true, utc: false, ohlc: true }, store.get('cfg', {}))
 };
 if (!TFS.some(t => t[0] === S.tf)) S.tf = '1h';
 if (!CTYPES.some(t => t[0] === S.ctype)) S.ctype = 'candles';
@@ -74,6 +74,7 @@ if (!CTYPES.some(t => t[0] === S.ctype)) S.ctype = 'candles';
   store.set('draw', S.draw);
 })();
 const saveCfg = () => store.set('cfg', S.cfg);
+if (!S.cfg.v2) { S.cfg.grid = false; S.cfg.v2 = true; saveCfg(); } // Gitterlinien standardmäßig aus (Wunsch: ohne Linien im Hintergrund)
 
 /* ---------- Format ---------- */
 let P = 2;
