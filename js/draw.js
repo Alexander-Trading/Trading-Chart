@@ -198,12 +198,11 @@ class DrawPrim {
     const { w: W, h: H } = paneSize(), list = S.hideDraw ? [] : curDraws().concat(tmp ? [tmp] : []);
     for (const d of list) { try { this.items.push({ d, g: shape(d, W, H) }); } catch (e) {} }
     const lab = (y, text, bg, fg = '#fff') => ({ coordinate: () => y, text: () => text, textColor: () => fg, backColor: () => bg, visible: () => true, tickVisible: () => true });
+    // Preise jeder Zeichnung rechts an der Preisachse (wie bei TradingView)
     for (const { d } of this.items) {
-      if (['hline', 'hray', 'cross'].includes(d.k)) { const y = cs.priceToCoordinate(d.pts[0].p); if (y != null) this.pav.push(lab(y, fmt(d.pts[0].p), d.c)); }
+      if (d === tmp && tmp.n != null && d.pts.length < 2) continue;
+      for (const [p, col] of axisPrices(d)) { const y = p == null ? null : cs.priceToCoordinate(p); if (y != null) this.pav.push(lab(y, fmt(p), col)); }
       if (['vline', 'cross'].includes(d.k)) { const l = t2l(d.pts[0].t), x = l == null ? null : chart.timeScale().logicalToCoordinate(l); if (x != null) this.tav.push(lab(x, dateText(d.pts[0].t), d.c)); }
-      if (d.id === selDraw && (d.k === 'long' || d.k === 'short')) {
-        for (const [p, col] of [[d.tp, '#089981'], [d.sl, '#f23645']]) { const y = cs.priceToCoordinate(p); if (y != null) this.pav.push(lab(y, fmt(p), col)); }
-      }
     }
     for (const a of S.alerts) if (a.sym === S.sym && !a.done) { const y = cs.priceToCoordinate(a.p); if (y != null) this.pav.push(lab(y, fmt(a.p), '#ff9800')); }
     // Countdown bis zum Kerzenschluss unter dem letzten Kurs
@@ -253,6 +252,25 @@ class DrawPrim {
       }
     });
   }
+}
+// Welche Preise eine Zeichnung an der Achse beschriftet: [Preis, Farbe]
+function axisPrices(d) {
+  const P = d.pts.map(q => q.p), c = d.c, uniq = arr => arr.filter(([p], i) => p != null && isFinite(p) && arr.findIndex(([q]) => Math.abs(q - p) < 1e-12) === i);
+  switch (d.k) {
+    case 'hline': case 'hray': case 'cross': return [[P[0], c]];
+    case 'trend': case 'ray': case 'xline': case 'arrow': case 'tri': return uniq(P.map(p => [p, c]));
+    case 'rect': case 'ellipse': return P.length > 1 ? uniq([[Math.max(...P), c], [Math.min(...P), c]]) : [];
+    case 'channel': {
+      const out = [[P[0], c], [P[1], c]];
+      if (P.length > 2) { const l0 = t2l(d.pts[0].t), l1 = t2l(d.pts[1].t), l2 = t2l(d.pts[2].t), off = P[2] - (Math.abs(l1 - l0) < 1e-9 ? P[0] : P[0] + (P[1] - P[0]) * (l2 - l0) / (l1 - l0)); out.push([P[0] + off, c], [P[1] + off, c]); }
+      return uniq(out);
+    }
+    case 'fib': return P.length > 1 ? FIBR.map(([f, col]) => [P[1] + (P[0] - P[1]) * f, col]) : [];
+    case 'fibext': return P.length > 2 ? FIBX.map(([f, col]) => [P[2] + (P[1] - P[0]) * f, col]) : [];
+    case 'long': case 'short': return [[P[0], '#787b86'], [d.tp, '#089981'], [d.sl, '#f23645']];
+    case 'prange': case 'dprange': return uniq([[P[0], '#2962ff'], [P[1], P[1] >= P[0] ? '#2962ff' : '#f23645']]);
+  }
+  return [];
 }
 function dateText(t) {
   const d = new Date(t + (S.cfg.utc ? new Date(t).getTimezoneOffset() * 6e4 : 0));

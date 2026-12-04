@@ -1,6 +1,6 @@
 /* Chartwerk – Kern: Zustand, Daten, Chart, Indikatoren, Legende. Kurse: Binance öffentliche Marktdaten. Charts: TradingView Lightweight Charts (Apache 2.0). */
 const LC = window.LightweightCharts;
-const VERSION = '2026-12-01.3';
+const VERSION = '2026-12-04.1';
 const API = ['https://data-api.binance.vision', 'https://api.binance.com'];
 const WSS = ['wss://data-stream.binance.vision', 'wss://stream.binance.com:9443'];
 // [Binance-Intervall, Kurzname, Langname, Gruppe, Dauer in ms]
@@ -139,7 +139,7 @@ function rgba(col, a) {
 function applyTheme() {
   const t = S.cfg.theme === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : S.cfg.theme;
   document.documentElement.dataset.theme = t;
-  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'light' ? '#ffffff' : '#131722';
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'light' ? '#ffffff' : '#000000';
 }
 const priceFmt = (d = P) => ({ type: 'custom', minMove: 10 ** -Math.min(d, 10), formatter: v => fmt(v, d) });
 function pfFor(kind) {
@@ -153,7 +153,7 @@ function build() {
   const range = chart ? chart.timeScale().getVisibleLogicalRange() : null;
   if (chart) { chart.remove(); chart = null; }
   if (paneRO) { paneRO.disconnect(); paneRO = null; }
-  const el = $('chart'), line = tc('--line'), grid = document.documentElement.dataset.theme === 'light' ? '#f0f3fa' : 'rgba(42,46,57,.6)';
+  const el = $('chart'), line = tc('--line'), grid = document.documentElement.dataset.theme === 'light' ? '#f0f3fa' : 'rgba(255,255,255,.06)';
   const volOn = S.inds.some(x => x.t === 'VOL' && !x.hide);
   chart = LC.createChart(el, {
     autoSize: true,
