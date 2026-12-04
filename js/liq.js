@@ -116,10 +116,12 @@ function heatRGB(t) {
 // Raster einmal als Bild malen (Spalte = Kerze, Zeile = Preisstufe, oben = höchster Preis)
 // Wie bei CoinGlass: deckende Fläche, Farbskala zwischen „ab“ und „bis“ (in % des größten Werts);
 // alles darüber leuchtet voll gelb, alles darunter bleibt dunkelviolett
-function liqImage(m, lo, hi) {
-  const key = lo + '|' + hi; if (m.img && m.imgKey === key) return m.img;
-  const cv = document.createElement('canvas'); cv.width = m.cols; cv.height = m.nb;
-  const g = cv.getContext('2d'), im = g.createImageData(m.cols, m.nb), d = im.data, a = m.gmax * lo / 100, b = Math.max(a + 1e-12, m.gmax * hi / 100);
+function liqImage(m, lo, hi, ref) {
+  // ref = größter Wert im sichtbaren Ausschnitt; in 15-%-Schritten gerundet, damit beim Verschieben nicht ständig neu gemalt wird
+  const step = Math.round(Math.log(Math.max(ref, 1e-9)) / Math.log(1.15)), top = Math.pow(1.15, step);
+  const key = lo + '|' + hi + '|' + step; if (m.img && m.imgKey === key) return m.img;
+  const cv = m.cv || (m.cv = document.createElement('canvas')); cv.width = m.cols; cv.height = m.nb;
+  const g = cv.getContext('2d'), im = g.createImageData(m.cols, m.nb), d = im.data, a = top * lo / 100, b = Math.max(a + 1e-12, top * hi / 100);
   for (let c = 0; c < m.cols; c++) for (let r = 0; r < m.nb; r++) {
     const v = m.grid[c * m.nb + r], t = v > a ? Math.min(1, (v - a) / (b - a)) : 0, [R, G, Bc] = heatRGB(t), o = ((m.nb - 1 - r) * m.cols + c) * 4;
     d[o] = R; d[o + 1] = G; d[o + 2] = Bc; d[o + 3] = 255;
@@ -166,23 +168,43 @@ class LiqPrim {
       if (now.dn) this.av.push(lab(now.dn.p, fmt(now.dn.p), x.c.lo));
     }
   }
+  // größter Wert im sichtbaren Ausschnitt (Spalten und Preisbereich) – danach richtet sich die Farbskala, wie bei CoinGlass
+  visMax(m, a, b, s, H) {
+    const pTop = s.coordinateToPrice(0), pBot = s.coordinateToPrice(H); if (pTop == null || pBot == null) return m.gmax;
+    let r0 = Math.max(0, Math.floor(Math.min(pTop, pBot) / m.bs) - m.bmin), r1 = Math.min(m.nb - 1, Math.ceil(Math.max(pTop, pBot) / m.bs) - m.bmin);
+    const key = [a, b, r0, r1, m.gmax].join('|'); if (key === this.vkey) return this.vmax;
+    let mx = 0; const cs = Math.max(1, Math.floor((b - a + 1) / 400)); // bei sehr vielen Spalten nur jede n-te prüfen
+    for (let c = a - m.c0; c <= b - m.c0; c += cs) { const o = c * m.nb; for (let r = r0; r <= r1; r++) if (m.grid[o + r] > mx) mx = m.grid[o + r]; }
+    this.vkey = key; this.vmax = mx || m.gmax; return this.vmax;
+  }
   drawHeat(target) {
     const x = this.x, m = this.m, s = this.series; if (!m || !s || x.hide || !chart) return;
     const ts = chart.timeScale(), vr = ts.getVisibleLogicalRange(); if (!vr) return;
-    const img = liqImage(m, x.p.lo, x.p.hi);
     target.useBitmapCoordinateSpace(sc => {
-      const c = sc.context, hr = sc.horizontalPixelRatio, vrr = sc.verticalPixelRatio, W = sc.bitmapSize.width / hr;
-      const yTop = s.priceToCoordinate((m.bmin + m.nb - 0.5) * m.bs), yBot = s.priceToCoordinate((m.bmin - 0.5) * m.bs);
-      if (yTop == null || yBot == null) return;
+      const c = sc.context, hr = sc.horizontalPixelRatio, vrr = sc.verticalPixelRatio, W = sc.bitmapSize.width / hr, H = sc.bitmapSize.height / vrr;
       const a = Math.max(m.c0, Math.floor(vr.from) - 1), b = Math.min(m.c0 + m.cols - 1, Math.ceil(vr.to) + 1); if (b < a) return;
       const xa = ts.logicalToCoordinate(a), xb = ts.logicalToCoordinate(b), bw = b > a ? (xb - xa) / (b - a) : 6;
       if (xa == null || xb == null) return;
+      const img = liqImage(m, x.p.lo, x.p.hi, this.visMax(m, a, b, s, H));
       c.fillStyle = 'rgb(' + HEAT[0].join(',') + ')'; // dunkelviolette Grundfläche wie bei CoinGlass
       c.fillRect(Math.max(0, xa - bw / 2) * hr, 0, sc.bitmapSize.width, sc.bitmapSize.height);
       c.imageSmoothingEnabled = x.p.soft >= 2; // scharfe Zellen wie die CoinGlass-Ansicht „Heat“
-      c.drawImage(img, a - m.c0, 0, b - a + 1, m.nb, (xa - bw / 2) * hr, yTop * vrr, (xb - xa + bw) * hr, (yBot - yTop) * vrr);
-      // rechts neben der letzten Kerze den aktuellen Stand fortschreiben (Zonen, die noch vor uns liegen)
-      if (b === m.c0 + m.cols - 1 && xb + bw / 2 < W) c.drawImage(img, m.cols - 1, 0, 1, m.nb, (xb + bw / 2) * hr, yTop * vrr, (W - xb - bw / 2) * hr, (yBot - yTop) * vrr);
+      const dx = (xa - bw / 2) * hr, dw = (xb - xa + bw) * hr, projX = (xb + bw / 2) * hr, projW = (W - xb - bw / 2) * hr, proj = b === m.c0 + m.cols - 1 && projW > 0;
+      if (S.scale === 'normal') {
+        // lineare Preisachse: ganzes Raster in einem Stück
+        const yTop = s.priceToCoordinate((m.bmin + m.nb - 0.5) * m.bs), yBot = s.priceToCoordinate((m.bmin - 0.5) * m.bs); if (yTop == null || yBot == null) return;
+        c.drawImage(img, a - m.c0, 0, b - a + 1, m.nb, dx, yTop * vrr, dw, (yBot - yTop) * vrr);
+        if (proj) c.drawImage(img, m.cols - 1, 0, 1, m.nb, projX, yTop * vrr, projW, (yBot - yTop) * vrr); // aktueller Stand rechts fortgeschrieben
+      } else {
+        // log- oder Prozent-Skala: Zeile für Zeile, damit jede Preisstufe genau auf ihrem Preis sitzt
+        for (let r = 0; r < m.nb; r++) {
+          const y1 = s.priceToCoordinate((m.bmin + r + 0.5) * m.bs), y2 = s.priceToCoordinate((m.bmin + r - 0.5) * m.bs);
+          if (y1 == null || y2 == null || Math.max(y1, y2) < 0 || Math.min(y1, y2) > H) continue;
+          const sy = m.nb - 1 - r, hh = Math.max(1, Math.abs(y2 - y1)) * vrr, yy = Math.min(y1, y2) * vrr;
+          c.drawImage(img, a - m.c0, sy, b - a + 1, 1, dx, yy, dw, hh);
+          if (proj) c.drawImage(img, m.cols - 1, sy, 1, 1, projX, yy, projW, hh);
+        }
+      }
     });
   }
   drawTop(target) {
