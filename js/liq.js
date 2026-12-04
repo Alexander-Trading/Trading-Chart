@@ -8,8 +8,14 @@ const LIQ = { data: {}, state: {}, ver: 0, ev: store.get('liqev', {}) };
 
 const usdQuote = q => ['USDT', 'USDC', 'FDUSD', 'USD'].includes(q);
 function futSym(sym) { const [b, q] = split(sym); return usdQuote(q) ? b + 'USDT' : null; }
-function oiPeriod(tf) {
-  return { '1m': '5m', '3m': '5m', '5m': '5m', '15m': '15m', '30m': '30m', '1h': '1h', '2h': '2h', '4h': '4h', '6h': '6h', '8h': '6h', '12h': '12h' }[tf] || '1d';
+// Open-Interest-Intervall: unter 1h so fein wie die Kerzen, ab 1h stündlich. Auf großen Zeiteinheiten
+// fließen so viele Datenpunkte in jede Kerze, statt nur einer pro Tag.
+function oiPeriod(tf) { return { '1m': '5m', '3m': '5m', '5m': '5m', '15m': '15m', '30m': '30m' }[tf] || '1h'; }
+// Preisstufe passend zur Zeiteinheit (0 = automatisch)
+function liqStep(x) {
+  if (x.p.pstep > 0) return x.p.pstep;
+  const ms = tfMs();
+  return ms <= 3e5 ? 0.04 : ms <= 9e5 ? 0.06 : ms <= 18e5 ? 0.08 : ms <= 36e5 ? 0.1 : ms <= 144e5 ? 0.2 : ms <= 432e5 ? 0.3 : ms <= 864e5 ? 0.5 : 1;
 }
 const PERIOD_MS = { '5m': 3e5, '15m': 9e5, '30m': 18e5, '1h': 36e5, '2h': 72e5, '4h': 144e5, '6h': 216e5, '12h': 432e5, '1d': 864e5 };
 
@@ -44,7 +50,7 @@ async function liqFetch(fs, period) {
    kleiner; zusätzlich bauen sie mit der eingestellten Halbwertszeit ab. Eine Zone verschwindet ab der
    Kerze, in der der Kurs sie erreicht. Ergebnis: für jede Kerze (Spalte) und Preisstufe (Zeile) ein Wert. */
 function liqModel(x, rows) {
-  const levs = [x.p.l1, x.p.l2, x.p.l3, x.p.l4], n = B.length, last = B[n - 1].close, bs = last * x.p.bin / 100;
+  const levs = [x.p.l1, x.p.l2, x.p.l3, x.p.l4], n = B.length, last = B[n - 1].close, bs = last * liqStep(x) / 100;
   const segs = [];
   const F = new Float64Array(n).fill(1); // Faktor für Abbau und Positionsschließungen je Spalte
   const decay = x.p.dec > 0 ? Math.pow(0.5, tfMs() / (x.p.dec * 864e5)) : 1;
@@ -152,7 +158,7 @@ class LiqPrim {
     liqFetch(key.split('|')[0], key.split('|')[1]);
     const rows = LIQ.data[key]; if (!rows || rows.length < 2) { this.m = null; return; }
     // neu rechnen bei neuen Daten, neuer Kerze oder geänderten Einstellungen; laufende Kerze alle 15 s
-    const sig = [key, LIQ.ver, B[0].t0, B.length, x.p.l1, x.p.l2, x.p.l3, x.p.l4, x.p.bin, x.p.dec, x.p.soft, Math.floor(Date.now() / 15000)].join('|');
+    const sig = [key, LIQ.ver, B[0].t0, B.length, x.p.l1, x.p.l2, x.p.l3, x.p.l4, liqStep(x), S.tf, x.p.dec, x.p.soft, Math.floor(Date.now() / 15000)].join('|');
     if (sig !== this.sig) { this.m = liqModel(x, rows); this.sig = sig; x.liq = this.m; if (!hovering) setTimeout(() => legend(), 0); }
     if (this.m && x.p.prof && !x.hide) {
       const now = liqNow(this.m), lab = (p, txt, col) => ({ coordinate: () => this.series.priceToCoordinate(p), text: () => txt, textColor: () => '#fff', backColor: () => col, visible: () => true, tickVisible: () => true });
@@ -246,6 +252,18 @@ class LiqPrim {
           c.fillStyle = '#fff'; c.fillText(t, (X + 6) * hr, y * vrr);
           c.setLineDash([3 * hr, 3 * hr]); c.strokeStyle = rgba(colr, 0.8); c.lineWidth = Math.max(1, Math.round(hr));
           c.beginPath(); c.moveTo((X + tw) * hr, y * vrr); c.lineTo(W * hr, y * vrr); c.stroke(); c.setLineDash([]);
+        }
+      }
+      // Hinweis, ab wann es Daten gibt (Binance gibt nur 30 Tage Open Interest heraus)
+      if (m) {
+        const vr = ts.getVisibleLogicalRange(), xs = ts.logicalToCoordinate(m.c0);
+        if (vr && m.c0 > vr.from + 2 && xs != null && xs > 40) {
+          const H = sc.bitmapSize.height / vrr;
+          c.setLineDash([4 * hr, 4 * hr]); c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = Math.max(1, Math.round(hr));
+          c.beginPath(); c.moveTo(xs * hr, 0); c.lineTo(xs * hr, H * vrr); c.stroke(); c.setLineDash([]);
+          const d = new Date(B[m.c0].t0), t = `Liq-Daten ab ${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}. (Binance: 30 Tage)`;
+          c.font = `500 ${Math.round(11 * vrr)}px -apple-system,BlinkMacSystemFont,sans-serif`; c.textBaseline = 'bottom'; c.fillStyle = 'rgba(255,255,255,.6)';
+          c.fillText(t, (xs - 6) * hr - c.measureText(t).width, (H - 8) * vrr);
         }
       }
       // echte Liquidationen als Blasen
