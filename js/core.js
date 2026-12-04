@@ -1,6 +1,6 @@
 /* Chartwerk – Kern: Zustand, Daten, Chart, Indikatoren, Legende. Kurse: Binance öffentliche Marktdaten. Charts: TradingView Lightweight Charts (Apache 2.0). */
 const LC = window.LightweightCharts;
-const VERSION = '2026-12-04.2';
+const VERSION = '2026-12-04.3';
 const API = ['https://data-api.binance.vision', 'https://api.binance.com'];
 const WSS = ['wss://data-stream.binance.vision', 'wss://stream.binance.com:9443'];
 // [Binance-Intervall, Kurzname, Langname, Gruppe, Dauer in ms]
@@ -207,7 +207,7 @@ function build() {
   else if (range && B.length) chart.timeScale().setVisibleLogicalRange(range);
   else showRecent();
   pendingRange = null;
-  buildLegend();
+  buildLegend(); if (typeof autoState === 'function') autoState();
   paneRO = new ResizeObserver(placeLegends);
   paneRO.observe($('chart'));
   chart.panes().forEach(p => { const e = p.getHTMLElement(); if (e) paneRO.observe(e); });

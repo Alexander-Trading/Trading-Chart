@@ -88,7 +88,7 @@ function cmd(c, btn) {
     case 'list': openSide(); break;
     case 'pen': { const on = btn.getAttribute('aria-pressed') !== 'true'; btn.setAttribute('aria-pressed', on); $('tools').classList.toggle('open', on); if (!on) setTool(null); else renderTools(); break; }
     case 'pct': case 'log': S.scale = S.scale === c ? 'normal' : c; store.set('scale', S.scale); renderBar(); if (chart) chart.priceScale('right').applyOptions({ mode: scaleMode() }); break;
-    case 'auto': if (chart) { chart.priceScale('right').applyOptions({ autoScale: true }); showRecent(); } break;
+    case 'auto': if (chart) { chart.priceScale('right').applyOptions({ autoScale: true }); autoState(); } break;
   }
 }
 
@@ -473,6 +473,28 @@ window.addEventListener('online', () => { wsBack = 1000; connect(); refreshRecen
 matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', () => { if (S.cfg.theme === 'auto') { applyTheme(); if (B.length) build(); } });
 let wasDesk = window.innerWidth >= 900;
 window.addEventListener('resize', () => { const d = window.innerWidth >= 900; if (d !== wasDesk) { wasDesk = d; renderTools(); placeLegends(); } });
+
+/* ---------- Freies Verschieben in beide Richtungen (wie bei TradingView) ---------- */
+// Der Chart lässt sich nur senkrecht verschieben, wenn die automatische Skalierung aus ist.
+// Deshalb beim Anfassen ausschalten; war die Bewegung rein waagerecht, wieder einschalten.
+let pan = null;
+function autoState() { const on = chart ? chart.priceScale('right').options().autoScale : true; document.querySelectorAll('[data-cmd=auto]').forEach(b => b.classList.toggle('on', !on)); }
+$('chart').addEventListener('pointerdown', e => {
+  if (!chart || tool || drag || brushing || pan) return;
+  if (!panePos(e)) return; // nur im Kursbereich, nicht auf den Achsen oder in RSI & Co.
+  const ps = chart.priceScale('right');
+  pan = { id: e.pointerId, y: e.clientY, dy: 0, wasAuto: ps.options().autoScale };
+  if (pan.wasAuto) ps.applyOptions({ autoScale: false });
+}, true);
+window.addEventListener('pointermove', e => { if (pan && e.pointerId === pan.id) pan.dy = Math.max(pan.dy, Math.abs(e.clientY - pan.y)); });
+function panEnd(e) {
+  if (!pan || (e && e.pointerId !== pan.id)) return;
+  if (pan.wasAuto && pan.dy < 8 && chart) chart.priceScale('right').applyOptions({ autoScale: true });
+  pan = null; autoState();
+}
+window.addEventListener('pointerup', panEnd);
+window.addEventListener('pointercancel', panEnd);
+$('chart').addEventListener('dblclick', e => { if (chart && panePos(e) && !tool) { chart.priceScale('right').applyOptions({ autoScale: true }); autoState(); } });
 
 /* ---------- Start ---------- */
 $('ver').textContent = 'Chartwerk · Version ' + VERSION + ' · ' + Object.keys(CAT).length + ' Indikatoren';
