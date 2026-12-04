@@ -1,6 +1,6 @@
 /* Chartwerk – Kern: Zustand, Daten, Chart, Indikatoren, Legende. Kurse: Binance öffentliche Marktdaten. Charts: TradingView Lightweight Charts (Apache 2.0). */
 const LC = window.LightweightCharts;
-const VERSION = '2026-12-04.3';
+const VERSION = '2026-12-04.4';
 const API = ['https://data-api.binance.vision', 'https://api.binance.com'];
 const WSS = ['wss://data-stream.binance.vision', 'wss://stream.binance.com:9443'];
 // [Binance-Intervall, Kurzname, Langname, Gruppe, Dauer in ms]
@@ -187,6 +187,7 @@ function build() {
       x.s.push([o.k, s, o]);
     }
     if (C.scale === 'vol') chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } });
+    if (C.liq) { cs.attachPrimitive(new LiqPrim(x)); continue; }
     const host = x.s[0] && x.s[0][1];
     if (host) {
       if (C.lv) {
@@ -207,7 +208,7 @@ function build() {
   else if (range && B.length) chart.timeScale().setVisibleLogicalRange(range);
   else showRecent();
   pendingRange = null;
-  buildLegend(); if (typeof autoState === 'function') autoState();
+  buildLegend(); if (typeof autoState === 'function') autoState(); if (typeof liqLive === 'function') liqLive();
   paneRO = new ResizeObserver(placeLegends);
   paneRO.observe($('chart'));
   chart.panes().forEach(p => { const e = p.getHTMLElement(); if (e) paneRO.observe(e); });
@@ -365,6 +366,7 @@ const ICON = {
 };
 function label(x) {
   const C = CAT[x.t], parts = [C.short];
+  if (C.liq) return C.short + ' ' + [x.p.l1, x.p.l2, x.p.l3, x.p.l4].filter(v => v > 0).join('/') + 'x';
   for (const q of C.p) {
     const v = x.p[q[0]];
     if (Array.isArray(q[3])) { if (q[0] === 'src' && v !== 'close') parts.push(v); else if (q[0] === 'mt' && v !== q[2]) parts.push(v); continue; }
@@ -398,6 +400,7 @@ function placeLegends() {
 }
 function vals(x, i) {
   const C = CAT[x.t]; let h = '';
+  if (C.liq) return typeof liqVals === 'function' ? liqVals(x) : '';
   for (const o of C.out) {
     if (x.off[o.k] || !x.R || !x.R[o.k]) continue;
     const sh = o.sh ? o.sh(x.p) : 0, j = i - sh, v = j >= 0 && j < B.length ? x.R[o.k][j] : null;

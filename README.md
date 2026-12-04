@@ -12,6 +12,7 @@ Link in Safari öffnen → Teilen → „Zum Home-Bildschirm“. Danach startet 
 - Kerzencharts mit Live-Kursen, 15 Zeiteinheiten (Favoriten), 8 Chartarten, Zeiträume 1T–Alle, log-/Prozent-Skala
 - 49 Indikatoren in Kategorien (Durchschnitte, Bänder, Trend, Oszillatoren, Volumen, Volatilität) mit Favoriten, Eingaben und Stil je Linie
 - 21 Zeichenwerkzeuge (Linien, Kanal, Fibonacci, Formen, Pinsel, Text, Long/Short, Messen), Magnet, Sperren, Ausblenden, Rückgängig/Wiederholen
+- Liquidations-Level (Heatmap aus Binance-Futures-Open-Interest, Live-Liquidationen als Blasen)
 - Kursalarme (solange die App offen ist), Countdown bis Kerzenschluss, Screenshot, hell/dunkel, Tastenkürzel
 
 ## Technik

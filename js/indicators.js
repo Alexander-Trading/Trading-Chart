@@ -327,6 +327,11 @@ const CAT = {
   HV: { cat: 'vola', short: 'HV', name: 'Historische Volatilität', desc: 'Annualisierte Schwankung in %', fmt: 'pct', p: [len(10, 2)], c: [['l', 'HV', BL]],
     out: [{ k: 'l', t: 'line', c: 'l' }], calc: (B, p, ctx) => { const r = B.map((b, i) => i ? Math.log(b.close / B[i - 1].close) : null); const f = Math.sqrt(ctx && ctx.week ? 52 : 365); return { l: map(stdev(r, p.n), x => 100 * x * f) }; } }
 };
-const CATS = [['fav', 'Favoriten'], ['all', 'Alle'], ['ma', 'Gleitende Durchschnitte'], ['band', 'Bänder & Kanäle'], ['trend', 'Trend'], ['osc', 'Oszillatoren'], ['vol', 'Volumen'], ['vola', 'Volatilität']];
+// Liquidations-Level: Daten (Open Interest, Live-Liquidationen) und Zeichnung stecken in js/liq.js
+CAT.LIQ = { cat: 'liq', short: 'Liq-Level', name: 'Liquidations-Level (Heatmap)', desc: 'Geschätzte Liquidationszonen aus Open Interest (Binance-Futures) plus Live-Liquidationen', overlay: true, liq: true, fmt: 'price',
+  p: [['l1', 'Hebel 1 (x, 0 = aus)', 10, 0, 125, 1], ['l2', 'Hebel 2 (x)', 25, 0, 125, 1], ['l3', 'Hebel 3 (x)', 50, 0, 125, 1], ['l4', 'Hebel 4 (x)', 100, 0, 125, 1],
+    ['bin', 'Bündelung in %', 0.2, 0.05, 2, 0.05], ['prof', 'Profil rechts (1 = an)', 1, 0, 1, 1], ['live', 'Live-Liquidationen (1 = an)', 1, 0, 1, 1]],
+  c: [['lo', 'Long-Liquidationen', '#f23645'], ['sh', 'Short-Liquidationen', '#089981']], out: [], calc: () => ({}) };
+const CATS = [['fav', 'Favoriten'], ['all', 'Alle'], ['ma', 'Gleitende Durchschnitte'], ['band', 'Bänder & Kanäle'], ['trend', 'Trend'], ['osc', 'Oszillatoren'], ['vol', 'Volumen'], ['vola', 'Volatilität'], ['liq', 'Liquidationen']];
 return { CAT, CATS, SRCS, blank };
 })();
