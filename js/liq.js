@@ -26,8 +26,9 @@ function liqStep(x) {
 // Zeitraum, aus dem Positionen eingerechnet werden (wie die Auswahl „12 Std.“, „24 Std.“ … bei CoinGlass), in Stunden
 function liqWin(x) {
   if (x.p.win > 0) return x.p.win;
-  const ms = tfMs();
-  return ms <= 6e4 ? 6 : ms <= 3e5 ? 12 : ms <= 9e5 ? 24 : ms <= 18e5 ? 48 : ms <= 36e5 ? 72 : ms <= 72e5 ? 168 : ms <= 144e5 ? 336 : 720;
+  // automatisch: über die ganze geladene Historie, höchstens 30 Tage (mehr Open Interest gibt Binance nicht heraus)
+  if (!B.length) return 24;
+  return Math.max(6, Math.min(720, Math.ceil((Date.now() - B[0].t0) / 36e5)));
 }
 const PERIOD_MS = { '5m': 3e5, '15m': 9e5, '30m': 18e5, '1h': 36e5, '2h': 72e5, '4h': 144e5, '6h': 216e5, '12h': 432e5, '1d': 864e5 };
 
@@ -138,8 +139,9 @@ function liqImage(m, lo, hi, ref) {
   const cv = m.cv || (m.cv = document.createElement('canvas')); cv.width = m.cols; cv.height = m.nb;
   const g = cv.getContext('2d'), im = g.createImageData(m.cols, m.nb), d = im.data, a = top * lo / 100, b = Math.max(a + 1e-12, top * hi / 100);
   for (let c = 0; c < m.cols; c++) for (let r = 0; r < m.nb; r++) {
-    const v = m.grid[c * m.nb + r], t = v > a ? Math.min(1, (v - a) / (b - a)) : 0, [R, G, Bc] = heatRGB(t), o = ((m.nb - 1 - r) * m.cols + c) * 4;
-    d[o] = R; d[o + 1] = G; d[o + 2] = Bc; d[o + 3] = 255;
+    const v = m.grid[c * m.nb + r]; if (!(v > a)) continue; // nichts bzw. sehr wenig: schwarzer Chart-Hintergrund bleibt
+    const t = Math.min(1, (v - a) / (b - a)), [R, G, Bc] = heatRGB(t), o = ((m.nb - 1 - r) * m.cols + c) * 4;
+    d[o] = R; d[o + 1] = G; d[o + 2] = Bc; d[o + 3] = Math.round(255 * Math.min(1, 0.3 + t * 1.4)); // schwache Zonen dunkel, starke deckend
   }
   g.putImageData(im, 0, 0); m.img = cv; m.imgKey = key; return cv;
 }
@@ -201,8 +203,6 @@ class LiqPrim {
       const xa = ts.logicalToCoordinate(a), xb = ts.logicalToCoordinate(b), bw = b > a ? (xb - xa) / (b - a) : 6;
       if (xa == null || xb == null) return;
       const img = liqImage(m, x.p.lo, x.p.hi, this.visMax(m, a, b, s, H));
-      c.fillStyle = 'rgb(' + HEAT[0].join(',') + ')'; // dunkelviolette Grundfläche wie bei CoinGlass
-      c.fillRect(Math.max(0, xa - bw / 2) * hr, 0, sc.bitmapSize.width, sc.bitmapSize.height);
       c.imageSmoothingEnabled = x.p.soft >= 2; // scharfe Zellen wie die CoinGlass-Ansicht „Heat“
       const dx = (xa - bw / 2) * hr, dw = (xb - xa + bw) * hr, projX = (xb + bw / 2) * hr, projW = (W - xb - bw / 2) * hr, proj = b === m.c0 + m.cols - 1 && projW > 0;
       if (S.scale === 'normal') {
@@ -298,7 +298,7 @@ class LiqPrim {
           const H = sc.bitmapSize.height / vrr;
           c.setLineDash([4 * hr, 4 * hr]); c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = Math.max(1, Math.round(hr));
           c.beginPath(); c.moveTo(xs * hr, 0); c.lineTo(xs * hr, H * vrr); c.stroke(); c.setLineDash([]);
-          const d = new Date(B[m.c0].t0), t = `Heatmap ab ${liqWin(x) < 48 ? String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ' Uhr' : String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.'} (Zeitraum ${liqWin(x) >= 48 ? Math.round(liqWin(x) / 24) + ' Tage' : liqWin(x) + ' Std.'})`;
+          const d = new Date(B[m.c0].t0), t = `Heatmap ab ${liqWin(x) < 48 ? String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ' Uhr' : String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.'} (Binance liefert max. 30 Tage)`;
           c.font = `500 ${Math.round(11 * vrr)}px -apple-system,BlinkMacSystemFont,sans-serif`; c.textBaseline = 'bottom'; c.fillStyle = 'rgba(255,255,255,.6)';
           c.fillText(t, (xs - 6) * hr - c.measureText(t).width, (H - 8) * vrr);
         }
