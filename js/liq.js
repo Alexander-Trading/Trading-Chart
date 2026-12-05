@@ -4,11 +4,20 @@ const FAPI = 'https://fapi.binance.com';
 const FWS = 'wss://fstream.binance.com/ws/';
 const LEV_W = [0.3, 0.3, 0.25, 0.15]; // Modus „4 feste Hebel“: Anteil je Hebel
 // Modus „breite Verteilung“ (Standard, ähnlich CoinGlass): typische Hebel mit geschätztem Anteil an neuen Positionen.
-// Jeder Positionsaufbau fächert sich so über viele Preise auf, statt nur acht dünne Linien zu erzeugen.
-const LEV_DIST = (() => {
-  const d = [[3, 3], [5, 7], [7, 5], [10, 14], [12, 6], [15, 9], [20, 12], [25, 10], [30, 6], [40, 5], [50, 9], [75, 4], [100, 7], [125, 3]];
-  const t = d.reduce((a, [, w]) => a + w, 0); return d.map(([L, w]) => [L, w / t]);
+// Die Anteile werden stufenlos zwischen den Stützstellen verteilt (gleichmäßig im Logarithmus des Hebels).
+// So fächert sich jeder Positionsaufbau zu einer weichen, zusammenhängenden Fläche auf statt zu einzelnen Linien.
+const LEV_PTS = [[3, 3], [5, 7], [7, 5], [10, 14], [12, 6], [15, 9], [20, 12], [25, 10], [30, 6], [40, 5], [50, 9], [75, 4], [100, 7], [125, 3]];
+const LEV_CDF = (() => {
+  const t = LEV_PTS.reduce((a, [, w]) => a + w, 0), lg = LEV_PTS.map(([L]) => Math.log(L)), n = lg.length;
+  // Intervall je Stützstelle: von der Mitte zum linken bis zur Mitte zum rechten Nachbarn (im Log-Raum)
+  const iv = lg.map((v, i) => [i ? (v + lg[i - 1]) / 2 : v - (lg[1] - lg[0]) / 2, i < n - 1 ? (v + lg[i + 1]) / 2 : v + (v - lg[n - 2]) / 2]);
+  return L => { // Anteil der Positionen mit Hebel ≤ L
+    if (!(L > 0)) return 0; if (L === Infinity) return 1; const x = Math.log(L); let c = 0;
+    for (let i = 0; i < n; i++) { const [u, o] = iv[i]; if (x >= o) c += LEV_PTS[i][1]; else if (x > u) c += LEV_PTS[i][1] * (x - u) / (o - u); }
+    return c / t;
+  };
 })();
+const LEV_MIN = Math.exp(Math.log(3) - (Math.log(5) - Math.log(3)) / 2); // kleinster Hebel der Verteilung (≈ 2,3x)
 const MMR = 0.004; // grobe Wartungsmarge: Liquidation etwas vor dem rechnerischen Totalverlust
 const LIQ = { data: {}, state: {}, ver: 0, ev: store.get('liqev', {}) };
 
@@ -64,9 +73,7 @@ async function liqFetch(fs, period, hours) {
    kleiner; zusätzlich bauen sie mit der eingestellten Halbwertszeit ab. Eine Zone verschwindet ab der
    Kerze, in der der Kurs sie erreicht. Ergebnis: für jede Kerze (Spalte) und Preisstufe (Zeile) ein Wert. */
 function liqModel(x, rows) {
-  const levs = x.p.mode === 'four' ? [x.p.l1, x.p.l2, x.p.l3, x.p.l4].map((L, i) => [L, LEV_W[i]]) : LEV_DIST, n = B.length, last = B[n - 1].close, bs = last * liqStep(x) / 100;
-  const segs = [];
-  const F = new Float64Array(n).fill(1); // Faktor für Abbau und Positionsschließungen je Spalte
+  const four = x.p.mode === 'four', n = B.length, last = B[n - 1].close, bs = last * liqStep(x) / 100;
   const decay = x.p.dec > 0 ? Math.pow(0.5, tfMs() / (x.p.dec * 864e5)) : 1;
   const oiAt = new Map(); let c0 = n;
   const tStart = B[n - 1].t0 + tfMs() - liqWin(x) * 36e5; // nur Positionen aus dem gewählten Zeitraum
@@ -77,40 +84,45 @@ function liqModel(x, rows) {
     const prev = oiAt.get(j); oiAt.set(j, { d: (prev ? prev.d : 0) + rows[k].oi - rows[k - 1].oi, r: (prev ? prev.r : 1) * (rows[k].oi / rows[k - 1].oi) });
   }
   if (c0 >= n) return null;
-  for (let j = c0; j < n; j++) {
-    F[j] = (j > c0 ? F[j - 1] * decay : 1);
-    const o = oiAt.get(j); if (!o) continue;
-    if (o.d < 0) { F[j] *= o.r; continue; }
-    const b = B[j], p = (b.high + b.low + b.close) / 3, val = o.d * p;
-    levs.forEach(([L, w]) => {
-      if (!(L > 1)) return;
-      for (const side of ['L', 'S']) {
-        const lp = side === 'L' ? p * (1 - 1 / L + MMR) : p * (1 + 1 / L - MMR);
-        segs.push({ side, bin: Math.round(lp / bs), i0: j, v: val * w / 2 / F[j], hit: null });
-      }
-    });
-  }
-  // erreichte Zonen: ab dieser Kerze weg
-  for (const g of segs) { const p = g.bin * bs; for (let k = g.i0 + 1; k < n; k++) if (g.side === 'L' ? B[k].low <= p : B[k].high >= p) { g.hit = k; break; } }
-  if (!segs.length) return null;
-  let bmin = Infinity, bmax = -Infinity; for (const g of segs) { if (g.bin < bmin) bmin = g.bin; if (g.bin > bmax) bmax = g.bin; }
-  const nb = bmax - bmin + 1, cols = n - c0;
-  if (nb * cols > 6e6) return null;
-  // Differenzen je Spalte sammeln, dann Spalte für Spalte aufsummieren
-  const add = Array.from({ length: cols + 1 }, () => []);
-  for (const g of segs) { add[g.i0 + 1 - c0].push(g.bin - bmin, g.v); const e = (g.hit == null ? n : g.hit) - c0; if (e <= cols) add[e].push(g.bin - bmin, -g.v); }
-  const grid = new Float32Array(cols * nb), cur = new Float64Array(nb), side = new Int8Array(cols * nb);
+  // Hebel: stufenlose Verteilung oder 4 feste Hebel
+  const fixed = four ? [x.p.l1, x.p.l2, x.p.l3, x.p.l4].map((L, i) => [L, LEV_W[i]]).filter(([L]) => L > 1) : null;
+  if (four && !fixed.length) return null;
+  const Lmin = four ? Math.min(...fixed.map(([L]) => L)) : LEV_MIN, dmax = 1 / Lmin - MMR + 0.002;
+  let pLo = Infinity, pHi = -Infinity; for (let j = c0; j < n; j++) { if (B[j].low < pLo) pLo = B[j].low; if (B[j].high > pHi) pHi = B[j].high; }
+  const bmin = Math.floor(pLo * (1 - dmax) / bs), bmax = Math.ceil(pHi * (1 + dmax) / bs), nb = bmax - bmin + 1, cols = n - c0;
+  if (nb * cols > 8e6) return null;
+  // Verteilung neuer Positionen auf Preisstufen relativ zum Einstieg (Abstand k Stufen), getrennt für Longs (darunter) und Shorts (darüber)
+  const kern = p => {
+    const out = [], h = 0.5 * bs / p, K = Math.ceil(p * dmax / bs);
+    if (four) { for (const [L, w] of fixed) { const d = 1 / L - MMR; out.push([Math.max(1, Math.round(d * p / bs)), w]); } return out; }
+    for (let k = 1; k <= K; k++) {
+      const d = k * bs / p, hiL = d - h + MMR <= 0 ? Infinity : 1 / (d - h + MMR), loL = 1 / (d + h + MMR);
+      const w = LEV_CDF(hiL) - LEV_CDF(loL); if (w > 1e-6) out.push([k, w]);
+    }
+    return out;
+  };
+  const grid = new Float32Array(cols * nb), side = new Int8Array(cols * nb), cur = new Float64Array(nb);
+  let kc = null, kp = 0;
   for (let c = 0; c < cols; c++) {
-    const ev = add[c]; for (let i = 0; i < ev.length; i += 2) cur[ev[i]] += ev[i + 1];
-    const f = F[c0 + c], close = B[c0 + c].close;
-    for (let r = 0; r < nb; r++) { const v = cur[r] > 1e-9 ? cur[r] * f : 0; grid[c * nb + r] = v; side[c * nb + r] = (bmin + r) * bs > close ? 1 : -1; }
+    const j = c0 + c, b = B[j];
+    // 1) erreichte Zonen dieser Kerze abräumen (alles zwischen Tief und Hoch)
+    if (c > 0) { const r0 = Math.max(0, Math.ceil(b.low / bs) - bmin), r1 = Math.min(nb - 1, Math.floor(b.high / bs) - bmin); for (let r = r0; r <= r1; r++) cur[r] = 0; }
+    // 2) Abbau und geschlossene Positionen (fallendes Open Interest) verkleinern alle Zonen anteilig
+    const o = oiAt.get(j), f = (c > 0 ? decay : 1) * (o && o.d < 0 ? o.r : 1);
+    // 3) Spalte schreiben
+    const close = b.close, o2 = c * nb;
+    for (let r = 0; r < nb; r++) { if (f !== 1) cur[r] *= f; grid[o2 + r] = cur[r] > 1e-9 ? cur[r] : 0; side[o2 + r] = (bmin + r) * bs > close ? 1 : -1; }
+    // 4) neue Positionen dieser Kerze: sichtbar ab der nächsten Kerze
+    if (o && o.d > 0) {
+      const p = (b.high + b.low + b.close) / 3, val = o.d * p, pb = Math.round(p / bs) - bmin;
+      if (!kc || Math.abs(p / kp - 1) > 0.01) { kc = kern(p); kp = p; } // Verteilung nur bei merklich anderem Kurs neu berechnen
+      for (const [k, w] of kc) { const v = val * w / 2; if (pb - k >= 0) cur[pb - k] += v; if (pb + k < nb) cur[pb + k] += v; }
+    }
   }
   blurGrid(grid, cols, nb, x.p.soft);
-  const nz = []; for (let i = 0; i < grid.length; i += 7) if (grid[i] > 0) nz.push(grid[i]);
-  nz.sort((a, b) => a - b);
-  const vmax = nz.length ? nz[Math.min(nz.length - 1, Math.floor(nz.length * 0.995))] : 1;
   let gmax = 0; for (let i = 0; i < grid.length; i++) if (grid[i] > gmax) gmax = grid[i];
-  return { grid, side, nb, cols, c0, bmin, bs, vmax, gmax: gmax || 1, img: null, imgKey: null };
+  if (!(gmax > 0)) return null;
+  return { grid, side, nb, cols, c0, bmin, bs, gmax, img: null, imgKey: null };
 }
 // Raster nur leicht in Preisrichtung weichzeichnen (Stärke einstellbar, 0 = gestochen scharf)
 function blurGrid(g, cols, nb, sg) {
