@@ -44,7 +44,7 @@ function mkInd(t, over = {}) {
   C.c.forEach(([k, , d]) => o.c[k] = d);
   if (over.p) for (const q of C.p) if (over.p[q[0]] != null) o.p[q[0]] = over.p[q[0]];
   if (over.c) for (const [k] of C.c) if (over.c[k]) o.c[k] = over.c[k];
-  if (over.off) o.off = Object.assign({}, over.off);
+  if (over.off) o.off = Object.assign({}, over.off); else if (C.offDef) o.off = Object.assign({}, C.offDef);
   return o;
 }
 function loadInds() {
@@ -177,6 +177,7 @@ function build() {
     for (const o of C.out) {
       const arr = x.R[o.k]; if (!arr || arr.every(v => v == null)) continue;
       const base = { visible: !x.hide && !x.off[o.k], priceLineVisible: false, lastValueVisible: C.scale !== 'vol', priceFormat: pfm };
+      if (C.range) base.autoscaleInfoProvider = () => ({ priceRange: { minValue: C.range[0], maxValue: C.range[1] } });
       if (C.scale === 'vol') base.priceScaleId = 'vol';
       let s;
       if (o.t === 'hist') s = chart.addSeries(LC.HistogramSeries, Object.assign(base, { lastValueVisible: C.scale !== 'vol' && C.overlay !== true }), pi);
@@ -188,12 +189,14 @@ function build() {
     }
     if (C.scale === 'vol') chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } });
     if (C.liq) { cs.attachPrimitive(new LiqPrim(x)); continue; }
+    if (C.cycPrim && typeof CyclePrim === 'function') cs.attachPrimitive(new CyclePrim(x));
     const host = x.s[0] && x.s[0][1];
     if (host) {
       if (C.lv) {
         const lv = C.lv(x.p);
         lv.forEach(p => host.createPriceLine({ price: p, color: rgba('#787b86', 0.7), lineWidth: 1, lineStyle: 2, axisLabelVisible: false }));
         if (C.lvFill && lv.length > 1) host.attachPrimitive(new FillPrim(x, { lv: [lv[0], lv[lv.length - 1]], c: C.lvFill, o: 0.08 }));
+        for (const f of C.lvFills || []) host.attachPrimitive(new FillPrim(x, f));
       }
       for (const f of C.fill || []) host.attachPrimitive(new FillPrim(x, f));
     }
@@ -265,7 +268,7 @@ function showRecent() {
 function indPoint(x, o, i, time) {
   const v = x.R[o.k][i];
   if (v == null || !isFinite(v)) return { time };
-  if (o.t !== 'hist') return { time, value: v };
+  if (o.t !== 'hist') return o.pc === 'score' && typeof cyColor === 'function' ? { time, value: v, color: cyColor(v) } : { time, value: v };
   const [c0, c1] = o.c; let up;
   if (o.m === 'candle') up = B[i].close >= B[i].open; else if (o.m === 'rise') up = i === 0 || x.R[o.k][i - 1] == null || v >= x.R[o.k][i - 1]; else up = v >= 0;
   return { time, value: v, color: rgba(x.c[up ? c0 : c1], o.m === 'candle' ? 0.5 : 0.85) };
@@ -370,7 +373,7 @@ function label(x) {
   for (const q of C.p) {
     const v = x.p[q[0]];
     if (Array.isArray(q[3])) { if (q[0] === 'src' && v !== 'close') parts.push(v); else if (q[0] === 'mt' && v !== q[2]) parts.push(v); continue; }
-    if (['ob', 'os', 'ma', 'ex'].includes(q[0])) continue;
+    if (['ob', 'os', 'ma', 'ex', 'halv', 'marks'].includes(q[0])) continue;
     parts.push(String(v).replace('.', ','));
   }
   return parts.join(' ');
@@ -401,6 +404,7 @@ function placeLegends() {
 function vals(x, i) {
   const C = CAT[x.t]; let h = '';
   if (C.liq) return typeof liqVals === 'function' ? liqVals(x) : '';
+  if (C.valsFn && typeof window[C.valsFn] === 'function') { const r = window[C.valsFn](x, i); if (r != null) return r; }
   for (const o of C.out) {
     if (x.off[o.k] || !x.R || !x.R[o.k]) continue;
     const sh = o.sh ? o.sh(x.p) : 0, j = i - sh, v = j >= 0 && j < B.length ? x.R[o.k][j] : null;

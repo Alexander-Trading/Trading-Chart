@@ -22,3 +22,5 @@ Link in Safari öffnen → Teilen → „Zum Home-Bildschirm“. Danach startet 
 - Indikatoren werden in der App selbst berechnet (`js/indicators.js`)
 
 Keine Anlageberatung.
+
+- **Bitcoin-Zyklus**: Zyklus-Linien (200-Wochen-Linie, 2-Jahres-MA ×1/×5, Pi Cycle Top/Bottom, Halving-Phasen), Zyklus-Score 0–100 als Indikator, Zyklus-Board mit allen Einzelwerten und Alarm bei Boden-/Top-Zone. Daten: blockchain.com, Binance, BGeometrics, alternative.me.

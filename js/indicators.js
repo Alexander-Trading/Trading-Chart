@@ -333,6 +333,16 @@ CAT.LIQ = { cat: 'liq', short: 'Liq-Heatmap', name: 'Liquidations-Heatmap (wie C
     ['win', 'Zeitraum in Stunden (0 = ganze geladene Historie, max. 30 Tage)', 0, 0, 720, 1], ['pstep', 'Preisstufe in % (0 = passend zur Zeiteinheit)', 0, 0, 3, 0.02], ['hi', 'Farbskala bis (% vom Maximum)', 37, 2, 100, 1], ['lo', 'Farbskala ab (% vom Maximum)', 1, 0, 50, 1], ['soft', 'Weichheit (0 = scharf, 3 = weich)', 1, 0, 3, 0.5], ['hl', 'Abbau: Halbwertszeit in Tagen (0 = aus)', 2, 0, 60, 0.5],
     ['prof', 'Kurven und Schilder rechts (1 = an)', 1, 0, 1, 1], ['live', 'Live-Liquidationen (1 = an)', 1, 0, 1, 1]],
   c: [['sh', 'Short-Liquidationen (darüber)', '#f23645'], ['lo', 'Long-Liquidationen (darunter)', '#089981']], out: [], calc: () => ({}) };
-const CATS = [['fav', 'Favoriten'], ['all', 'Alle'], ['ma', 'Gleitende Durchschnitte'], ['band', 'Bänder & Kanäle'], ['trend', 'Trend'], ['osc', 'Oszillatoren'], ['vol', 'Volumen'], ['vola', 'Volatilität'], ['liq', 'Liquidationen']];
+// Bitcoin-Zyklus: Rechnung und Daten in js/cycle.js (lange Kurshistorie, On-Chain, Stimmung)
+CAT.CYL = { cat: 'cycle', short: 'Zyklus-Linien', name: 'Bitcoin-Zyklus-Linien', desc: '200-Wochen-Linie, 2-Jahres-MA ×1/×5, Pi Cycle Top/Bottom, Halving-Phasen', overlay: true, fmt: 'price', cycPrim: true, valsFn: 'cyLinesVals',
+  p: [['halv', 'Halving-Phasen (1 = an)', 1, 0, 1, 1], ['marks', 'Pi-Cycle-Signale (1 = an)', 1, 0, 1, 1]],
+  c: [['w200', '200-Wochen-Linie', '#ff9800'], ['m2', '2-Jahres-MA', '#089981'], ['m5', '2-Jahres-MA ×5', '#f23645'], ['p111', 'Pi Cycle: 111-Tage-MA', '#2962ff'], ['p350', 'Pi Cycle: 350-Tage-MA ×2', '#9c27b0'], ['b150', 'Pi Bottom: 150-Tage-EMA', '#00bcd4'], ['b471', 'Pi Bottom: 471-Tage-MA ×0,745', '#e91e63']],
+  out: [{ k: 'w200', t: 'line', c: 'w200' }, { k: 'm2', t: 'line', c: 'm2', w: 1 }, { k: 'm5', t: 'line', c: 'm5', w: 1 }, { k: 'p111', t: 'line', c: 'p111', w: 1 }, { k: 'p350', t: 'line', c: 'p350', w: 1 }, { k: 'b150', t: 'line', c: 'b150', w: 1 }, { k: 'b471', t: 'line', c: 'b471', w: 1 }],
+  offDef: { b150: true, b471: true }, calc: (B, p) => typeof cyLinesCalc === 'function' ? cyLinesCalc(B, p) : {} };
+CAT.CYS = { cat: 'cycle', short: 'Zyklus-Score', name: 'Bitcoin-Zyklus-Score (0–100)', desc: 'Boden (0) bis Top (100) aus Kurs-, On-Chain- und Stimmungswerten', fmt: 'pct', valsFn: 'cyScoreVals', range: [0, 100],
+  p: [], c: [['l', 'Score', '#e0b44e'], ['bz', 'Boden-Zone', '#089981'], ['tz', 'Top-Zone', '#f23645']],
+  out: [{ k: 'l', t: 'line', c: 'l', pc: 'score' }], lv: () => [80, 50, 20], lvFills: [{ lv: [0, 20], c: 'bz', o: 0.14 }, { lv: [80, 100], c: 'tz', o: 0.14 }],
+  calc: B => typeof cyScoreCalc === 'function' ? cyScoreCalc(B) : {} };
+const CATS = [['fav', 'Favoriten'], ['all', 'Alle'], ['ma', 'Gleitende Durchschnitte'], ['band', 'Bänder & Kanäle'], ['trend', 'Trend'], ['osc', 'Oszillatoren'], ['vol', 'Volumen'], ['vola', 'Volatilität'], ['liq', 'Liquidationen'], ['cycle', 'Zyklus (Bitcoin)']];
 return { CAT, CATS, SRCS, blank };
 })();

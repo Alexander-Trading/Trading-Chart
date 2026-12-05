@@ -208,6 +208,25 @@ svg{flex:none}
 .menu button svg{width:22px;height:22px;color:var(--dim)}
 .menu small{margin-left:auto;color:var(--faint);font-size:12.5px}
 
+/* Zyklus-Board */
+.cytop{text-align:center;padding:4px 16px 14px}
+.cyscore{font-size:44px;font-weight:700;line-height:1;margin-top:-6px}
+.cyzone{font-size:17px;font-weight:600;margin-top:6px}
+.cyzt{font-size:13px;color:var(--dim);margin-top:4px}
+.cykpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.cykpi div{background:var(--panel);border-radius:6px;padding:8px}
+.cykpi span{display:block;font-size:11.5px;color:var(--dim)}
+.cykpi b{font-size:15px}
+.cyrow{padding:10px 16px;border-top:1px solid var(--line)}
+.cyh{display:flex;justify-content:space-between;gap:10px;font-size:14px}
+.cyh b{font-weight:500}
+.cybar{position:relative;height:6px;border-radius:3px;margin:9px 0 5px;background:linear-gradient(90deg,#089981,#e0b44e,#f23645)}
+.cybar i{position:absolute;top:-4px;width:4px;height:14px;border-radius:2px;box-shadow:0 0 0 2px var(--bg)}
+.cyth{display:flex;justify-content:space-between;font-size:11.5px;color:var(--faint)}
+.cyex{font-size:12px;color:var(--dim);margin-top:4px}
+.cymore{color:var(--acc);font-size:12.5px;margin-top:4px;padding:2px 0}
+.cyinfo{font-size:13px;color:var(--dim);margin:6px 0 0;line-height:1.45}
+
 /* Popups */
 .pop{position:fixed;z-index:45;background:var(--bg);border:1px solid var(--line);border-radius:6px;box-shadow:var(--shadow);padding:4px 0;min-width:220px;max-height:72vh;overflow-y:auto}
 .pop .ph{font-size:11px;font-weight:600;color:var(--faint);padding:8px 14px 2px}
@@ -339,6 +358,7 @@ svg{flex:none}
     <button class="tb dt" data-cmd="ind" title="Indikatoren (/)"><span class="fx">ƒx</span>Indikatoren</button>
     <button class="tb dt" data-cmd="alert" title="Alarm erstellen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="7"/><path d="M12 9.5V13l2.5 1.5M5 4L2.5 6.5M19 4l2.5 2.5"/></svg>Alarm</button>
     <button class="tb dt" data-cmd="markets" title="Märkte: Gewinner, Verlierer, Umsatz"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 20h18M5 16v-5M10 16V7M15 16v-8M20 16V4"/></svg>Märkte</button>
+    <button class="tb dt" data-cmd="cycle" title="Bitcoin-Zyklus: Boden oder Top?"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 16a8 8 0 0 1 16 0"/><path d="M12 16l4-5"/><circle cx="12" cy="16" r="1.4" fill="currentColor"/></svg>Zyklus</button>
     <span class="vsep dt"></span>
     <button class="tb dt" data-cmd="undo" title="Rückgängig (⌘Z)" aria-label="Rückgängig"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
     <button class="tb dt" data-cmd="redo" title="Wiederholen (⇧⌘Z)" aria-label="Wiederholen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
@@ -444,6 +464,13 @@ svg{flex:none}
   </div>
 </div>
 
+<div id="cyc" class="dlg" hidden>
+  <div class="sheet" role="dialog" aria-label="Bitcoin-Zyklus" style="height:90vh">
+    <h2>Bitcoin-Zyklus <button class="x" data-close="cyc">Schließen</button></h2>
+    <div class="sbody" id="cycBody"></div>
+  </div>
+</div>
+
 <div id="menu" class="dlg" hidden>
   <div class="sheet" role="dialog" aria-label="Menü">
     <h2>Menü <button class="x" data-close="menu">Schließen</button></h2>
@@ -467,6 +494,7 @@ svg{flex:none}
 <script src="js/core.js"></script>
 <script src="js/draw.js"></script>
 <script src="js/liq.js"></script>
+<script src="js/cycle.js"></script>
 <script src="js/ui.js"></script>
 </body>
 </html>
