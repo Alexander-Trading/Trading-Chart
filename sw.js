@@ -1,5 +1,5 @@
 // Netz zuerst, Cache nur als Rückfall (offline). Kursdaten werden nie gecacht.
-const C = 'chartwerk-v22';
+const C = 'chartwerk-v23';
 const SHELL = ['./', 'index.html', 'js/indicators.js', 'js/core.js', 'js/draw.js', 'js/liq.js', 'js/ui.js', 'lib/lightweight-charts.standalone.production.js', 'manifest.webmanifest', 'icons/icon.svg'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

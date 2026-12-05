@@ -3,21 +3,13 @@
 const FAPI = 'https://fapi.binance.com';
 const FWS = 'wss://fstream.binance.com/ws/';
 const LEV_W = [0.3, 0.3, 0.25, 0.15]; // Modus „4 feste Hebel“: Anteil je Hebel
-// Modus „breite Verteilung“ (Standard, ähnlich CoinGlass): typische Hebel mit geschätztem Anteil an neuen Positionen.
-// Die Anteile werden stufenlos zwischen den Stützstellen verteilt (gleichmäßig im Logarithmus des Hebels).
-// So fächert sich jeder Positionsaufbau zu einer weichen, zusammenhängenden Fläche auf statt zu einzelnen Linien.
-const LEV_PTS = [[3, 3], [5, 7], [7, 5], [10, 14], [12, 6], [15, 9], [20, 12], [25, 10], [30, 6], [40, 5], [50, 9], [75, 4], [100, 7], [125, 3]];
-const LEV_CDF = (() => {
-  const t = LEV_PTS.reduce((a, [, w]) => a + w, 0), lg = LEV_PTS.map(([L]) => Math.log(L)), n = lg.length;
-  // Intervall je Stützstelle: von der Mitte zum linken bis zur Mitte zum rechten Nachbarn (im Log-Raum)
-  const iv = lg.map((v, i) => [i ? (v + lg[i - 1]) / 2 : v - (lg[1] - lg[0]) / 2, i < n - 1 ? (v + lg[i + 1]) / 2 : v + (v - lg[n - 2]) / 2]);
-  return L => { // Anteil der Positionen mit Hebel ≤ L
-    if (!(L > 0)) return 0; if (L === Infinity) return 1; const x = Math.log(L); let c = 0;
-    for (let i = 0; i < n; i++) { const [u, o] = iv[i]; if (x >= o) c += LEV_PTS[i][1]; else if (x > u) c += LEV_PTS[i][1] * (x - u) / (o - u); }
-    return c / t;
-  };
+// Modus „breite Verteilung“ (Standard, ähnlich CoinGlass): viele gängige Hebel mit geschätztem Anteil an neuen Positionen.
+// Jeder Hebel ergibt ein eigenes, weich auslaufendes Band; nah am Kurs verschmelzen sie, weiter weg bleiben sie getrennt.
+const LEV_SET = (() => {
+  const d = [[2, 2], [3, 3], [4, 3], [5, 6], [6, 3], [8, 4], [10, 12], [12, 5], [15, 8], [20, 11], [25, 9], [30, 5], [35, 3], [40, 4], [50, 8], [60, 2], [75, 4], [100, 6], [125, 3]];
+  const t = d.reduce((a, [, w]) => a + w, 0); return d.map(([L, w]) => [L, w / t]);
 })();
-const LEV_MIN = Math.exp(Math.log(3) - (Math.log(5) - Math.log(3)) / 2); // kleinster Hebel der Verteilung (≈ 2,3x)
+const LEV_MIN = 2;
 const MMR = 0.004; // grobe Wartungsmarge: Liquidation etwas vor dem rechnerischen Totalverlust
 const LIQ = { data: {}, state: {}, ver: 0, ev: store.get('liqev', {}) };
 
@@ -74,7 +66,7 @@ async function liqFetch(fs, period, hours) {
    Kerze, in der der Kurs sie erreicht. Ergebnis: für jede Kerze (Spalte) und Preisstufe (Zeile) ein Wert. */
 function liqModel(x, rows) {
   const four = x.p.mode === 'four', n = B.length, last = B[n - 1].close, bs = last * liqStep(x) / 100;
-  const decay = x.p.dec > 0 ? Math.pow(0.5, tfMs() / (x.p.dec * 864e5)) : 1;
+  const decay = x.p.hl > 0 ? Math.pow(0.5, tfMs() / (x.p.hl * 864e5)) : 1;
   const oiAt = new Map(); let c0 = n;
   const tStart = B[n - 1].t0 + tfMs() - liqWin(x) * 36e5; // nur Positionen aus dem gewählten Zeitraum
   for (let k = 1; k < rows.length; k++) {
@@ -87,7 +79,7 @@ function liqModel(x, rows) {
   // Hebel: stufenlose Verteilung oder 4 feste Hebel
   const fixed = four ? [x.p.l1, x.p.l2, x.p.l3, x.p.l4].map((L, i) => [L, LEV_W[i]]).filter(([L]) => L > 1) : null;
   if (four && !fixed.length) return null;
-  const Lmin = four ? Math.min(...fixed.map(([L]) => L)) : LEV_MIN, dmax = 1 / Lmin - MMR + 0.002;
+  const Lmin = four ? Math.min(...fixed.map(([L]) => L)) : LEV_MIN, dmax = 1 / Lmin - MMR + 0.006;
   let pLo = Infinity, pHi = -Infinity; for (let j = c0; j < n; j++) { if (B[j].low < pLo) pLo = B[j].low; if (B[j].high > pHi) pHi = B[j].high; }
   const bmin = Math.floor(pLo * (1 - dmax) / bs), bmax = Math.ceil(pHi * (1 + dmax) / bs), nb = bmax - bmin + 1, cols = n - c0;
   if (nb * cols > 8e6) return null;
@@ -95,10 +87,14 @@ function liqModel(x, rows) {
   const kern = p => {
     const out = [], h = 0.5 * bs / p, K = Math.ceil(p * dmax / bs);
     if (four) { for (const [L, w] of fixed) { const d = 1 / L - MMR; out.push([Math.max(1, Math.round(d * p / bs)), w]); } return out; }
-    for (let k = 1; k <= K; k++) {
-      const d = k * bs / p, hiL = d - h + MMR <= 0 ? Infinity : 1 / (d - h + MMR), loL = 1 / (d + h + MMR);
-      const w = LEV_CDF(hiL) - LEV_CDF(loL); if (w > 1e-6) out.push([k, w]);
+    // feste, gängige Hebel, jeder mit einer schmalen Glockenkurve (Einstiege streuen innerhalb der Kerze)
+    const sg = Math.max(0.6, 0.0012 * p / bs), acc = new Map();
+    for (const [L, w] of LEV_SET) {
+      const m = (1 / L - MMR) * p / bs, R = Math.ceil(sg * 3);
+      let t = 0; const ks = []; for (let k = Math.round(m) - R; k <= Math.round(m) + R; k++) if (k >= 1) { const g = Math.exp(-((k - m) ** 2) / (2 * sg * sg)); ks.push([k, g]); t += g; }
+      for (const [k, g] of ks) acc.set(k, (acc.get(k) || 0) + w * g / t);
     }
+    for (const [k, w] of acc) out.push([k, w]);
     return out;
   };
   const grid = new Float32Array(cols * nb), side = new Int8Array(cols * nb), cur = new Float64Array(nb);
@@ -189,7 +185,7 @@ class LiqPrim {
     liqFetch(key.split('|')[0], key.split('|')[1], liqWin(x));
     const rows = LIQ.data[key]; if (!rows || rows.length < 2) { this.m = null; return; }
     // neu rechnen bei neuen Daten, neuer Kerze oder geänderten Einstellungen; laufende Kerze alle 15 s
-    const sig = [key, LIQ.ver, B[0].t0, B.length, x.p.mode, x.p.l1, x.p.l2, x.p.l3, x.p.l4, liqStep(x), liqWin(x), S.tf, x.p.dec, x.p.soft, Math.floor(Date.now() / 15000)].join('|');
+    const sig = [key, LIQ.ver, B[0].t0, B.length, x.p.mode, x.p.l1, x.p.l2, x.p.l3, x.p.l4, liqStep(x), liqWin(x), S.tf, x.p.hl, x.p.soft, Math.floor(Date.now() / 15000)].join('|');
     if (sig !== this.sig) { this.m = liqModel(x, rows); this.sig = sig; x.liq = this.m; if (!hovering) setTimeout(() => legend(), 0); }
     if (this.m && x.p.prof && !x.hide) {
       const now = liqNow(this.m), lab = (p, txt, col) => ({ coordinate: () => this.series.priceToCoordinate(p), text: () => txt, textColor: () => '#fff', backColor: () => col, visible: () => true, tickVisible: () => true });
