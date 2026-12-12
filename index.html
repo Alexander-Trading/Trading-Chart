@@ -227,6 +227,84 @@ svg{flex:none}
 .cymore{color:var(--acc);font-size:12.5px;margin-top:4px;padding:2px 0}
 .cyinfo{font-size:13px;color:var(--dim);margin:6px 0 0;line-height:1.45}
 
+
+/* Zeichnen: Schritt-Banner, Leisten, Blatt, Einstellungen */
+#hint{position:absolute;left:8px;right:8px;top:8px;transform:none;z-index:9;display:flex;align-items:center;gap:10px;background:color-mix(in srgb,var(--panel) 92%,transparent);color:var(--ink);padding:6px 6px 6px 8px;border-radius:10px;font-size:13.5px;font-weight:500;white-space:normal;box-shadow:var(--shadow);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+@media(min-width:900px){#hint{left:50%;right:auto;top:auto;bottom:12px;transform:translateX(-50%);min-width:420px;max-width:640px}}
+#hint .hs{flex:none;background:var(--bg);border-radius:6px;padding:5px 9px;font-size:12.5px;font-weight:600;color:var(--dim);white-space:nowrap}
+#hint .ht{flex:1;text-align:center;line-height:1.3}
+#hint .hb{flex:none;width:36px;height:34px;border-radius:6px;display:grid;place-items:center;color:var(--ink)}
+#hint .hb svg{width:20px;height:20px}
+#hint .hb.ok{width:auto;padding:0 12px;background:var(--acc);color:#fff;font-weight:600}
+#chart.dhov canvas{cursor:move!important}
+#chart.dhand canvas{cursor:pointer!important}
+@media(max-width:899px){
+  #tools.drawbar{left:50%;transform:translateX(-50%);border-radius:14px;padding:5px 6px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow)}
+  #tools.drawbar .tl{width:44px;height:44px;border-radius:10px}
+  #tools.drawbar [data-x=sheet]{background:var(--bg)}
+}
+.fbar{position:absolute;left:50%;top:44px;transform:translateX(-50%);z-index:8;display:flex;align-items:center;gap:1px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:2px 3px;box-shadow:var(--shadow)}
+.fbar .tl{width:34px;height:34px}.fbar .tl svg{width:21px;height:21px}
+.grip{flex:none;width:14px;height:30px;display:grid;place-items:center;color:var(--faint);cursor:grab;touch-action:none}
+.grip svg{width:8px;height:16px}
+@media(max-width:899px){.fbar{top:auto;bottom:10px;left:56px;transform:none}}
+#undoFab{position:absolute;left:10px;bottom:34px;z-index:7;width:42px;height:42px;border-radius:50%;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;color:var(--ink);box-shadow:var(--shadow)}
+#undoFab svg{width:20px;height:20px}
+#undoFab[hidden]{display:none}
+#selBar .grip{margin-right:2px}
+#selBar .sb.ic{position:relative;width:34px;padding:0;display:grid;place-items:center}
+#selBar .sb.ic svg{width:20px;height:20px}
+#selBar .sb.ic small{position:absolute;bottom:1px;font-size:9px;color:var(--dim)}
+#selBar .sb.ic .cbar{position:absolute;left:8px;right:8px;bottom:3px;height:3px;border-radius:2px;box-shadow:inset 0 0 0 1px rgb(127 127 127/.35)}
+#selBar .sb[aria-pressed=true]{color:var(--acc)}
+.dpop{position:fixed;z-index:60;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);padding:6px;min-width:190px;max-width:calc(100vw - 16px)}
+.dpop .mi{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;padding:0 10px;border-radius:5px;text-align:left;font-size:14px}
+.dpop .mi:hover{background:var(--hover)}
+.dpop .mi[aria-pressed=true]{color:var(--acc)}
+.dpop .mi.del{color:var(--down)}
+.dpop .mi svg{width:54px;height:12px;flex:none}
+.pal{display:flex;flex-direction:column;gap:3px}
+.pal div{display:flex;gap:3px}
+.pal button{width:20px;height:20px;border-radius:4px;box-shadow:inset 0 0 0 1px rgb(127 127 127/.3)}
+.pal button[aria-pressed=true]{box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--ink)}
+.palx{display:flex;flex-direction:column;gap:8px;margin-top:10px;font-size:13px;color:var(--dim)}
+.palx label{display:flex;align-items:center;gap:8px}
+.palx input[type=color]{width:34px;height:26px;border:1px solid var(--line);border-radius:4px;background:var(--bg);padding:2px}
+.palx .op input[type=range]{flex:1;accent-color:var(--acc)}
+.palx b{font-weight:500;color:var(--ink);min-width:42px;text-align:right}
+.dsh .sheet{max-height:72vh}
+.dchips{display:flex;gap:6px;overflow-x:auto;padding:4px 16px 10px;scrollbar-width:none}
+.dchips::-webkit-scrollbar{display:none}
+.dchips button{flex:none;padding:7px 13px;border-radius:999px;font-weight:500;color:var(--dim);background:var(--panel)}
+.dchips button[aria-pressed=true]{color:var(--ink);background:var(--hover);box-shadow:inset 0 0 0 1px var(--line)}
+.dscroll{padding:0 12px 6px}
+.dsec{font-size:11.5px;font-weight:600;color:var(--faint);text-transform:uppercase;letter-spacing:.04em;padding:10px 4px 6px}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.dtile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:82px;padding:10px 6px 8px;border-radius:10px;background:var(--panel);font-size:11.5px;line-height:1.2;text-align:center;color:var(--ink)}
+.dtile svg{width:26px;height:26px}
+.dtile[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--acc);color:var(--acc)}
+.dtile .fav{position:absolute;right:4px;top:4px;width:22px;height:22px;display:grid;place-items:center;color:var(--faint)}
+.dtile .fav svg{width:14px;height:14px}
+.dtile .fav.on svg,.fly .fav.on svg{fill:#f7a600;stroke:#f7a600}
+.dfoot{border-top:1px solid var(--line)}
+.dsetIn{padding-bottom:6px}
+.dsetIn .irow input[type=range].op{width:90px;accent-color:var(--acc)}
+.dsetIn input[type=datetime-local]{height:36px;border-radius:4px;border:1px solid var(--line);background:var(--bg);padding:0 8px;font-size:15px;color:var(--ink)}
+.dsetIn .irow input[type=number]{width:130px}
+.lvgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 12px;padding:4px 16px 10px}
+.lv{display:flex;align-items:center;gap:6px}
+.lv input[type=number]{width:70px;height:32px;border-radius:4px;border:1px solid var(--line);background:var(--bg);text-align:center;font-size:14px}
+.lv input[type=color]{width:34px;height:28px;border:1px solid var(--line);border-radius:4px;background:var(--bg);padding:2px}
+.lv .cb{width:18px;height:18px;accent-color:var(--acc)}
+#dsetTpl{height:38px;border-radius:4px;border:1px solid var(--line);background:var(--bg);padding:0 8px;font-size:14px;color:var(--dim)}
+.trow{display:flex;align-items:center;gap:6px;padding:4px 10px 4px 14px;border-top:1px solid var(--line)}
+.trow.on{background:var(--accT)}
+.trow .ti{width:26px;height:26px;display:grid;place-items:center;color:var(--dim)}.trow .ti svg{width:20px;height:20px}
+.trow .tn{flex:1;text-align:left;min-height:40px;font-size:14px;display:flex;flex-direction:column;justify-content:center}
+.trow .tn small{color:var(--faint);font-size:12px}
+.trow .tb2{width:36px;height:36px;border-radius:5px;display:grid;place-items:center;color:var(--dim)}
+.trow .tb2:hover{background:var(--hover)}.trow .tb2 svg{width:18px;height:18px}.trow .tb2.del{color:var(--down)}
+
 /* Popups */
 .pop{position:fixed;z-index:45;background:var(--bg);border:1px solid var(--line);border-radius:6px;box-shadow:var(--shadow);padding:4px 0;min-width:220px;max-height:72vh;overflow-y:auto}
 .pop .ph{font-size:11px;font-weight:600;color:var(--faint);padding:8px 14px 2px}
@@ -379,6 +457,8 @@ svg{flex:none}
     <div id="paneLegends"></div>
     <div id="status">Lade Kursdaten …</div>
     <div id="hint" hidden></div>
+    <div id="favBar" class="fbar" hidden></div>
+    <button id="undoFab" class="mb" hidden aria-label="Rückgängig"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
     <div id="selBar" hidden></div>
   </main>
 
@@ -421,6 +501,31 @@ svg{flex:none}
 
 <div id="pop" class="pop" hidden></div>
 <div id="fly" class="fly" hidden></div>
+<div id="dpop" class="dpop" hidden></div>
+
+<div id="dsheet" class="dlg dsh" hidden>
+  <div class="sheet" role="dialog" aria-label="Zeichnungen">
+    <h2>Zeichnungen <button class="x" data-close-sheet="1">Schließen</button></h2>
+    <div class="sbody" id="dsheetBody"></div>
+    <div class="irow dfoot"><label class="t" for="favTog">Favoriten-Leiste im Chart anzeigen</label><input type="checkbox" class="cb" id="favTog"></div>
+  </div>
+</div>
+
+<div id="dset" class="dlg" hidden>
+  <div class="sheet" role="dialog" aria-label="Zeichnung bearbeiten">
+    <h2><span id="dsetTitle">Zeichnung</span></h2>
+    <div class="sbody" id="dsetBody"></div>
+    <div class="sfoot"><select id="dsetTpl" class="left" aria-label="Vorlage"><option value="">Vorlage …</option><option value="save">Als Standard speichern</option><option value="apply">Standard anwenden</option><option value="reset">Standard zurücksetzen</option></select><button data-dsx="cancel">Abbrechen</button><button class="ok" data-dsx="ok">OK</button></div>
+  </div>
+</div>
+
+<div id="dtree" class="dlg" hidden>
+  <div class="sheet" role="dialog" aria-label="Objektbaum">
+    <h2>Objektbaum <button class="x" data-close="dtree">Schließen</button></h2>
+    <div class="ver" id="dtreeCount" style="padding:0 16px 8px"></div>
+    <div class="sbody" id="dtreeBody"></div>
+  </div>
+</div>
 <div id="toast" aria-live="polite"></div>
 
 <div id="add" class="dlg" hidden>

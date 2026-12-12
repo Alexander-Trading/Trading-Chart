@@ -87,7 +87,8 @@ function cmd(c, btn) {
     case 'shot': screenshot(); break;
     case 'full': if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); break;
     case 'list': openSide(); break;
-    case 'pen': { const on = btn.getAttribute('aria-pressed') !== 'true'; btn.setAttribute('aria-pressed', on); $('tools').classList.toggle('open', on); if (!on) setTool(null); else renderTools(); break; }
+    case 'pen': if (tool) setTool(null); else if ($('dsheet').hidden) openSheet(); else closeSheet(); break;
+    case 'dtree': openTree(); break;
     case 'pct': case 'log': S.scale = S.scale === c ? 'normal' : c; store.set('scale', S.scale); renderBar(); if (chart) chart.priceScale('right').applyOptions({ mode: scaleMode() }); break;
     case 'auto': if (chart) { chart.priceScale('right').applyOptions({ autoScale: true }); autoState(); } break;
   }
@@ -390,6 +391,7 @@ function openMenu() {
     + it('pen', 'Zeichenwerkzeuge', I('<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/>'), curDraws().length + ' Zeichnungen')
     + it('alert', 'Alarme', I('<circle cx="12" cy="13" r="7"/><path d="M12 9.5V13l2.5 1.5"/>'), S.alerts.filter(a => !a.done).length + ' aktiv')
     + it('cycle', 'Bitcoin-Zyklus', I('<path d="M4 16a8 8 0 0 1 16 0"/><path d="M12 16l4-5"/>'), 'Boden oder Top?')
+    + it('dtree', 'Zeichnungen verwalten', I('<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>'), 'Objektbaum')
     + it('markets', 'Märkte', I('<path d="M3 20h18M5 16v-5M10 16V7M15 16v-8M20 16V4"/>'))
     + it('cfg', 'Chart-Einstellungen', I('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'))
     + it('theme', document.documentElement.dataset.theme === 'light' ? 'Dunkles Design' : 'Helles Design', I('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'))
@@ -434,14 +436,14 @@ async function screenshot() {
 /* ---------- Dialoge schließen, Tastenkürzel, Uhr ---------- */
 document.addEventListener('click', e => {
   const c = e.target.closest('[data-close]'); if (c) { $(c.dataset.close).hidden = true; if (c.dataset.close === 'txt') setTool(null); return; }
-  for (const id of ['add', 'cfg', 'alr', 'mk', 'menu', 'cyc']) if (e.target === $(id)) $(id).hidden = true;
+  for (const id of ['add', 'cfg', 'alr', 'mk', 'menu', 'cyc', 'dtree']) if (e.target === $(id)) $(id).hidden = true;
   if (e.target === $('set')) closeSettings(false);
 });
 const typing = () => /INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || '');
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     if (!$('set').hidden) closeSettings(false);
-    ['add', 'cfg', 'alr', 'txt', 'mk', 'menu', 'cyc'].forEach(id => $(id).hidden = true); closePop(); closeFly(); setTool(null); selectDraw(null); return;
+    ['add', 'cfg', 'alr', 'txt', 'mk', 'menu', 'cyc', 'dtree', 'dsheet'].forEach(id => $(id).hidden = true); closePop(); closeFly(); setTool(null); selectDraw(null); return;
   }
   if (typing()) return;
   const mod = e.metaKey || e.ctrlKey;
