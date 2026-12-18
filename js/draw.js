@@ -1010,16 +1010,22 @@ function closeSettings2(okk) {
 
 /* ---------- Objektbaum ---------- */
 function openTree() {
-  const arr = curDraws().slice().reverse();
-  $('dtreeBody').innerHTML = arr.length ? arr.map(d => `<div class="trow${d.id === selDraw ? ' on' : ''}" data-tid="${d.id}"><span class="ti">${TOOL[d.k] ? TOOL[d.k].ic : ''}</span><button class="tn" data-tsel="${d.id}">${esc(TOOL[d.k] ? TOOL[d.k].n : d.k)}${d.text ? `<small>${esc(d.text.slice(0, 40))}</small>` : ''}</button>
-      <button class="tb2" data-thide="${d.id}" aria-label="Ein-/Ausblenden">${d.hid ? ICX.eyeOff : ICX.eye}</button><button class="tb2" data-tlock="${d.id}" aria-label="Sperren">${d.lock ? ICX.lock : ICX.unlock}</button><button class="tb2 del" data-tdel="${d.id}" aria-label="Löschen">${ICX.trash}</button></div>`).join('')
-    : '<div class="empty">Keine Zeichnungen bei diesem Symbol.</div>';
+  const arr = curDraws().slice().reverse(), groups = new Map();
+  for (const d of arr) { const g = d.group || ''; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(d); }
+  const row = d => `<div class="trow${d.id === selDraw ? ' on' : ''}" data-tid="${d.id}"><span class="ti">${TOOL[d.k] ? TOOL[d.k].ic : ''}</span><button class="tn" data-tsel="${d.id}">${esc(TOOL[d.k] ? TOOL[d.k].n : d.k)}${d.text ? `<small>${esc(d.text.slice(0, 40))}</small>` : ''}</button>
+      <button class="tb2" data-tgroup="${d.id}" title="Gruppe zuweisen" aria-label="Gruppe zuweisen">▤</button><button class="tb2" data-thide="${d.id}" aria-label="Ein-/Ausblenden">${d.hid ? ICX.eyeOff : ICX.eye}</button><button class="tb2" data-tlock="${d.id}" aria-label="Sperren">${d.lock ? ICX.lock : ICX.unlock}</button><button class="tb2 del" data-tdel="${d.id}" aria-label="Löschen">${ICX.trash}</button></div>`;
+  $('dtreeBody').innerHTML = '<div class="cw-group"><span>Zeichnungen</span><span>' + arr.length + '</span></div>' +
+    (arr.length ? [...groups].map(([g, a]) => `<details class="cw-tree-group" open><summary>${esc(g || 'Ohne Gruppe')} <small>(${a.length})</small></summary>${a.map(row).join('')}</details>`).join('') : '<div class="empty">Keine Zeichnungen bei diesem Symbol.</div>') +
+    '<div class="cw-group"><span>Indikatoren</span><span>' + S.inds.length + '</span></div>' + S.inds.map(x => `<div class="trow"><span class="ti">ƒx</span><span class="tn">${esc(label(x))}</span><button class="tb2" data-tree-ind="${x.id}" aria-label="Indikator ein-/ausblenden">${x.hide ? ICX.eyeOff : ICX.eye}</button><button class="tb2" data-tree-set="${x.id}" aria-label="Indikator einstellen">${ICX.gear}</button></div>`).join('');
   $('dtreeCount').textContent = `${split(S.sym).join('/')} · ${arr.length} Zeichnung${arr.length === 1 ? '' : 'en'}`;
   $('dtree').hidden = false;
 }
 $('dtree').addEventListener('click', e => {
   const g = (a) => { const b = e.target.closest(`[data-${a}]`); return b ? curDraws().find(x => String(x.id) === b.dataset[a]) : null; };
   let d;
+  if ((d = g('tgroup'))) { const name = prompt('Gruppenname (leer = ohne Gruppe)', d.group || ''); if (name !== null) { snap(); d.group = name.trim().slice(0, 60); saveDraw(); openTree(); } return; }
+  const ib = e.target.closest('[data-tree-ind],[data-tree-set]');
+  if(ib){const x=S.inds.find(v=>v.id===+(ib.dataset.treeInd || ib.dataset.treeSet));if(!x)return;if(ib.dataset.treeSet){$('dtree').hidden=true;openSettings(x);}else{x.hide=!x.hide;saveInds();if(B.length)build();openTree();}return;}
   if ((d = g('tsel'))) { if (d.hid) { d.hid = false; saveDraw(); } selectDraw(d.id); if (!desk()) $('dtree').hidden = true; else openTree(); return; }
   if ((d = g('thide'))) { snap(); d.hid = !d.hid; saveDraw(); if (d.hid && selDraw === d.id) selectDraw(null); redraw(); openTree(); return; }
   if ((d = g('tlock'))) { snap(); d.lock = !d.lock; saveDraw(); openTree(); return; }
@@ -1230,6 +1236,7 @@ $('chart').addEventListener('pointerleave', () => { if (hovId != null) { hovId =
 /* ---------- Tastatur ---------- */
 window.addEventListener('keydown', e => {
   shiftDown = e.shiftKey; modDown = e.ctrlKey || e.metaKey;
+  if (!$('cwDialog').hidden) return;
   if (/INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) return;
   if (e.key === 'Escape') { if (!$('dset').hidden) { closeSettings2(false); e.stopImmediatePropagation(); return; } if (!$('dtree').hidden || !$('dsheet').hidden) { $('dtree').hidden = true; closeSheet(); e.stopImmediatePropagation(); return; } if (measure) { measure = null; redraw(); } return; }
   if (e.key === 'Enter' && tmp && TOOL[tmp.k].v) { e.preventDefault(); finishVar(); return; }

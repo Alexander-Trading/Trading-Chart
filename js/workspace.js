@@ -1,0 +1,438 @@
+/* Chartwerk Arbeitsplätze: lokale Layouts, Watchlists, Vergleich und zusätzliche Charts.
+   Der vorhandene Hauptchart bleibt die vollständige Analyse- und Zeichenfläche. */
+const CW = (() => {
+  const layouts = [1, 2, 4, 6], palette = ['#e7b45b', '#64b5f6', '#d98ce8'];
+  const defaultAux = ['15m', '4h', '1d', '1w', '5m'].map(tf => ({ sym: S.sym, tf, ind: 'none' }));
+  const validSym = s => typeof s === 'string' && /^[A-Z0-9]{2,30}$/.test(s);
+  const validTf = tf => TFS.some(t => t[0] === tf);
+  const auxInds = [['none', 'Ohne Ind.'], ['ema', 'EMA 20'], ['sma', 'SMA 50'], ['rsi', 'RSI 14'], ['vol', 'Volumen']];
+  const sanitizeCfg = v => ({
+    count: layouts.includes(v?.count) ? v.count : 1,
+    syncCross: v?.syncCross !== false, syncSymbol: !!v?.syncSymbol,
+    aux: defaultAux.map((a, i) => { const b = v?.aux?.[i]; return { sym: validSym(b?.sym) ? b.sym : a.sym, tf: validTf(b?.tf) ? b.tf : a.tf, ind: auxInds.some(x => x[0] === b?.ind) ? b.ind : 'none' }; }),
+    comparisons: [...new Set((Array.isArray(v?.comparisons) ? v.comparisons : []).filter(validSym))].slice(0, 3),
+    priorScale: ['normal', 'log', 'pct'].includes(v?.priorScale) ? v.priorScale : 'normal'
+  });
+  let config = sanitizeCfg(store.get('workspaceCfg', {}));
+  let saved = store.get('workspaces', []);
+  if (!Array.isArray(saved)) saved = [];
+  let active = store.get('workspaceActive', null), auto = !!store.get('workspaceAuto', false);
+  let liveAux = [], mainChart = null, compareRows = [], syncBusy = false, previousMainSymbol = S.sym, lastDataIdx = null, restoreRange = null;
+  let compact = !!store.get('sideClosed', false), panel = 'watch', width = Math.min(500, Math.max(265, +store.get('sideWidth', 310) || 310));
+  let watches = store.get('watchlistsV1', null);
+  const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
+  if (!watches || !Array.isArray(watches.lists) || !watches.lists.length) {
+    const first = { id: id(), name: 'Meine Watchlist', symbols: S.watch.slice(), groups: {}, sort: 'manual', desc: false };
+    watches = { lists: [first], active: first.id };
+  }
+  for (const w of watches.lists) {
+    if (!Array.isArray(w.symbols)) w.symbols = [];
+    w.symbols = [...new Set(w.symbols.filter(validSym))];
+    if (!w.groups || typeof w.groups !== 'object') w.groups = {};
+    if (!['manual','symbol','price','change'].includes(w.sort)) w.sort = 'manual';
+  }
+  const watch = () => watches.lists.find(w => w.id === watches.active) || watches.lists[0];
+  S.watch = watch().symbols;
+  const saveWatch = () => { watch().symbols = S.watch; store.set('watchlistsV1', watches); store.set('watch', S.watch); };
+  const save = () => { store.set('workspaceCfg', config); store.set('workspaceActive', active); store.set('workspaceAuto', auto); store.set('workspaces', saved); updateLayoutLabel(); };
+  const selected = (v, t) => v === t ? ' selected' : '';
+  const opts = (entries, v) => entries.map(([k, l]) => '<option value="' + esc(k) + '"' + selected(v, k) + '>' + esc(l) + '</option>').join('');
+  const button = (label, action, extra = '') => '<button class="cw-action ' + extra + '" data-cw-action="' + esc(action) + '">' + esc(label) + '</button>';
+  const content = () => $('cwDialogBody');
+  let dialogType = '', dialogToken = 0, returnFocus = null;
+  function dialog(type, title, html) {
+    if ($('cwDialog').hidden) returnFocus = document.activeElement;
+    dialogType = type; ++dialogToken;
+    $('cwDialogTitle').textContent = title; content().innerHTML = html; $('cwDialog').hidden = false;
+  }
+  function closeDialog() {
+    $('cwDialog').hidden = true; dialogType = ''; ++dialogToken;
+    if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
+    returnFocus = null;
+  }
+  function updateLayoutLabel() {
+    const el = $('cwLayoutLabel'); if (!el) return;
+    const w = saved.find(x => x.id === active);
+    el.textContent = config.count + ' Chart' + (config.count > 1 ? 's' : '');
+    el.parentElement.title = w ? 'Arbeitsplatz: ' + w.name : 'Arbeitsplatz und Chartlayouts';
+  }
+
+  /* ---------- Watchlists ---------- */
+  function renderWatchControls() {
+    const el = $('cwWatchSelect');
+    if (!el) return;
+    el.innerHTML = opts(watches.lists.map(w => [w.id, w.name]), watch().id);
+    document.querySelectorAll('[data-cw-sort]').forEach(b => {
+      const k = b.dataset.cwSort, labels = {symbol:'Symbol',price:'Letzter',change:'Änd. %',manual:'↕'};
+      b.textContent = labels[k] + (watch().sort === k && k !== 'manual' ? (watch().desc ? ' ↓' : ' ↑') : '');
+      b.setAttribute('aria-pressed', watch().sort === k);
+    });
+  }
+  function watchHtml(renderRow) {
+    const w = watch(), groups = new Map();
+    for (const sym of S.watch) { const g = String(w.groups[sym] || '').trim(); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(sym); }
+    const metric = (sym, k) => k === 'price' ? PX[sym]?.c : PX[sym]?.o ? (PX[sym].c / PX[sym].o - 1) : null;
+    const sort = arr => arr.slice().sort((a, b) => {
+      if (w.sort === 'manual') return 0;
+      if (w.sort === 'symbol') return a.localeCompare(b) * (w.desc ? -1 : 1);
+      const x = metric(a,w.sort), y = metric(b,w.sort);
+      if (x == null || y == null) return x == null ? (y == null ? 0 : 1) : -1;
+      return (x-y) * (w.desc ? -1 : 1);
+    });
+    if (!S.watch.length) return '<div class="empty">Noch leer – tippe auf den Stern.</div>';
+    return [...groups].map(([g, arr]) => '<div class="cw-group"><span>' + esc(g || w.name) + '</span><span>' + arr.length + '</span></div>' + sort(arr).map(renderRow).join('')).join('');
+  }
+  function selectWatch(wid) {
+    const w = watches.lists.find(x => x.id === wid); if (!w) return;
+    watches.active = w.id; S.watch = w.symbols; saveWatch(); renderWatchControls(); renderList(); head(); loadWatchPx(); connect();
+  }
+  function watchChanged() {
+    const w = watch();
+    Object.keys(w.groups).filter(s => !S.watch.includes(s)).forEach(s => delete w.groups[s]);
+    saveWatch();
+  }
+  function openWatchEditor() {
+    const w = watch();
+    dialog('watch', 'Watchlists verwalten',
+      '<div class="cw-option"><strong>Aktuelle Liste</strong><select class="cw-select" id="cwEditWatch">' + opts(watches.lists.map(x => [x.id,x.name]), w.id) + '</select></div>' +
+      '<form class="cw-form" data-cw-form="renameWatch"><input aria-label="Name der Watchlist" value="' + esc(w.name) + '" maxlength="40" required><button class="cw-action" type="submit">Umbenennen</button></form>' +
+      '<form class="cw-form" data-cw-form="newWatch"><input aria-label="Neue Watchlist" placeholder="Neue Liste, z. B. Altcoins" maxlength="40" required><button class="cw-action primary" type="submit">Erstellen</button></form>' +
+      '<div class="cw-subhead">Gruppen und eigene Reihenfolge</div><p class="cw-note">Gleiche Gruppennamen fassen Symbole zusammen. Pfeile ändern die Reihenfolge; leer = ohne Gruppe.</p>' +
+      (w.symbols.length ? w.symbols.map((s,i) => '<div class="cw-watch-member"><strong>' + esc(s) + '</strong><input data-cw-group="' + esc(s) + '" aria-label="Gruppe für ' + esc(s) + '" value="' + esc(w.groups[s] || '') + '" placeholder="Gruppe" maxlength="35"><button data-cw-move="' + i + ':up" aria-label="Nach oben" '+(i===0?'disabled':'')+'>↑</button><button data-cw-move="' + i + ':down" aria-label="Nach unten" '+(i===w.symbols.length-1?'disabled':'')+'>↓</button></div>').join('') : '<p class="cw-note">Füge Symbole in der Watchlist über den Stern hinzu.</p>') +
+      (watches.lists.length > 1 ? '<div class="cw-subhead">' + button('Liste löschen','deleteWatch','danger') + '</div>' : ''));
+  }
+
+  /* ---------- Seitenleiste / Datenfenster ---------- */
+  function sideState(p = panel, close = false) {
+    panel = p;
+    if (window.innerWidth >= 900) {
+      compact = close; $('app').classList.toggle('cw-side-closed', compact);
+      store.set('sideClosed', compact);
+    } else if (!close) $('side').classList.add('open');
+    else $('side').classList.remove('open');
+    $('side').dataset.panel = p;
+    $('cwSideTitle').textContent = p === 'data' ? 'Datenfenster' : 'Watchlist';
+    $('cwDataWindow').hidden = p !== 'data';
+    document.querySelectorAll('[data-cw-side]').forEach(b => b.setAttribute('aria-pressed', !compact && b.dataset.cwSide === p));
+    if (p === 'data') renderData(lastDataIdx);
+    else { renderWatchControls(); renderList(); }
+    requestAnimationFrame(() => { placeLegends(); if (chart && B.length) autoState(); });
+  }
+  function side(p) { sideState(p, window.innerWidth >= 900 && !compact && panel === p); }
+  function showWatch() { sideState('watch', false); }
+  function renderData(i) {
+    lastDataIdx = i;
+    if (panel !== 'data' || compact && window.innerWidth >= 900 || $('cwDataWindow').hidden) return;
+    const b = B[i ?? B.length - 1]; if (!b) { $('cwDataWindow').innerHTML = '<div class="empty">Lade Kursdaten …</div>'; return; }
+    const qi = i ?? B.length - 1, pair = (k,v) => '<dt>' + esc(k) + '</dt><dd>' + v + '</dd>';
+    $('cwDataWindow').innerHTML = '<div class="cw-data-title">' + esc(S.sym) + ' · ' + esc(TF(S.tf)[1]) + '</div><div class="cw-note">' + esc(new Date(b.t0).toLocaleString('de-DE', S.cfg.utc ? {timeZone:'UTC'} : {})) + '</div><dl>' +
+      pair('Eröffnung',fmt(b.open))+pair('Hoch',fmt(b.high))+pair('Tief',fmt(b.low))+pair('Schluss',fmt(b.close))+pair('Volumen',fmtN(b.volume))+'</dl><div class="cw-subhead">Indikatoren</div><dl>' +
+      S.inds.filter(x => !x.hide).map(x => pair(label(x), vals(x, qi) || '–')).join('')+'</dl><p class="cw-note">Bewege das Fadenkreuz über eine Kerze, um historische Werte zu sehen.</p>';
+  }
+
+  /* ---------- Layouts (lokal, Zeichnungen bleiben symbolbezogen) ---------- */
+  function capture() {
+    return { sym:S.sym, tf:S.tf, ctype:S.ctype, scale:S.scale, favs:S.favs.slice(), coll:S.coll,
+      cfg:clone(S.cfg), inds:S.inds.map(({t,p,c,w,hide,off}) => ({t,p:clone(p),c:clone(c),w,hide,off:clone(off)})),
+      workspace:clone(config), range:chart && B.length ? chart.timeScale().getVisibleRange() : null };
+  }
+  function snapshotInto(w) { w.state = capture(); w.updated = Date.now(); }
+  function saveNamed(name) {
+    name = name.trim().slice(0, 50); if (!name) return;
+    const w = { id:id(), name, updated:Date.now(), state:capture() };
+    saved.unshift(w); active = w.id; save(); openWorkspace(); toast('Arbeitsplatz gespeichert', ' ' + name);
+  }
+  function saveCurrent() {
+    const w = saved.find(x => x.id === active); if (!w) return;
+    snapshotInto(w); save(); openWorkspace(); toast('Arbeitsplatz gespeichert', ' ' + w.name);
+  }
+  function restore(w) {
+    if (!w?.state) return;
+    const prev = saved.find(x => x.id === active);
+    if (auto && prev && prev !== w) snapshotInto(prev);
+    const v = w.state; active = w.id; config = sanitizeCfg(v.workspace || {});
+    S.sym = validSym(v.sym) ? v.sym : S.sym; S.tf = validTf(v.tf) ? v.tf : S.tf;
+    S.ctype = CTYPES.some(x => x[0] === v.ctype) ? v.ctype : 'candles';
+    S.scale = ['normal','log','pct'].includes(v.scale) ? v.scale : 'normal';
+    S.favs = Array.isArray(v.favs) ? v.favs.filter(validTf) : S.favs;
+    S.coll = !!v.coll; S.cfg = Object.assign({}, S.cfg, v.cfg || {});
+    if (Array.isArray(v.inds)) S.inds = v.inds.filter(x => CAT[x.t]).map(x => { const a=mkInd(x.t,x); a.w=[1,2,3,4].includes(x.w)?x.w:2; a.hide=!!x.hide; return a; });
+    for (const k of ['sym','tf','ctype','scale','favs','coll']) store.set(k,S[k]);
+    saveCfg(); saveInds(); save(); restoreRange = v.range; previousMainSymbol = S.sym;
+    if (chart) { chart.remove(); chart = null; }
+    if (paneRO) { paneRO.disconnect(); paneRO = null; }
+    applyTheme(); renderBar(); resetDrawState(); renderAux(); closeDialog(); load(); renderList(); head(); connect();
+    toast('Arbeitsplatz geöffnet', ' ' + w.name);
+  }
+  function openWorkspace() {
+    const w = saved.find(x => x.id === active);
+    const layoutsHtml = layouts.map(n => {
+      const cols = n===1?1:n===6?3:2, rows = n<=2?1:2;
+      return '<button class="cw-layout-option" data-cw-layout="' + n + '" aria-pressed="' + (config.count===n) + '"><span class="cw-layout-preview" style="grid-template-columns:repeat('+cols+',1fr);grid-template-rows:repeat('+rows+',1fr)">'+ '<span></span>'.repeat(n) + '</span><strong>' + n + ' Chart' + (n===1?'':'s') + '</strong></button>';
+    }).join('');
+    dialog('workspace','Arbeitsplatz', '<div class="cw-layout-options">' + layoutsHtml + '</div>' +
+      '<label class="cw-option">Fadenkreuz zeitlich synchronisieren <input id="cwSyncCross" type="checkbox" '+(config.syncCross?'checked':'')+'></label>' +
+      '<label class="cw-option">Dasselbe Symbol in allen Charts <input id="cwSyncSymbol" type="checkbox" '+(config.syncSymbol?'checked':'')+'></label>' +
+      '<p class="cw-note">Der Hauptchart enthält deine Zeichenwerkzeuge und alle Indikatoren. Zusätzliche Charts haben eigene Symbole, Intervalle und eine Indikator-Auswahl.</p>' +
+      '<div class="cw-subhead">Gespeicherte Arbeitsplätze</div><label class="cw-option">Änderungen am aktiven Layout automatisch speichern <input id="cwAuto" type="checkbox" '+(auto?'checked':'')+'></label>' +
+      '<form class="cw-form" data-cw-form="saveLayout"><input aria-label="Name des Arbeitsplatzes" placeholder="z. B. Bitcoin Analyse" maxlength="50" required><button type="submit" class="cw-action primary">Neu speichern</button></form>'+
+      (w ? '<div class="cw-work-row"><div class="cw-grow"><strong>' + esc(w.name) + '</strong><small>Aktiver Arbeitsplatz</small></div>' + button('Aktualisieren','saveCurrent') + '</div>' : '') +
+      (saved.length ? saved.map(x => '<div class="cw-work-row"><div class="cw-grow"><strong>' + esc(x.name) + '</strong><small>' + esc(x.state?.sym || '') + ' · ' + esc(x.state?.tf || '') + ' · ' + (x.state?.workspace?.count || 1) + ' Chart(s)' + (x.id===active?' · Aktiv':'') + '</small></div><button class="cw-action" data-cw-load="' + esc(x.id) + '">Öffnen</button><button class="cw-action danger" data-cw-delete="' + esc(x.id) + '" aria-label="Arbeitsplatz löschen">×</button></div>').join('') : '<p class="cw-note">Noch keine Arbeitsplätze gespeichert.</p>') +
+      '<p class="cw-note">Layouts werden nur auf diesem Gerät gespeichert. Zeichnungen und Watchlists bleiben unabhängig vom Layout erhalten.</p>');
+  }
+
+  /* ---------- Zusatzcharts ---------- */
+  function auxSymbol(c) { return config.syncSymbol ? S.sym : c.sym; }
+  const optionBg = () => S.cfg.canvasColor || tc('--bg');
+  const gridColor = () => document.documentElement.dataset.theme === 'light' ? '#e5e8ed' : 'rgba(255,255,255,.07)';
+  function auxOptions(tf) {
+    return { autoSize:true, layout:{background:{type:'solid',color:optionBg()},textColor:tc('--ink'),fontSize:+S.cfg.fontSize||11,attributionLogo:true},
+      grid:{vertLines:{color:gridColor(),visible:S.cfg.grid && S.cfg.gridVert!==false},horzLines:{color:gridColor(),visible:S.cfg.grid && S.cfg.gridHorz!==false}},
+      crosshair:{mode:S.cfg.cross,vertLine:{color:tc('--dim')},horzLine:{color:tc('--dim')}},
+      timeScale:{timeVisible:!/[dwM]$/.test(tf),secondsVisible:false,rightOffset:3,borderColor:tc('--line')},rightPriceScale:{borderColor:tc('--line')} };
+  }
+  function updateMiniIndicator(a, live = false) {
+    if (!a.indSeries || !a.bars.length) return;
+    let data;
+    if (a.cfg.ind==='vol') data = a.bars.map(b => ({time:b.time,value:b.volume,color:b.close>=b.open?rgba(S.cfg.up,.5):rgba(S.cfg.dn,.5)}));
+    else {
+      const k={ema:'EMA',sma:'SMA',rsi:'RSI'}[a.cfg.ind]; if (!k || !CAT[k]) return;
+      const r=CAT[k].calc(a.bars,{...mkParams(k),n:a.cfg.ind==='sma'?50:a.cfg.ind==='ema'?20:14});
+      const v=r[CAT[k].out[0].k] || [];
+      data=a.bars.map((b,i)=>v[i]==null||!isFinite(v[i])?{time:b.time}:{time:b.time,value:v[i]});
+    }
+    if(live) a.indSeries.update(data[data.length-1]); else a.indSeries.setData(data);
+  }
+  const mkParams = k => Object.fromEntries(CAT[k].p.map(p=>[p[0],p[2]]));
+  function newAux(i, c) {
+    const sym=auxSymbol(c), node=document.createElement('section'); node.className='cw-mini'; node.setAttribute('aria-label','Zusatzchart '+(i+2));
+    node.innerHTML='<header class="cw-mini-head"><button class="cw-mini-symbol" data-cw-auxsymbol="'+i+'" title="Symbol wechseln">'+esc(sym)+'</button><select data-cw-tf="'+i+'" aria-label="Zeiteinheit Zusatzchart '+(i+2)+'">'+opts(TFS.map(t=>[t[0],t[1]]),c.tf)+'</select><select data-cw-ind="'+i+'" aria-label="Indikator Zusatzchart '+(i+2)+'">'+opts(auxInds,c.ind)+'</select><button class="cw-open-main" data-cw-main="'+i+'" title="Im Hauptchart weiter analysieren" aria-label="Zusatzchart '+(i+2)+' in Hauptchart übernehmen">↗</button></header><div class="cw-mini-host"></div><div class="cw-mini-status">Lade Kurse …</div>';
+    $('cwAuxGrid').appendChild(node);
+    const a={i,cfg:{...c},sym,node,chart:LC.createChart(node.querySelector('.cw-mini-host'),auxOptions(c.tf)),bars:[],gen:0,more:false,noMore:false};
+    a.series=a.chart.addSeries(LC.CandlestickSeries,{upColor:S.cfg.up,downColor:S.cfg.dn,wickUpColor:S.cfg.up,wickDownColor:S.cfg.dn,borderVisible:false,priceFormat:priceFmt(2)});
+    if (c.ind==='vol') { a.indSeries=a.chart.addSeries(LC.HistogramSeries,{priceScaleId:'vol',priceFormat:{type:'volume'},priceLineVisible:false,lastValueVisible:false}); a.indSeries.priceScale().applyOptions({scaleMargins:{top:.82,bottom:0}}); }
+    else if(c.ind!=='none') {
+      a.indSeries=a.chart.addSeries(LC.LineSeries,{color:c.ind==='rsi'?'#ab8ae5':'#e7b45b',lineWidth:1,priceLineVisible:false},c.ind==='rsi'?1:0);
+      if(c.ind==='rsi'){a.chart.panes()[0].setStretchFactor(3);a.chart.panes()[1].setStretchFactor(1);}
+    }
+    a.chart.subscribeCrosshairMove(p=>syncFrom(a,p));
+    a.chart.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(r&&r.from<30&&a.bars.length&&!a.more&&!a.noMore&&a.bars.length<10000) auxOlder(a);});
+    liveAux.push(a); loadAux(a); return a;
+  }
+  function auxStatus(a, t) { const e=a.node.querySelector('.cw-mini-status'); e.textContent=t; e.hidden=!t; }
+  const isLive = a => liveAux.includes(a);
+  function mergeBars(old, incoming, tf) {
+    const m=new Map(old.map(b=>[b.t0,b]));
+    incoming.forEach(b=>m.set(b.t0,b)); return fixTimes([...m.values()].sort((a,b)=>a.t0-b.t0),tf);
+  }
+  function precisionFor(a) { return META[a.sym]?.d ?? (a.bars.length?guessDec(a.bars[a.bars.length-1].close):2); }
+  async function loadAux(a, refresh=false) {
+    const gen=++a.gen;
+    if (!refresh) auxStatus(a,'Lade Kurse …');
+    try {
+      const bars=await klines(a.sym,a.cfg.tf);
+      if(!isLive(a)||gen!==a.gen) return;
+      if(!bars.length) {auxStatus(a,'Keine Kursdaten');return;}
+      a.bars=refresh?mergeBars(a.bars,bars,a.cfg.tf):bars;
+      a.series.applyOptions({priceFormat:priceFmt(precisionFor(a))});
+      a.series.setData(a.bars); updateMiniIndicator(a); auxStatus(a,''); a.noMore=bars.length<1000;
+      if(!refresh)a.chart.timeScale().setVisibleLogicalRange({from:Math.max(0,a.bars.length-(window.innerWidth<900?55:100)),to:a.bars.length+3});
+    } catch { if(isLive(a)&&gen===a.gen) auxStatus(a,'Kursdaten nicht erreichbar · erneut beim Verbindungsaufbau'); }
+  }
+  async function auxOlder(a){
+    a.more=true;const gen=a.gen;
+    try{
+      const data=await klines(a.sym,a.cfg.tf,a.bars[0].t0-1);
+      if(!isLive(a)||gen!==a.gen)return;
+      const fresh=data.filter(b=>b.t0<a.bars[0].t0);a.noMore=fresh.length<1000;
+      if(!fresh.length)return;
+      const r=a.chart.timeScale().getVisibleLogicalRange();a.bars=mergeBars(a.bars,fresh,a.cfg.tf);a.series.setData(a.bars);updateMiniIndicator(a);
+      if(r)a.chart.timeScale().setVisibleLogicalRange({from:r.from+fresh.length,to:r.to+fresh.length});
+    }catch{}finally{a.more=false;}
+  }
+  function renderAux() {
+    const old=liveAux;
+    liveAux=[]; $('chartStage').dataset.layout=config.count;
+    for(let i=0;i<config.count-1;i++){
+      const c=config.aux[i],a=old.find(x=>x.i===i && x.sym===auxSymbol(c) && x.cfg.tf===c.tf && x.cfg.ind===c.ind);
+      if(a){liveAux.push(a);$('cwAuxGrid').appendChild(a.node);}else newAux(i,c);
+    }
+    for(const a of old)if(!liveAux.includes(a)){a.gen++;a.chart.remove();a.node.remove();}
+    save(); requestAnimationFrame(()=>placeLegends());
+  }
+  function auxChange(i, patch) {
+    Object.assign(config.aux[i],patch); renderAux(); connect();
+  }
+  function toMain(i) {
+    const c=config.aux[i]; if(!c)return;
+    const sym=auxSymbol(c), tf=c.tf; config.aux[i]={...c,sym:S.sym,tf:S.tf};
+    previousMainSymbol=sym; S.sym=sym;S.tf=tf;store.set('sym',sym);store.set('tf',tf);save();
+    if(chart){chart.remove();chart=null;} renderBar();renderAux();load();renderList();head();loadWatchPx();connect();
+  }
+  function refreshStyles(){
+    for(const a of liveAux){
+      a.chart.applyOptions(auxOptions(a.cfg.tf));a.series.applyOptions({upColor:S.cfg.up,downColor:S.cfg.dn,wickUpColor:S.cfg.up,wickDownColor:S.cfg.dn});
+      if(a.bars.length){const before=a.bars[0].time;fixTimes(a.bars,a.cfg.tf);if(before!==a.bars[0].time){a.series.setData(a.bars);updateMiniIndicator(a);}}
+    }
+  }
+  function findBar(bars,t0){
+    let lo=0,hi=bars.length-1;if(!bars.length||t0<bars[0].t0)return null;
+    while(lo<hi){const m=Math.ceil((lo+hi)/2);if(bars[m].t0<=t0)lo=m;else hi=m-1;}
+    return bars[lo];
+  }
+  function syncFrom(a,p){
+    if(!config.syncCross||syncBusy||!chart||!liveAux.length)return;
+    const src=a?a.bars:B, targets=[{chart,series:cs,bars:B,tf:S.tf},...liveAux.map(x=>({chart:x.chart,series:x.series,bars:x.bars,tf:x.cfg.tf}))];
+    const b=p&&p.time!==undefined&&p.point?(a?src.find(x=>x.time===p.time):B[idx.get(p.time)]):null;
+    syncBusy=true;
+    try{for(const t of targets){if(t.chart===(a?a.chart:chart))continue;if(!b){t.chart.clearCrosshairPosition();continue;}const dest=findBar(t.bars,b.t0);if(dest&&b.t0-dest.t0<TF(t.tf)[4]*1.5)t.chart.setCrosshairPosition(dest.close,dest.time,t.series);else t.chart.clearCrosshairPosition();}}finally{syncBusy=false;}
+  }
+
+  /* ---------- Symbolvergleich (native Prozent-Skala) ---------- */
+  function hasCompare(){return config.comparisons.some(s=>s!==S.sym);}
+  function forceScale(){
+    if(hasCompare()&&S.scale!=='pct'){config.priorScale=S.scale;S.scale='pct';store.set('scale','pct');}
+    if(chart)chart.priceScale('right').applyOptions({mode:scaleMode(),autoScale:true});renderBar();
+  }
+  function compareStrip(){
+    const el=$('cwCompareStrip');
+    el.innerHTML=compareRows.map(r=>'<span class="cw-compare-tag" style="color:'+r.color+'">'+esc(r.sym)+(r.error?' · keine Daten':r.loading?' · lädt':'')+'<button data-cw-removecompare="'+esc(r.sym)+'" aria-label="'+esc(r.sym)+' entfernen">×</button></span>').join('');
+    el.hidden=!compareRows.length;
+  }
+  async function fillCompare(r, refresh=false){
+    if(r.loading)return;r.loading=true;compareStrip();
+    try{
+      const latest=await klines(r.sym,r.tf);
+      if(!compareRows.includes(r)||mainChart!==chart)return;
+      if(!latest.length){r.error=true;return;}
+      r.bars=mergeBars(r.bars,latest,r.tf);r.error=false;
+      const earliest=B[0]?.t0;let page=0;
+      // Vergleichshistorie passend zur bereits geladenen Hauptchart-Historie nachladen.
+      while(earliest && r.bars[0].t0>earliest && page++<20 && !r.noMore){
+        const older=await klines(r.sym,r.tf,r.bars[0].t0-1);
+        if(!compareRows.includes(r)||mainChart!==chart)return;
+        const fresh=older.filter(b=>b.t0<r.bars[0].t0); if(fresh.length<1000)r.noMore=true;
+        if(!fresh.length)break;r.bars=mergeBars(r.bars,fresh,r.tf);
+      }
+      if(compareRows.includes(r)&&mainChart===chart)applyCompareData(r);
+    }catch{r.error=true;}finally{r.loading=false;if(compareRows.includes(r))compareStrip();}
+  }
+  function applyCompareData(r){
+    const from=B[0]?.t0,to=B[B.length-1]?.t0;
+    if(from==null||to==null)return;
+    const available=new Map(B.map(b=>[b.t0,b.time]));
+    r.series.setData(r.bars.filter(b=>b.t0>=from&&b.t0<=to&&available.has(b.t0)).map(b=>({time:available.get(b.t0),value:b.close})));
+  }
+  function rebuildCompare() {
+    if(!chart)return;
+    if(mainChart===chart) for(const r of compareRows) { try{chart.removeSeries(r.series);}catch{} }
+    mainChart=chart;compareRows=[];
+    const symbols=config.comparisons.filter(s=>s!==S.sym);
+    if(symbols.length)forceScale(); else if(config.comparisons.length && S.scale==='pct'){S.scale=config.priorScale;store.set('scale',S.scale);chart.priceScale('right').applyOptions({mode:scaleMode(),autoScale:true});renderBar();}
+    symbols.forEach((sym,i)=>{
+      const r={sym,tf:S.tf,bars:[],color:palette[config.comparisons.indexOf(sym)%palette.length],loading:false,noMore:false};
+      r.series=chart.addSeries(LC.LineSeries,{color:r.color,lineWidth:2,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,priceScaleId:'right',title:sym,priceFormat:priceFmt(2)});
+      compareRows.push(r);fillCompare(r);
+    });compareStrip();
+  }
+  function removeCompare(sym){
+    config.comparisons=config.comparisons.filter(s=>s!==sym);
+    if(!hasCompare()){S.scale=config.priorScale;store.set('scale',S.scale);if(chart)chart.priceScale('right').applyOptions({mode:scaleMode(),autoScale:true});}
+    save();renderBar();rebuildCompare();connect();if(dialogType==='compare')openCompare();
+  }
+  function openCompare(){
+    dialog('compare','Kurse vergleichen','<p class="cw-note">Vergleiche bis zu drei Binance-Spot-Paare auf dem Hauptchart. Jeder Kurs wird in Prozent relativ zu seinem ersten sichtbaren Wert dargestellt.</p>'+
+      config.comparisons.map((s,i)=>'<div class="cw-work-row"><span style="color:'+palette[i]+'">●</span><strong class="cw-grow">'+esc(s)+(s===S.sym?' · Hauptsymbol':'')+'</strong><button class="cw-action danger" data-cw-removecompare="'+esc(s)+'">Entfernen</button></div>').join('')+
+      (config.comparisons.length<3?'<button class="cw-action primary" data-cw-action="addCompare">+ Vergleichssymbol</button>':'<p class="cw-note">Maximal drei Vergleichssymbole aktiv.</p>'));
+  }
+  function openSearch(kind,index){
+    const title=kind==='compare'?'Vergleichssymbol wählen':kind==='aux'?'Zusatzchart-Symbol wählen':'Symbol suchen';
+    dialog('search',title,'<input class="cw-input" type="search" id="cwSymbolQuery" aria-label="Symbol suchen" placeholder="BTC, ETH, SOL …" autocomplete="off" autocapitalize="characters"><div id="cwSymbolResults" role="list"></div>');
+    const token=dialogToken;
+    const render=()=>{
+      if(dialogToken!==token)return;
+      const q=$('cwSymbolQuery').value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+      const list=ALL||[...new Set(S.watch.concat(S.sym))].map(s=>{const [b,q]=split(s);return{s,b,q,v:0};});
+      const filtered=list.filter(x=>(!q||x.s.includes(q)||x.b.includes(q))&&(kind!=='compare'||x.s!==S.sym&&!config.comparisons.includes(x.s))).sort((a,b)=>(b.b===q)-(a.b===q)||(b.s.startsWith(q))-(a.s.startsWith(q))||b.v-a.v).slice(0,60);
+      $('cwSymbolResults').innerHTML=filtered.length?filtered.map(x=>'<button class="cw-search-row" data-cw-pick="'+esc(x.s)+'">'+coinDot(x.b)+'<strong>'+esc(x.b)+' / '+esc(x.q)+'</strong><small>Binance Spot</small></button>').join(''):'<p class="cw-note">'+(ALL?'Keine Treffer':'Symbolliste wird geladen …')+'</p>';
+    };
+    $('cwSymbolQuery').addEventListener('input',render);$('cwSymbolQuery').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('cwSymbolResults').querySelector('[data-cw-pick]')?.click();}});
+    $('cwSymbolResults').addEventListener('click',e=>{
+      const b=e.target.closest('[data-cw-pick]');if(!b)return;const s=b.dataset.cwPick;
+      if(kind==='compare'){if(!hasCompare())config.priorScale=S.scale;config.comparisons.push(s);forceScale();save();rebuildCompare();connect();openCompare();}
+      else if(kind==='aux'){if(config.syncSymbol){config.syncSymbol=false;}auxChange(index,{sym:s});closeDialog();}
+      else {closeDialog();pick(s);}
+    });
+    render();loadAll().then(render).catch(()=>{if(dialogToken===token&&!ALL){$('cwSymbolResults').insertAdjacentHTML('beforeend','<p class="cw-note">Weitere Symbole momentan nicht erreichbar.</p>');}});$('cwSymbolQuery').focus();
+  }
+
+  /* ---------- Hooks in den Hauptchart und die Datenverbindung ---------- */
+  function mainBuilt(){
+    if(previousMainSymbol!==S.sym){previousMainSymbol=S.sym;if(config.syncSymbol)renderAux();}
+    refreshStyles();rebuildCompare();syncFrom(null,null);
+    if(restoreRange && B.length){try{const from=Math.max(restoreRange.from,B[0].time),to=Math.min(restoreRange.to,B[B.length-1].time);if(Number.isFinite(from)&&Number.isFinite(to)&&to>from)chart.timeScale().setVisibleRange({from,to});}catch{}restoreRange=null;}
+  }
+  function mainData(){if(mainChart===chart)for(const r of compareRows)if(!r.loading){if(!r.bars.length||!r.noMore && B[0]?.t0<r.bars[0]?.t0)fillCompare(r);else applyCompareData(r);}}
+  function streams(){
+    return [...new Set([...liveAux.map(a=>a.sym.toLowerCase()+'@kline_'+a.cfg.tf),...config.comparisons.filter(s=>s!==S.sym).map(s=>s.toLowerCase()+'@kline_'+S.tf)])];
+  }
+  function updateBar(bars,k,tf){
+    if(!bars.length)return null;
+    const last=bars[bars.length-1],b=mkBar(k.t,k.o,k.h,k.l,k.c,k.v,tf);
+    if(b.t0<last.t0)return null;if(b.t0===last.t0){b.time=last.time;bars[bars.length-1]=b;}else{if(b.time<=last.time)b.time=last.time+1;bars.push(b);}return b;
+  }
+  function stream(k){
+    for(const a of liveAux)if(a.sym===k.s&&a.cfg.tf===k.i){const b=updateBar(a.bars,k,a.cfg.tf);if(b){a.series.update(b);updateMiniIndicator(a,true);}}
+    for(const r of compareRows)if(r.sym===k.s&&r.tf===k.i&&!r.loading){const b=updateBar(r.bars,k,r.tf);if(b&&B[B.length-1]?.t0===b.t0)r.series.update({time:B[B.length-1].time,value:b.close});}
+  }
+  function refresh(){for(const a of liveAux)loadAux(a,!!a.bars.length);for(const r of compareRows)fillCompare(r,true);}
+
+  /* ---------- Bedienung ---------- */
+  function init(){
+    saveWatch();renderWatchControls();updateLayoutLabel();$('app').style.setProperty('--cw-side-width',width+'px');
+    if(compact)$('app').classList.add('cw-side-closed');
+    $('side').dataset.panel='watch';document.querySelector('[data-cw-side=watch]').setAttribute('aria-pressed',!compact);
+    $('cwWatchSelect').onchange=e=>selectWatch(e.target.value);$('cwWatchEdit').onclick=openWatchEditor;
+    $('cwDialogClose').onclick=closeDialog;$('cwDialog').addEventListener('click',e=>{if(e.target===$('cwDialog'))closeDialog();});
+    document.querySelector('.lhead').addEventListener('click',e=>{const b=e.target.closest('[data-cw-sort]');if(!b)return;const w=watch(),k=b.dataset.cwSort;w.desc=w.sort===k?!w.desc:k==='price'||k==='change';w.sort=k;saveWatch();renderWatchControls();renderList();});
+    $('cwRail').addEventListener('click',e=>{const b=e.target.closest('[data-cw-side]');if(b)side(b.dataset.cwSide);});
+    const rs=$('cwResize');let drag=null;
+    const resize=w=>{width=Math.max(265,Math.min(500,window.innerWidth-400,w));$('app').style.setProperty('--cw-side-width',width+'px');};
+    rs.addEventListener('pointerdown',e=>{drag={x:e.clientX,w:width};rs.setPointerCapture(e.pointerId);e.preventDefault();});
+    rs.addEventListener('pointermove',e=>{if(drag)resize(drag.w+drag.x-e.clientX);});
+    const end=()=>{if(drag){drag=null;store.set('sideWidth',width);}};rs.addEventListener('pointerup',end);rs.addEventListener('pointercancel',end);
+    rs.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();resize(width+(e.key==='ArrowLeft'?20:-20));store.set('sideWidth',width);}});
+    $('cwAuxGrid').addEventListener('change',e=>{const t=e.target;if(t.matches('[data-cw-tf]'))auxChange(+t.dataset.cwTf,{tf:t.value});else if(t.matches('[data-cw-ind]'))auxChange(+t.dataset.cwInd,{ind:t.value});});
+    $('cwAuxGrid').addEventListener('click',e=>{const s=e.target.closest('[data-cw-auxsymbol]'),m=e.target.closest('[data-cw-main]');if(s)openSearch('aux',+s.dataset.cwAuxsymbol);else if(m)toMain(+m.dataset.cwMain);});
+    $('cwCompareStrip').addEventListener('click',e=>{const b=e.target.closest('[data-cw-removecompare]');if(b)removeCompare(b.dataset.cwRemovecompare);});
+    content().addEventListener('submit',e=>{
+      const f=e.target.closest('[data-cw-form]');if(!f)return;e.preventDefault();const n=f.querySelector('input').value.trim();if(!n)return;
+      if(f.dataset.cwForm==='saveLayout')saveNamed(n);
+      else if(f.dataset.cwForm==='renameWatch'){watch().name=n.slice(0,40);saveWatch();renderWatchControls();renderList();openWatchEditor();}
+      else if(f.dataset.cwForm==='newWatch'){const w={id:id(),name:n.slice(0,40),symbols:[],groups:{},sort:'manual',desc:false};watches.lists.push(w);selectWatch(w.id);openWatchEditor();}
+    });
+    content().addEventListener('change',e=>{
+      const t=e.target;
+      if(t.id==='cwSyncCross'){config.syncCross=t.checked;save();if(!t.checked)for(const a of liveAux)a.chart.clearCrosshairPosition();}
+      else if(t.id==='cwSyncSymbol'){config.syncSymbol=t.checked;save();renderAux();connect();}
+      else if(t.id==='cwAuto'){auto=t.checked;save();}
+      else if(t.id==='cwEditWatch'){selectWatch(t.value);openWatchEditor();}
+      else if(t.matches('[data-cw-group]')){watch().groups[t.dataset.cwGroup]=t.value.trim().slice(0,35);saveWatch();renderList();}
+    });
+    content().addEventListener('click',e=>{
+      const b=e.target.closest('button');if(!b)return;
+      if(b.dataset.cwLayout){config.count=+b.dataset.cwLayout;save();renderAux();connect();openWorkspace();}
+      else if(b.dataset.cwLoad){restore(saved.find(x=>x.id===b.dataset.cwLoad));}
+      else if(b.dataset.cwDelete){const w=saved.find(x=>x.id===b.dataset.cwDelete);if(w&&confirm('Arbeitsplatz "'+w.name+'" löschen?')){saved=saved.filter(x=>x!==w);if(active===w.id)active=null;save();openWorkspace();}}
+      else if(b.dataset.cwRemovecompare)removeCompare(b.dataset.cwRemovecompare);
+      else if(b.dataset.cwMove){const [i,d]=b.dataset.cwMove.split(':'),a=+i,j=a+(d==='up'?-1:1);if(j>=0&&j<S.watch.length){[S.watch[a],S.watch[j]]=[S.watch[j],S.watch[a]];watch().sort='manual';saveWatch();renderWatchControls();renderList();openWatchEditor();}}
+      else if(b.dataset.cwAction==='saveCurrent')saveCurrent();
+      else if(b.dataset.cwAction==='addCompare')openSearch('compare');
+      else if(b.dataset.cwAction==='deleteWatch'&&watches.lists.length>1&&confirm('Watchlist "'+watch().name+'" löschen?')){watches.lists=watches.lists.filter(x=>x.id!==watch().id);selectWatch(watches.lists[0].id);openWatchEditor();}
+    });
+    renderAux();
+    setInterval(()=>{if(!auto||!active||!chart||!B.length||!$('set').hidden)return;const w=saved.find(x=>x.id===active);if(w){const state=capture();if(JSON.stringify(w.state)!==JSON.stringify(state)){w.state=state;w.updated=Date.now();save();}}},2500);
+    window.addEventListener('pagehide',()=>{if(auto&&active&&chart&&B.length){const w=saved.find(x=>x.id===active);if(w){snapshotInto(w);save();}}});
+  }
+  return {init,openWorkspace,openCompare,openSearch,openWatchEditor,closeDialog,watchChanged,watchHtml,renderWatchControls,side,showWatch,renderData,mainBuilt,mainData,streams,stream,refresh,syncFrom,hasCompare,forceScale,sideVisible:()=>window.innerWidth>=900?!compact:$('side').classList.contains('open')};
+})();
