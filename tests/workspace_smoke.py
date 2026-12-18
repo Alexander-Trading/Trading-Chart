@@ -68,7 +68,8 @@ def run():
         page.locator('#cwDialogClose').click()
         page.wait_for_function('document.querySelector(".cw-compare-tag")?.textContent.includes("SOLUSDT") && !document.querySelector(".cw-compare-tag")?.textContent.includes("lädt")')
         assert page.evaluate('S.scale')=='pct'
-        page.locator('[data-cw-removecompare=SOLUSDT]').click()
+        assert 'keine Daten' not in page.locator('#cwCompareStrip').inner_text()
+        page.locator('#cwCompareStrip [data-cw-removecompare=SOLUSDT]').click()
         assert page.evaluate('S.scale')=='normal'
         page.locator('#cwWatchEdit').click()
         page.locator('[data-cw-form=newWatch] input').fill('Altcoins')
