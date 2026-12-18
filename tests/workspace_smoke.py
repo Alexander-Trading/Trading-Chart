@@ -37,12 +37,16 @@ def run():
     with sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM'),args=['--no-sandbox'])
         page=browser.new_page(viewport={'width':1440,'height':920}); errors=[]
-        page.on('pageerror',lambda e: errors.append(str(e)))
+        page.on('pageerror',lambda e: (errors.append(str(e)),print('PAGE ERROR:',e,flush=True)))
         page.route('https://**/*',lambda route: route.fulfill(json=fixture(route.request.url),headers={'Access-Control-Allow-Origin':'*'}))
         if hasattr(page,'route_web_socket'):
             page.route_web_socket('wss://**/*',lambda ws: None)
+        page.add_init_script('''if(!localStorage.getItem('cw.draw')) localStorage.setItem('cw.draw', JSON.stringify({BTCUSDT:[{id:1,k:"hline",pts:[{t:0,p:63000}],c:"#2962ff",w:2}]}));''')
         page.goto(url); page.wait_for_function('typeof B!=="undefined" && B.length===1000 && !!chart')
+        assert page.evaluate('S.draw.BTCUSDT.length')==1
         page.locator('#top [data-cmd=workspace]').click()
+        page.locator('[data-cw-layout="6"]').click()
+        assert page.locator('.cw-mini').count()==5
         page.locator('[data-cw-layout="4"]').click()
         page.locator('#cwDialogClose').click()
         page.wait_for_function('document.querySelectorAll(".cw-mini canvas").length>=3')
@@ -92,12 +96,13 @@ def run():
         page.locator('#top [data-cmd=cfg]').click()
         page.locator('[data-cfg=fontSize][data-v="14"]').click()
         assert page.evaluate('S.cfg.fontSize')==14
-        page.locator('[data-close=cfg]').click()
+        page.locator('#cfg .ok[data-close=cfg]').click()
         page.wait_for_function('Array.from(document.querySelectorAll(".cw-mini-status")).every(e=>e.hidden)')
         if os.environ.get('CW_SCREENSHOTS'):page.screenshot(path=str(ROOT/'desktop.png'))
         page.reload();page.wait_for_function('!!chart && B.length && document.querySelectorAll(".cw-mini").length===3')
         assert page.locator('#cwWatchSelect option:checked').text_content()=='Altcoins'
         assert page.evaluate('S.cfg.fontSize')==14
+        assert page.evaluate('S.draw.BTCUSDT.length')==1
         # Mobile size and menu usability; physical iOS testing still needed.
         page.set_viewport_size({'width':390,'height':844});page.wait_for_timeout(250)
         page.locator('[data-tabn=menu]').click()
