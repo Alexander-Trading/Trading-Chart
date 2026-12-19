@@ -93,3 +93,106 @@
 @media(max-width:440px){.cw-layout-preview{width:38px;height:26px}.cw-action{padding:7px 8px}.cw-work-row{flex-wrap:wrap}}
 
 .cw-tree-group summary{padding:9px 13px;background:var(--panel);color:var(--dim);cursor:pointer;font-size:12px;border-top:1px solid var(--line)}.cw-tree-group summary small{color:var(--faint)}
+
+/* Chartwerk Mobile: chart-first, one instrument/action dock, own cobalt accent.
+   Desktop terminal keeps the complete original toolbars. */
+.cw-fast-tf{display:none}
+.cw-hub-section{padding:10px 0}
+.cw-hub-section h3{margin:0 0 9px;color:var(--dim);font-size:12px;font-weight:650}
+.cw-hub-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cw-hub-grid button{display:flex;align-items:center;gap:12px;min-height:70px;padding:12px;border:1px solid var(--line);border-radius:11px;background:var(--panel);text-align:left;font-size:13px;font-weight:600;line-height:1.25}
+.cw-hub-grid button:hover{border-color:var(--acc);background:var(--accT)}
+.cw-hub-grid button svg{width:24px;height:24px;color:var(--acc)}
+.cw-hub-grid button>span{display:flex;flex-direction:column;gap:4px}
+.cw-hub-grid button small{margin:0;color:var(--dim);font-size:11px;font-weight:400}
+.cw-analysis-sheet #menuBody{padding:2px 14px 14px}
+.cw-analysis-sheet .ver{padding:12px 0 0}
+@media(max-width:899px){
+  #app{grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"top" "chart" "tabs"}
+  #bar{display:none}
+  #top{border-bottom:0;padding:2px 8px;gap:4px}
+  #top #symBtn{height:40px;padding:0 4px;gap:8px}
+  #top #symBtn .nm{font-size:12px;letter-spacing:.015em}
+  #top #symBtn .px{font-size:15px;font-weight:650}
+  #top #symBtn .chg{font-size:12px}
+  #top>.tb[data-cmd=alert],#top>.tb[data-cmd=cfg]{display:none}
+  #top #star{height:40px;width:44px}
+  #chartStage{margin:0 4px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  #chartWrap{border-radius:inherit}
+  #legend{top:7px;left:8px;font-size:11px;max-width:calc(100% - 86px)}
+  #legend .ttl{font-size:11px;color:var(--dim)}
+  #legend .lrow{min-height:22px}
+  #legend .lname,#legend .lval{font-size:11.5px}
+  #tabs.cw-mobile-dock{display:grid;grid-template-columns:minmax(64px,1.38fr) repeat(5,minmax(43px,1fr));gap:2px;align-items:center;
+    padding:4px;margin:6px 6px max(8px,var(--sb));border:1px solid var(--line);border-radius:13px;background:var(--panel);box-shadow:0 5px 16px rgb(0 0 0/.16)}
+  #tabs.cw-mobile-dock button{height:51px;min-height:45px;padding:2px 2px;gap:3px;white-space:nowrap;overflow:hidden;font-size:14px;font-weight:650;border-radius:9px;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center}
+  #tabs.cw-mobile-dock button small{font-size:9.5px;line-height:1.1;font-weight:500;color:var(--dim)}
+  #tabs.cw-mobile-dock button svg{width:21px;height:21px}
+  #tabs.cw-mobile-dock button .tfLbl{font-size:16px;line-height:22px}
+  #tabs.cw-mobile-dock button .fx{font-size:21px;line-height:22px}
+  #tabs.cw-mobile-dock .cw-dock-symbol{background:var(--raise);color:var(--ink)}
+  #cwMobileSymbolText{max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:12px;font-weight:700}
+  #tabs.cw-mobile-dock button[aria-current=true],#tabs.cw-mobile-dock button[aria-pressed=true]{color:var(--acc);background:var(--accT)}
+  #tabs.cw-mobile-dock .badge{right:3px;top:3px;margin:0}
+  #app.cw-drawing #tabs{display:none!important}
+  #tools.drawbar{grid-area:tabs;position:static;transform:none;width:auto;max-width:none;justify-content:space-around;overflow-x:auto;gap:3px;padding:5px;margin:6px 6px max(8px,var(--sb));height:61px;border-radius:13px}
+  #tools.drawbar .tl{flex:1;min-width:42px;width:auto;height:45px;border-radius:9px}
+  #tools.drawbar .hsep{margin:0 2px}
+  #tools.drawbar [data-x=sheet]{background:var(--accT)}
+  #undoFab{left:10px;bottom:32px;width:44px;height:44px;border-radius:12px}
+  #favBar{bottom:32px;left:62px;max-width:calc(100% - 70px);overflow-x:auto}
+  #pop[data-for=tf],#pop[data-for=type],#pop[data-for=range]{left:7px!important;right:7px;top:auto!important;bottom:calc(77px + var(--sb))!important;width:auto;min-width:0;border-radius:14px;max-height:62dvh;background:var(--panel);padding:10px 4px;box-shadow:var(--shadow)}
+  #pop[data-for=tf] .cw-fast-tf{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 10px 10px;border-bottom:1px solid var(--line)}
+  .cw-fast-tf span{flex-basis:100%;font-size:12px;font-weight:600;color:var(--dim)}
+  .cw-fast-tf button{flex:1;min-height:40px;min-width:42px;border-radius:8px;background:var(--raise);font-weight:600}
+  .cw-fast-tf button[aria-pressed=true]{color:var(--acc);background:var(--accT)}
+  #pop .pi{min-height:44px}
+  #pop .fav{width:44px;height:44px}
+  #side{padding-top:var(--st);padding-bottom:0}
+  #side .sideHead{padding:8px 12px;min-height:56px}
+  #side .sideHead h3{font-size:17px}
+  #side #q{height:40px;border-radius:9px}
+  #side #cwWatchControls{padding:8px 12px;gap:8px}
+  #side #cwWatchControls select,#side #cwWatchEdit{min-height:40px;border-radius:9px}
+  #side .lhead{display:flex;justify-content:flex-end;align-items:center;gap:10px;padding:5px 10px}
+  #side .lhead button{font-size:11.5px;min-height:32px}
+  #side .lhead button:first-child{margin-right:auto}
+  #side .it{position:relative;grid-template-columns:minmax(0,1fr) minmax(93px,auto) 42px;grid-template-rows:1fr 1fr;gap:0 8px;padding:7px 8px 7px 12px;min-height:60px;border-bottom:1px solid var(--line)}
+  #side .it.cur{background:var(--accT);box-shadow:inset 3px 0 var(--acc)}
+  #side .it .n{grid-column:1;grid-row:1/3;gap:10px;font-size:15px}
+  #side .it .n small{display:block;font-size:11px}
+  #side .it .dot{width:34px;height:34px;font-size:12px}
+  #side .it .v{grid-column:2;grid-row:1;align-self:end;font-size:15px;font-weight:650}
+  #side .it .c{grid-column:2;grid-row:2;align-self:start;font-size:12px}
+  #side .it .s{grid-column:3;grid-row:1/3;width:42px;height:44px}
+  #side:not(.cw-show-details) #details{display:none}
+  #side.cw-show-details #details{max-height:32vh;overflow-y:auto}
+  #cwWatchFooter{display:flex;gap:8px;padding:8px 10px;border-top:1px solid var(--line);background:var(--panel)}
+  #cwWatchFooter button{min-height:50px;border:1px solid var(--line);border-radius:11px;background:var(--bg);padding:8px 11px;font-size:12px;font-weight:600}
+  #cwWatchReturn{flex:1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;text-align:left;align-items:center;background:var(--accT)!important;border-color:var(--acc)!important}
+  #cwWatchCurrent{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #cwWatchCurrentPrice{text-align:right;font-size:12px}
+  #cwWatchReturn .cw-open-label{grid-column:1/-1;color:var(--acc);font-size:11px}
+  #side[data-panel=data] #cwWatchFooter{display:none}
+  #side .foot{font-size:10px;padding:6px 12px max(7px,var(--sb))}
+  .dlg{place-items:end center;background:rgb(0 0 0/.48)}
+  .sheet,.sheet.wide{width:calc(100% - 12px);max-width:560px;border:1px solid var(--line);border-radius:16px;margin-bottom:max(6px,var(--sb));max-height:82dvh;background:var(--panel);padding:4px 0 8px;overflow:hidden}
+  .sheet h2{padding:6px 14px 9px;font-size:18px;border-bottom:1px solid var(--line)}
+  .sheet h2 .x{min-height:44px;font-size:13px;color:var(--acc)}
+  .dsh .sheet{height:68dvh;max-height:78dvh}
+  .dchips{position:sticky;top:0;z-index:2;background:var(--panel);padding:8px 10px;gap:5px}
+  .dchips button{font-size:12px;min-height:40px;border-radius:8px;background:var(--bg)}
+  .dchips button[aria-pressed=true]{background:var(--accT);color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+  .dgrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+  .dtile{min-height:92px;border:1px solid var(--line);border-radius:11px;background:var(--bg);font-size:12px}
+  .dtile .fav{width:30px;height:30px;right:2px;top:2px}
+  .dfoot{background:var(--bg);padding:8px 14px}
+  .cw-hub-grid button{min-height:72px;padding:9px;gap:9px;background:var(--bg)}
+  .cw-hub-grid button svg{width:23px;height:23px}
+  .cw-analysis-sheet .sbody{overscroll-behavior:contain}
+}
+@media(max-width:350px){
+  #tabs.cw-mobile-dock{grid-template-columns:minmax(54px,1.2fr) repeat(5,minmax(39px,1fr));padding:3px;margin-left:4px;margin-right:4px;gap:1px}
+  #tabs.cw-mobile-dock button small{font-size:8.5px}
+  #cwMobileSymbolText{font-size:10px}
+}
