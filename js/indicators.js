@@ -194,6 +194,27 @@ function chop(B, n) {
 }
 function tsi(v, l, s) { const m = change(v), a = ema(ema(m, l), s), b = ema(ema(map(m, Math.abs), l), s); return op(a, b, (x, y) => y ? 100 * x / y : 0); }
 
+/* Eigenständiger logarithmischer Kurskanal (keine On-Chain-Daten).
+   Ausschließlich zurückliegende Schlusskurse inklusive der aktuellen Kerze.
+   Die Bandgrenzen entsprechen im Positions-Oszillator genau 20 bzw. 80. */
+function logChannel(B, p) {
+  const n = Math.min(1000, Math.max(2, Math.round(Number(p.n) || 104)));
+  const k = Math.min(5, Math.max(0.1, Number(p.k) || 2));
+  const l = blank(B.length), u = blank(B.length), d = blank(B.length);
+  const logs = B.map(b => b.close > 0 && Number.isFinite(b.close) ? Math.log(b.close) : null);
+  let sum = 0, sq = 0, valid = 0;
+  logs.forEach((v, i) => {
+    if (v !== null) { sum += v; sq += v*v; valid++; }
+    if (i >= n && logs[i-n] !== null) { const old = logs[i-n]; sum -= old; sq -= old*old; valid--; }
+    if (valid !== n) return;
+    const mean = sum/n, sd = Math.sqrt(Math.max(0, sq/n - mean*mean));
+    const spread = Math.max(0.05, k*sd);
+    u[i] = Math.exp(mean + spread); d[i] = Math.exp(mean - spread);
+    l[i] = Math.max(0, Math.min(100, 50 + 30*(v - mean)/spread));
+  });
+  return {u, d, l};
+}
+
 /* ---------- Katalog ---------- */
 // p: Zahl [Schlüssel, Bezeichnung, Standard, min, max, Schritt] oder Auswahl [Schlüssel, Bezeichnung, Standard, Optionen]
 // c: [Schlüssel, Bezeichnung, Farbe]   out: {k, t: line|hist|dots|step, c: Farbschlüssel (bei hist [plus, minus]), m: sign|rise|candle, sh: Verschiebung}
@@ -217,6 +238,12 @@ const CAT = {
     p: [['f', 'Schnell', 50, 1, 1000, 1], ['s', 'Langsam', 200, 1, 1000, 1], MAT], c: [['f', 'Schnell', GN], ['s', 'Langsam', RD]],
     out: [{ k: 'f', t: 'line', c: 'f' }, { k: 's', t: 'line', c: 's' }], calc: (B, p) => { const c = src(B, 'close'); return { f: maType(p.mt, c, p.f), s: maType(p.mt, c, p.s) }; } },
   // Bänder und Kanäle
+  LOGBAND: { cat: 'cycle', short: 'Log-Kanal', name: 'Logarithmischer Zykluskanal', desc: 'Eigener Kurskanal aus logarithmischen Schlusskursen (kein ERFM); 1W empfohlen', overlay: true, fmt: 'price', keepEmpty: true,
+    p: [len(104, 2), ['k', 'Bandbreite (σ)', 2, 0.1, 5, 0.1]], c: [['u', 'Obere Grenze', '#e15b64'], ['d', 'Untere Grenze', '#4b85e8']],
+    out: [{ k: 'u', t: 'line', c: 'u' }, { k: 'd', t: 'line', c: 'd' }], calc: logChannel },
+  LOGOSC: { cat: 'cycle', short: 'Log-Zyklus', name: 'Logarithmischer Zyklusoszillator', desc: 'Position im Log-Kanal: 20/80 = Bandgrenzen, 0–100; gleiche Eingaben wie Kanal', fmt: 'pct', keepEmpty: true,
+    p: [len(104, 2), ['k', 'Bandbreite (σ)', 2, 0.1, 5, 0.1]], c: [['l', 'Oszillator', '#b09be3'], ['upper', '80', '#e15b64'], ['lower', '20', '#4b85e8']],
+    out: [{ k: 'l', t: 'line', c: 'l' }], range: [0, 100], lv: () => [80, 50, 20], lvColors: ['upper', null, 'lower'], calc: logChannel },
   BB: { cat: 'band', short: 'BB', name: 'Bollinger-Bänder', desc: 'Durchschnitt ± Standardabweichung', overlay: true, fmt: 'price',
     p: [len(20, 2), ['k', 'Multiplikator', 2, 0.1, 10, 0.1], SRC], c: [['m', 'Basis', '#2962ff'], ['u', 'Oberes Band', RD], ['d', 'Unteres Band', GN], ['f', 'Hintergrund', BL]],
     out: [{ k: 'm', t: 'line', c: 'm', w: 1 }, { k: 'u', t: 'line', c: 'u', w: 1 }, { k: 'd', t: 'line', c: 'd', w: 1 }], fill: [{ a: 'u', b: 'd', c: 'f', o: 0.06 }],

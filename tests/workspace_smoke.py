@@ -37,7 +37,7 @@ def run():
     with sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM'),args=['--no-sandbox'])
         page=browser.new_page(viewport={'width':1440,'height':920}); errors=[]
-        page.on('pageerror',lambda e: (errors.append(str(e)),print('PAGE ERROR:',e,flush=True)))
+        page.on('pageerror',lambda e: (errors.append(str(e)),print('PAGE ERROR:',e, getattr(e,'stack',''),flush=True)))
         page.route('https://**/*',lambda route: route.fulfill(json=fixture(route.request.url),headers={'Access-Control-Allow-Origin':'*'}))
         if hasattr(page,'route_web_socket'):
             page.route_web_socket('wss://**/*',lambda ws: None)
@@ -103,8 +103,60 @@ def run():
         assert page.locator('#cwWatchSelect option:checked').text_content()=='Altcoins'
         assert page.evaluate('S.cfg.fontSize')==14
         assert page.evaluate('S.draw.BTCUSDT.length')==1
+        # Drawing export, validation, merge, reload and independent-device import.
+        page.evaluate("""S.draw.ETHUSDT=[{id:2,k:'trend',pts:[{t:0,p:2000},{t:1000,p:2500}],c:'#ff9800',w:3,group:'Kern',text:'Trend',lock:true}];saveDraw()""")
+        page.locator('#top [data-cmd=workspace]').click()
+        page.locator('[data-cw-action=drawingBackup]').click()
+        with page.expect_download() as downloaded:
+            page.locator('[data-cw-action=exportDrawings]').click()
+        backup=downloaded.value.path()
+        data=json.loads(backup.read_text())
+        assert data['format']=='chartwerk-drawings' and len(data['drawings'])==2
+        assert data['drawings']['ETHUSDT'][0]['group']=='Kern'
+        def upload(p,data):
+            p.locator('#cwDrawingFile').set_input_files({'name':'test.json','mimeType':'application/json','buffer':json.dumps(data).encode()})
+        bad=json.loads(json.dumps(data));bad['drawings']['BTCUSDT'][0]['id']='"><img src=x>'
+        upload(page,bad)
+        page.wait_for_function('document.querySelector("#cwDrawingPreview").textContent.includes("Import nicht möglich")')
+        assert page.evaluate('S.draw.BTCUSDT[0].id')==1
+        data['drawings']['BTCUSDT'][0]['pts'][0]['p']=60000
+        page.evaluate("""S.draw.BTCUSDT.push({id:3,k:'hline',pts:[{t:0,p:65000}],c:'#2962ff'});saveDraw()""")
+        upload(page,data);page.locator('[data-cw-action=mergeDrawings]').wait_for()
+        page.once('dialog',lambda dialog:dialog.accept())
+        page.locator('[data-cw-action=mergeDrawings]').click()
+        assert page.evaluate('S.draw.BTCUSDT.length===2 && S.draw.BTCUSDT[0].pts[0].p===60000')
+        assert page.evaluate('JSON.parse(localStorage.getItem("cw.draw")).BTCUSDT.length')==2
+        page.locator('#cwDialogClose').click()
+        device=browser.new_page(viewport={'width':1280,'height':900})
+        device.on('pageerror',lambda e: (errors.append(str(e)),print('DEVICE ERROR:',e,getattr(e,'stack',''),flush=True)))
+        device.route('https://**/*',lambda route:route.fulfill(json=fixture(route.request.url),headers={'Access-Control-Allow-Origin':'*'}))
+        if hasattr(device,'route_web_socket'): device.route_web_socket('wss://**/*',lambda ws:None)
+        device.goto(url);device.wait_for_function('!!chart && B.length')
+        assert device.evaluate('Object.values(S.draw).flat().length')==0
+        device.locator('#top [data-cmd=workspace]').click()
+        device.locator('[data-cw-action=drawingBackup]').click()
+        upload(device,data);device.locator('[data-cw-action=mergeDrawings]').wait_for()
+        device.once('dialog',lambda dialog:dialog.accept())
+        device.locator('[data-cw-action=mergeDrawings]').click()
+        assert device.evaluate('S.draw.ETHUSDT[0].lock && S.draw.BTCUSDT[0].pts[0].p===60000')
+        device.reload();device.wait_for_function('!!chart && B.length && S.draw.ETHUSDT?.length===1')
+        device.close()
+        # Real catalog UI, two outputs plus oscillator pane and correctly normalized bounds.
+        page.locator('#top [data-cmd=ind]').click()
+        page.locator('#iq').fill('Logarithmischer Zyklus')
+        page.locator('[data-add=LOGBAND]').click()
+        page.locator('[data-add=LOGOSC]').click()
+        page.locator('[data-close=add]').click()
+        assert page.evaluate('S.inds.find(x=>x.t==="LOGBAND").s.length===2 && S.inds.find(x=>x.t==="LOGOSC").s.length===1')
+        assert page.evaluate("""(() => {const a=S.inds.find(x=>x.t==='LOGBAND').R,b=S.inds.find(x=>x.t==='LOGOSC').R,i=B.length-1; return a.u[i]>a.d[i] && b.l[i]>=0 && b.l[i]<=100 && Math.abs(b.l[i]-Math.max(0,Math.min(100,20+60*Math.log(B[i].close/a.d[i])/Math.log(a.u[i]/a.d[i]))))<1e-8;})()""")
+        assert page.evaluate("""(() => {const p={n:104,k:2},a=CAT.LOGOSC.calc(B,p).l,b=CAT.LOGOSC.calc(B.slice(0,-1),p).l;return a.slice(0,103).every(x=>x===null)&&b.every((v,i)=>v===a[i]);})()""")
         # Mobile size and menu usability; physical iOS testing still needed.
         page.set_viewport_size({'width':390,'height':844});page.wait_for_timeout(250)
+        page.locator('[data-tabn=menu]').click()
+        page.locator('#menu [data-cmd=workspace]').click()
+        page.locator('[data-cw-action=drawingBackup]').click()
+        assert page.locator('[data-cw-action=exportDrawings]').is_visible()
+        page.locator('#cwDialogClose').click()
         page.locator('[data-tabn=menu]').click()
         page.locator('#menu [data-cmd=workspace]').click()
         page.locator('[data-cw-layout="2"]').click()
@@ -113,7 +165,7 @@ def run():
         assert page.locator('#chartStage').evaluate('e=>e.getBoundingClientRect().width <= innerWidth')
         if os.environ.get('CW_SCREENSHOTS'):page.screenshot(path=str(ROOT/'mobile.png'))
         assert not errors,errors
-        print('PASS: desktop/mobile viewport; main chart, 4/2/1 chart layout, aux timeframe/EMA/symbol, compare scale, saved workspace, watchlist/groups, data window, collapse, config persistence; no page errors.')
+        print('PASS: desktop/mobile viewport; main chart, 4/2/1 chart layout, aux timeframe/EMA/symbol, compare scale, saved workspace, watchlist/groups, data window, collapse, config persistence; drawing export/import, log channel and oscillator; no page errors.')
         browser.close()
     server.shutdown()
 if __name__=='__main__': run()

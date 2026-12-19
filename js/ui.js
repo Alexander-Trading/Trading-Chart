@@ -23,7 +23,7 @@ function renderBar() {
 function setTf(tf, range) {
   if (tf === S.tf && range == null) return;
   S.tf = tf; store.set('tf', S.tf); pendingRange = range == null ? null : range; renderBar();
-  if (chart) { chart.remove(); chart = null; }
+  disposeMainChart();
   load();
 }
 function goRange(k) {
