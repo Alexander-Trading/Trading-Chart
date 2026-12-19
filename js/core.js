@@ -1,6 +1,6 @@
 /* Chartwerk – Kern: Zustand, Daten, Chart, Indikatoren, Legende. Kurse: Binance öffentliche Marktdaten. Charts: TradingView Lightweight Charts (Apache 2.0). */
 const LC = window.LightweightCharts;
-const VERSION = '2026-12-18.1';
+const VERSION = '2026-12-19.1';
 const API = ['https://data-api.binance.vision', 'https://api.binance.com'];
 const WSS = ['wss://data-stream.binance.vision', 'wss://stream.binance.com:9443'];
 // [Binance-Intervall, Kurzname, Langname, Gruppe, Dauer in ms]
@@ -175,7 +175,7 @@ function build() {
     const pi = C.overlay ? 0 : pane++; x.pane = pi; x.s = []; x.hasShift = C.out.some(o => o.sh);
     const pfm = pfFor(C.fmt);
     for (const o of C.out) {
-      const arr = x.R[o.k]; if (!arr || arr.every(v => v == null)) continue;
+      const arr = x.R[o.k]; if (!arr || (!C.keepEmpty && arr.every(v => v == null))) continue;
       const base = { visible: !x.hide && !x.off[o.k], priceLineVisible: false, lastValueVisible: C.scale !== 'vol', priceFormat: pfm };
       if (C.range) base.autoscaleInfoProvider = () => ({ priceRange: { minValue: C.range[0], maxValue: C.range[1] } });
       if (C.scale === 'vol') base.priceScaleId = 'vol';
@@ -192,9 +192,10 @@ function build() {
     if (C.cycPrim && typeof CyclePrim === 'function') cs.attachPrimitive(new CyclePrim(x));
     const host = x.s[0] && x.s[0][1];
     if (host) {
+      if (!C.overlay && x.t === 'LOGOSC') host.priceScale().applyOptions({ mode: 0 });
       if (C.lv) {
         const lv = C.lv(x.p);
-        lv.forEach(p => host.createPriceLine({ price: p, color: rgba('#787b86', 0.7), lineWidth: 1, lineStyle: 2, axisLabelVisible: false }));
+        lv.forEach((p, i) => host.createPriceLine({ price: p, color: C.lvColors?.[i] ? x.c[C.lvColors[i]] : rgba('#787b86', 0.7), lineWidth: 1, lineStyle: 2, axisLabelVisible: !!C.lvColors?.[i] }));
         if (C.lvFill && lv.length > 1) host.attachPrimitive(new FillPrim(x, { lv: [lv[0], lv[lv.length - 1]], c: C.lvFill, o: 0.08 }));
         for (const f of C.lvFills || []) host.attachPrimitive(new FillPrim(x, f));
       }
