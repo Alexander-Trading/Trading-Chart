@@ -162,7 +162,7 @@ def run():
         page.locator('#cwDialogClose').click()
         page.locator('#cwMobileTf').click()
         assert page.locator('#pop .cw-fast-tf').is_visible()
-        page.locator('#pop [data-tf=1w]').last.click()
+        page.locator('#pop [data-tf="1w"]').last.click()
         page.wait_for_function('S.tf==="1w" && !!chart && B.length')
         assert page.locator('#cwMobileTf .tfLbl').text_content()=='1W'
         page.locator('#penBtn').click()
