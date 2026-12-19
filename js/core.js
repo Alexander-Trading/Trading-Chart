@@ -1,6 +1,6 @@
 /* Chartwerk – Kern: Zustand, Daten, Chart, Indikatoren, Legende. Kurse: Binance öffentliche Marktdaten. Charts: TradingView Lightweight Charts (Apache 2.0). */
 const LC = window.LightweightCharts;
-const VERSION = '2026-12-12.1';
+const VERSION = '2026-12-18.1';
 const API = ['https://data-api.binance.vision', 'https://api.binance.com'];
 const WSS = ['wss://data-stream.binance.vision', 'wss://stream.binance.com:9443'];
 // [Binance-Intervall, Kurzname, Langname, Gruppe, Dauer in ms]
@@ -62,7 +62,7 @@ const S = {
   scale: store.get('scale', 'normal'), favs: store.get('favs', ['15m', '1h', '4h', '1d']), coll: store.get('coll', false),
   magnet: store.get('magnet', false), lockDraw: store.get('lockDraw', false), hideDraw: store.get('hideDraw', false),
   ifav: store.get('ifav', ['RSI', 'MACD', 'BB', 'EMA']), alerts: store.get('alerts', []),
-  cfg: Object.assign({ theme: 'dark', up: '#089981', dn: '#f23645', grid: false, cross: 0, countdown: true, utc: false, ohlc: true }, store.get('cfg', {}))
+  cfg: Object.assign({ theme: 'dark', up: '#089981', dn: '#f23645', grid: false, cross: 0, countdown: true, utc: false, ohlc: true, canvasColor: '', gridVert: true, gridHorz: true, fontSize: 12, rightOffset: 8, priceLine: true, lastPrice: true, wick: true, borders: false }, store.get('cfg', {}))
 };
 if (!TFS.some(t => t[0] === S.tf)) S.tf = '1h';
 if (!CTYPES.some(t => t[0] === S.ctype)) S.ctype = 'candles';
@@ -114,18 +114,18 @@ async function api(path) {
 const tz = ms => S.cfg.utc ? 0 : -new Date(ms).getTimezoneOffset() * 60;
 const intraday = () => !/[dwM]$/.test(S.tf);
 const tfMs = () => TF(S.tf)[4];
-function mkBar(t0, o, h, l, c, v) { return { t0, time: t0 / 1000 + (intraday() ? tz(t0) : 0), open: +o, high: +h, low: +l, close: +c, volume: +v }; }
+function mkBar(t0, o, h, l, c, v, tf = S.tf) { return { t0, time: t0 / 1000 + (!/[dwM]$/.test(tf) ? tz(t0) : 0), open: +o, high: +h, low: +l, close: +c, volume: +v }; }
 // Bei der Zeitumstellung fallen zwei Stunden auf dieselbe Ortszeit – Zeiten müssen aber streng steigen.
-function fixTimes(arr) {
+function fixTimes(arr, tf = S.tf) {
   for (let i = 0; i < arr.length; i++) {
-    arr[i].time = arr[i].t0 / 1000 + (intraday() ? tz(arr[i].t0) : 0);
+    arr[i].time = arr[i].t0 / 1000 + (!/[dwM]$/.test(tf) ? tz(arr[i].t0) : 0);
     if (i && arr[i].time <= arr[i - 1].time) arr[i].time = arr[i - 1].time + 1;
   }
   return arr;
 }
 async function klines(sym, tf, endTime) {
   const d = await api(`/api/v3/klines?symbol=${sym}&interval=${tf}&limit=1000${endTime ? '&endTime=' + endTime : ''}`);
-  return fixTimes(d.map(k => mkBar(k[0], k[1], k[2], k[3], k[4], k[5])));
+  return fixTimes(d.map(k => mkBar(k[0], k[1], k[2], k[3], k[4], k[5], tf)), tf);
 }
 
 /* ---------- Chart ---------- */
@@ -158,12 +158,12 @@ function build() {
   const volOn = S.inds.some(x => x.t === 'VOL' && !x.hide);
   chart = LC.createChart(el, {
     autoSize: true,
-    layout: { background: { type: 'solid', color: tc('--bg') }, textColor: tc('--ink'), fontSize: 11.5, fontFamily: '-apple-system,BlinkMacSystemFont,"Trebuchet MS",Roboto,sans-serif',
+    layout: { background: { type: 'solid', color: S.cfg.canvasColor || tc('--bg') }, textColor: tc('--ink'), fontSize: +S.cfg.fontSize || 12, fontFamily: '-apple-system,BlinkMacSystemFont,"Trebuchet MS",Roboto,sans-serif',
       panes: { separatorColor: line, separatorHoverColor: rgba('#2962ff', 0.3), enableResize: true }, attributionLogo: true },
-    grid: { vertLines: { color: grid, visible: S.cfg.grid }, horzLines: { color: grid, visible: S.cfg.grid } },
+    grid: { vertLines: { color: grid, visible: S.cfg.grid && S.cfg.gridVert !== false }, horzLines: { color: grid, visible: S.cfg.grid && S.cfg.gridHorz !== false } },
     crosshair: { mode: S.cfg.cross, vertLine: { color: tc('--dim'), labelBackgroundColor: tc('--raise') }, horzLine: { color: tc('--dim'), labelBackgroundColor: tc('--raise') } },
     rightPriceScale: { borderColor: line, mode: scaleMode(), scaleMargins: { top: 0.08, bottom: volOn ? 0.18 : 0.08 } },
-    timeScale: { borderColor: line, timeVisible: intraday(), secondsVisible: false, rightOffset: 8, minBarSpacing: 0.5 },
+    timeScale: { borderColor: line, timeVisible: intraday(), secondsVisible: false, rightOffset: +S.cfg.rightOffset || 0, minBarSpacing: 0.5 },
     localization: { locale: 'de-DE', dateFormat: 'dd MMM \'yy' },
     handleScale: { axisPressedMouseMove: { time: true, price: true } }
   });
@@ -216,9 +216,10 @@ function build() {
   paneRO.observe($('chart'));
   chart.panes().forEach(p => { const e = p.getHTMLElement(); if (e) paneRO.observe(e); });
   requestAnimationFrame(placeLegends);
+  if (typeof CW !== "undefined") CW.mainBuilt();
 }
 function mkMain() {
-  const o = { priceFormat: priceFmt() }, up = S.cfg.up, dn = S.cfg.dn;
+  const o = { priceFormat: priceFmt(), priceLineVisible: S.cfg.priceLine !== false, lastValueVisible: S.cfg.lastPrice !== false }, up = S.cfg.up, dn = S.cfg.dn;
   switch (S.ctype) {
     case 'line': return chart.addSeries(LC.LineSeries, Object.assign(o, { color: '#2962ff', lineWidth: 2 }));
     case 'step': return chart.addSeries(LC.LineSeries, Object.assign(o, { color: '#2962ff', lineWidth: 2, lineType: 1 }));
@@ -227,7 +228,7 @@ function mkMain() {
       topLineColor: up, topFillColor1: rgba(up, 0.28), topFillColor2: rgba(up, 0.05), bottomLineColor: dn, bottomFillColor1: rgba(dn, 0.05), bottomFillColor2: rgba(dn, 0.28) }));
     case 'bars': return chart.addSeries(LC.BarSeries, Object.assign(o, { upColor: up, downColor: dn, thinBars: false }));
   }
-  return chart.addSeries(LC.CandlestickSeries, Object.assign(o, { upColor: up, downColor: dn, wickUpColor: up, wickDownColor: dn, borderVisible: S.ctype === 'hollow', borderUpColor: up, borderDownColor: dn }));
+  return chart.addSeries(LC.CandlestickSeries, Object.assign(o, { upColor: up, downColor: dn, wickUpColor: up, wickDownColor: dn, wickVisible: S.cfg.wick !== false, borderVisible: S.ctype === 'hollow' || !!S.cfg.borders, borderUpColor: up, borderDownColor: dn }));
 }
 function heikin(bars) {
   const o = []; let po, pc;
@@ -287,6 +288,7 @@ function setAll() {
   cs.setData(mainData());
   for (const x of S.inds) { x.R = CAT[x.t].calc(B, x.p, { week: /[wM]$/.test(S.tf) }); for (const [, s, o] of x.s) s.setData(seriesData(x, o)); }
   legend(hoverIdx);
+  if (typeof CW !== "undefined") CW.mainData();
 }
 function tick(bar) {
   const last = B[B.length - 1];
@@ -421,10 +423,11 @@ function onCross(p) {
   hovering = !!(p && p.time !== undefined && p.point);
   hoverIdx = hovering ? idx.get(p.time) : null;
   legend(hoverIdx);
+  if (typeof CW !== "undefined") CW.syncFrom(null,p);
 }
 function legend(i) {
   if (!B.length) return;
-  if (i == null || i < 0) i = B.length - 1;
+  if (i == null || i < 0 || i >= B.length) i = B.length - 1;
   const o = $('ohlc');
   if (o) {
     const b = B[i], prev = B[i - 1], ch = prev ? b.close - prev.close : null, chp = prev ? (b.close / prev.close - 1) * 100 : null;
@@ -511,18 +514,18 @@ let ws = null, wsIdx = 0, wsTimer = null, wsBack = 1000, wsKey = '';
 function connect() {
   clearTimeout(wsTimer);
   const syms = new Set(S.watch.concat(S.sym, S.alerts.filter(a => !a.done).map(a => a.sym)));
-  const key = [`${S.sym.toLowerCase()}@kline_${S.tf}`].concat([...syms].map(s => s.toLowerCase() + '@miniTicker')).join('/');
+  const key = [...new Set([`${S.sym.toLowerCase()}@kline_${S.tf}`, ...[...syms].map(s => s.toLowerCase() + '@miniTicker'), ...(typeof CW !== 'undefined' ? CW.streams() : [])])].join('/');
   if (ws && ws.readyState <= 1 && key === wsKey) return;
   if (ws) { ws.onclose = null; try { ws.close(); } catch (e) {} ws = null; }
   wsKey = key;
   let sock;
   try { sock = new WebSocket(`${WSS[wsIdx]}/stream?streams=${key}`); } catch (e) { return retry(); }
   ws = sock;
-  sock.onopen = () => { wsBack = 1000; };
+  sock.onopen = () => { wsBack = 1000; if (typeof CW !== 'undefined') CW.refresh(); };
   sock.onmessage = ev => {
     let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
     const d = m.data; if (!d) return;
-    if (d.e === 'kline') { const k = d.k; if (k.s === S.sym && k.i === S.tf && B.length) tick(mkBar(k.t, k.o, k.h, k.l, k.c, k.v)); }
+    if (d.e === 'kline') { const k = d.k; if (k.s === S.sym && k.i === S.tf && B.length) tick(mkBar(k.t, k.o, k.h, k.l, k.c, k.v)); if (typeof CW !== 'undefined') CW.stream(k); }
     else if (d.e === '24hrMiniTicker') {
       PX[d.s] = { c: +d.c, o: +d.o, h: +d.h, l: +d.l, v: +d.v, q: +d.q };
       if (d.s === S.sym) head(); else checkAlerts(d.s, +d.c);

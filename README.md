@@ -25,3 +25,25 @@ Keine Anlageberatung.
 
 - **Bitcoin-Zyklus**: Zyklus-Linien (200-Wochen-Linie, 2-Jahres-MA ×1/×5, Pi Cycle Top/Bottom, Halving-Phasen), Zyklus-Score 0–100 als Indikator, Zyklus-Board mit allen Einzelwerten und Alarm bei Boden-/Top-Zone. Daten: blockchain.com, Binance, BGeometrics, alternative.me.
 - **Zeichnen wie bei den großen Chart-Apps**: 45 Werkzeuge in 7 Gruppen (Linien, Kanäle, Fibonacci, Muster, Prognose, Formen, Text). Am iPhone Zeichnen-Blatt mit Favoriten und Fadenkreuz-Cursor (Finger schiebt den Cursor, Tippen setzt den Punkt, Schritt-Banner). Schwebende Bearbeitungsleiste (Farbe, Deckkraft, Stärke, Linienart, Alarm, Sperren), Einstellungen mit Stil/Text/Koordinaten/Sichtbarkeit, Vorlagen, Objektbaum, Kontextmenü, Kopieren/Einfügen, Magnet schwach/stark, Zeichenmodus beibehalten, Shift rastet Winkel ein.
+
+## Arbeitsplätze (Version 2026-12-18.1)
+
+- Layout-Menü: 1, 2, 4 oder 6 Charts. Der Hauptchart bleibt die vollständige
+  Analysefläche. Die Zusatzcharts erhalten eigene Binance-Spot-Symbole, Intervalle
+  und wahlweise EMA 20, SMA 50, RSI 14 oder Volumen; das Symbol und das Fadenkreuz
+  können synchronisiert werden. Mit ↗ lässt sich ein Zusatzchart in den Hauptchart übernehmen.
+- Benannte Layouts speichern Symbol, Intervall, Chartart, Skala, Chart-Einstellungen,
+  Indikatoren, Vergleichssymbole und Zusatzcharts lokal; optional automatisch.
+  Der sichtbare Zeitraum wird wiederhergestellt, soweit die Kursdaten verfügbar sind.
+  Zeichnungen, Alarme und Watchlists bleiben vom Layout unabhängig.
+- Vergleich von bis zu drei Spot-Symbolen auf der Prozent-Skala relativ zum ersten
+  sichtbaren Kurs. Vergleichslinien werden für Zeitpunkte mit Hauptchart-Daten geladen.
+- Watchlists mit Namen, Gruppen, Sortierung und eigener Reihenfolge. Die bestehende
+  Watchlist wird übernommen. Die Desktop-Seitenleiste lässt sich ein-/ausblenden
+  und in der Breite anpassen. Datenfenster mit OHLC und Indikatorwerten.
+- Objektbaum mit Zeichnungsgruppen und Indikator-Steuerung. Zusätzliche Optionen für
+  Chart-Hintergrund, Gitter, Skala, Achsen-Schrift und Kerzen.
+- Auf dem iPhone: Layouts, Vergleich und Datenfenster im Menü. Alle neuen Daten
+  bleiben im lokalen Browser-Speicher; keine geräteübergreifende Synchronisierung.
+- Zusatzcharts werden über denselben Binance-WebSocket aktualisiert. Tests:
+  `python tests/workspace_smoke.py` mit Playwright/Chromium und simulierten Binance-Daten.

@@ -72,6 +72,9 @@ document.addEventListener('click', e => {
 });
 function cmd(c, btn) {
   switch (c) {
+    case 'workspace': CW.openWorkspace(); break;
+    case 'compare': CW.openCompare(); break;
+    case 'data': CW.side('data'); break;
     case 'tf': openPop(btn, tfMenu(), 'tf'); break;
     case 'range': openPop(btn, rangeMenu(), 'range'); break;
     case 'type': openPop(btn, CTYPES.map(([k, l, ic]) => `<button class="pi" data-ctype="${k}" aria-current="${k === S.ctype}">${ic}<span>${l}</span></button>`).join(''), 'type'); break;
@@ -89,7 +92,7 @@ function cmd(c, btn) {
     case 'list': openSide(); break;
     case 'pen': if (tool) setTool(null); else if ($('dsheet').hidden) openSheet(); else closeSheet(); break;
     case 'dtree': openTree(); break;
-    case 'pct': case 'log': S.scale = S.scale === c ? 'normal' : c; store.set('scale', S.scale); renderBar(); if (chart) chart.priceScale('right').applyOptions({ mode: scaleMode() }); break;
+    case 'pct': case 'log': if (CW.hasCompare()) { toast('Vergleich aktiv', ' Entferne die Vergleichssymbole, um die Skalierung zu ändern.'); break; } S.scale = S.scale === c ? 'normal' : c; store.set('scale', S.scale); renderBar(); if (chart) chart.priceScale('right').applyOptions({ mode: scaleMode() }); break;
     case 'auto': if (chart) { chart.priceScale('right').applyOptions({ autoScale: true }); autoState(); } break;
   }
 }
@@ -125,7 +128,7 @@ function row(s) {
     <div class="v num">${t ? fmt(t.c, d) : '–'}</div><div class="c num ${ch == null ? '' : ch >= 0 ? 'up' : 'down'}">${ch == null ? '' : pf.format(ch) + ' %'}</div>
     <button class="s${S.watch.includes(s) ? ' on' : ''}" data-star="${esc(s)}" aria-label="Watchlist">${ICON.star}</button></div>`;
 }
-function sideVisible() { return window.innerWidth >= 900 || $('side').classList.contains('open'); }
+function sideVisible() { return CW.sideVisible(); }
 function renderList() {
   listDirty = false;
   const q = $('q').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''), f = S.filter;
@@ -141,7 +144,7 @@ function renderList() {
       h = res.length ? res.map(t => row(t.s)).join('') : '<div class="empty">Kein Treffer.</div>';
     }
   } else {
-    h = '<div class="sec">Watchlist</div>' + (S.watch.length ? S.watch.map(row).join('') : '<div class="empty">Noch leer – tippe auf den Stern.</div>');
+    h = CW.watchHtml(row);
     if (ALL) {
       const top = ALL.filter(t => okQ(t) && !S.watch.includes(t.s)).sort((a, b) => b.v - a.v).slice(0, 40);
       h += `<div class="sec">Höchster Umsatz (24 h)${f === 'Alle' ? '' : ' · ' + esc(f)}</div>` + top.map(t => row(t.s)).join('');
@@ -175,11 +178,11 @@ function pick(s) {
 function toggleWatch(s) {
   const i = S.watch.indexOf(s);
   if (i >= 0) S.watch.splice(i, 1); else S.watch.push(s);
-  store.set('watch', S.watch); head(); renderList(); loadWatchPx(); connect();
+  store.set('watch', S.watch); CW.watchChanged(); head(); renderList(); loadWatchPx(); connect();
 }
-function openSide(prefill) { $('side').classList.add('open'); if (prefill != null) $('q').value = prefill; renderList(); if (prefill != null) $('q').focus(); }
+function openSide(prefill) { CW.showWatch(); $('side').classList.add('open'); if (prefill != null) $('q').value = prefill; renderList(); if (prefill != null) $('q').focus(); }
 function closeSide() { $('side').classList.remove('open'); $('q').value = ''; $('q').blur(); renderList(); }
-$('symBtn').addEventListener('click', () => { if (window.innerWidth >= 900) { $('q').focus(); $('q').select(); } else openSide(); });
+$('symBtn').addEventListener('click', () => CW.openSearch('main'));
 $('closeSide').addEventListener('click', closeSide);
 $('q').addEventListener('input', renderList);
 $('q').addEventListener('keydown', e => {
@@ -273,11 +276,20 @@ function renderCfg() {
   $('cfgBody').innerHTML = `<div class="hsec">Erscheinungsbild</div>
     <div class="irow"><span class="t">Design</span>${seg('theme', [['auto', 'Auto'], ['light', 'Hell'], ['dark', 'Dunkel']])}</div>
     ${cb('grid', 'Gitterlinien')}
+    ${cb('gridVert', 'Vertikale Gitterlinien')}
+    ${cb('gridHorz', 'Horizontale Gitterlinien')}
+    <div class="irow"><span class="t">Chart-Hintergrund</span><input type="color" data-cfgc="canvasColor" value="${c.canvasColor || (document.documentElement.dataset.theme==='light'?'#ffffff':'#000000')}"><button class="cw-action" data-cfg-reset="canvasColor">Standard</button></div>
+    <div class="irow"><span class="t">Achsen-Schriftgröße</span>${seg('fontSize', [[10,'10'],[12,'12'],[14,'14'],[16,'16']])}</div>
+    <div class="irow"><span class="t">Abstand rechts (Kerzen)</span>${seg('rightOffset', [[0,'0'],[4,'4'],[8,'8'],[16,'16']])}</div>
     <div class="irow"><span class="t">Fadenkreuz</span>${seg('cross', [[0, 'Frei'], [1, 'Magnet']])}</div>
     <div class="hsec">Kerzen</div>
     <div class="irow"><span class="t">Steigend</span><input type="color" data-cfgc="up" value="${c.up}"></div>
     <div class="irow"><span class="t">Fallend</span><input type="color" data-cfgc="dn" value="${c.dn}"></div>
+    ${cb('wick', 'Kerzendochte')}
+    ${cb('borders', 'Kerzenumrandung')}
     <div class="hsec">Statuszeile und Skala</div>
+    ${cb('priceLine', 'Aktuelle Preislinie')}
+    ${cb('lastPrice', 'Aktueller Preis an der Skala')}
     ${cb('ohlc', 'Eröffnung, Hoch, Tief, Schluss anzeigen')}
     ${cb('countdown', 'Countdown bis Kerzenschluss')}
     <div class="irow"><span class="t">Zeitzone</span>${seg('utc', [[false, 'Lokal'], [true, 'UTC']])}</div>`;
@@ -289,8 +301,9 @@ function applyCfg(rebuildTimes) {
 }
 function openCfg() { renderCfg(); $('cfg').hidden = false; }
 $('cfgBody').addEventListener('click', e => {
+  const reset = e.target.closest('[data-cfg-reset]'); if (reset) { S.cfg[reset.dataset.cfgReset] = ''; applyCfg(false); return; }
   const b = e.target.closest('[data-cfg]'); if (!b) return;
-  const k = b.dataset.cfg, v = b.dataset.v; S.cfg[k] = k === 'cross' ? +v : k === 'utc' ? v === 'true' : v;
+  const k = b.dataset.cfg, v = b.dataset.v; S.cfg[k] = ['cross','fontSize','rightOffset'].includes(k) ? +v : k === 'utc' ? v === 'true' : v;
   applyCfg(k === 'utc');
 });
 $('cfgBody').addEventListener('change', e => {
@@ -392,6 +405,9 @@ function openMenu() {
     + it('alert', 'Alarme', I('<circle cx="12" cy="13" r="7"/><path d="M12 9.5V13l2.5 1.5"/>'), S.alerts.filter(a => !a.done).length + ' aktiv')
     + it('cycle', 'Bitcoin-Zyklus', I('<path d="M4 16a8 8 0 0 1 16 0"/><path d="M12 16l4-5"/>'), 'Boden oder Top?')
     + it('dtree', 'Zeichnungen verwalten', I('<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>'), 'Objektbaum')
+    + it('workspace', 'Arbeitsplatz und Chartlayouts', I('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M12 12h9"/>'))
+    + it('compare', 'Kurse vergleichen', I('<path d="M3 19V5M3 19h18M5 15l5-6 4 3 6-7M5 17l5-2 4 1 6-3"/>'))
+    + it('data', 'Datenfenster', I('<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M11 4v16"/>'))
     + it('markets', 'Märkte', I('<path d="M3 20h18M5 16v-5M10 16V7M15 16v-8M20 16V4"/>'))
     + it('cfg', 'Chart-Einstellungen', I('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'))
     + it('theme', document.documentElement.dataset.theme === 'light' ? 'Dunkles Design' : 'Helles Design', I('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'))
@@ -441,6 +457,7 @@ document.addEventListener('click', e => {
 });
 const typing = () => /INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || '');
 document.addEventListener('keydown', e => {
+  if (!$('cwDialog').hidden) { if(e.key==='Escape') CW.closeDialog(); return; }
   if (e.key === 'Escape') {
     if (!$('set').hidden) closeSettings(false);
     ['add', 'cfg', 'alr', 'txt', 'mk', 'menu', 'cyc', 'dtree', 'dsheet'].forEach(id => $(id).hidden = true); closePop(); closeFly(); setTool(null); selectDraw(null); return;
@@ -459,7 +476,7 @@ document.addEventListener('keydown', e => {
   if (e.key === '/') { e.preventDefault(); openAdd(); return; }
   if (/^[a-zA-Z0-9]$/.test(e.key)) { // wie bei TradingView: einfach lostippen öffnet die Symbolsuche
     e.preventDefault();
-    if (window.innerWidth >= 900) { $('q').value = e.key.toUpperCase(); $('q').focus(); renderList(); } else openSide(e.key.toUpperCase());
+    CW.openSearch('main'); $('cwSymbolQuery').value = e.key.toUpperCase(); $('cwSymbolQuery').dispatchEvent(new Event('input'));
   }
 });
 function clock() {
@@ -471,9 +488,9 @@ setInterval(clock, 1000);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   if (!ws || ws.readyState > 1) { wsBack = 1000; connect(); }
-  refreshRecent();
+  refreshRecent(); CW.refresh();
 });
-window.addEventListener('online', () => { wsBack = 1000; connect(); refreshRecent(); });
+window.addEventListener('online', () => { wsBack = 1000; connect(); refreshRecent(); CW.refresh(); });
 matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', () => { if (S.cfg.theme === 'auto') { applyTheme(); if (B.length) build(); } });
 let wasDesk = window.innerWidth >= 900;
 window.addEventListener('resize', () => { const d = window.innerWidth >= 900; if (d !== wasDesk) { wasDesk = d; renderTools(); placeLegends(); } });
@@ -506,6 +523,6 @@ $('chart').addEventListener('dblclick', e => { if (chart && panePos(e) && !tool)
 
 /* ---------- Start ---------- */
 $('ver').textContent = 'Chartwerk · Version ' + VERSION + ' · ' + Object.keys(CAT).length + ' Indikatoren';
-applyTheme(); renderBar(); renderTools(); undoState(); clock(); head(); syncTabs();
+applyTheme(); renderBar(); renderTools(); undoState(); clock(); CW.init(); head(); syncTabs();
 load(); loadWatchPx(); renderList(); renderDetails();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

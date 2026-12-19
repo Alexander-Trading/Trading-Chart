@@ -1,0 +1,95 @@
+/* Chartwerk Arbeitsplatz – eigenständige, kompakte Terminal-Oberfläche */
+#chartStage{grid-area:chart;display:grid;min-height:0;min-width:0;gap:2px;background:var(--line);overflow:hidden}
+#chartWrap{grid-area:auto;background:var(--bg)}
+#cwAuxGrid{display:contents}
+#chartStage[data-layout="1"]{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr)}
+#chartStage[data-layout="2"]{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr)}
+#chartStage[data-layout="4"]{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+#chartStage[data-layout="6"]{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+#chartStage[data-layout]:not([data-layout="1"]) #chartWrap{outline:2px solid var(--acc);outline-offset:-2px;z-index:1}
+#chartStage[data-layout]:not([data-layout="1"]) #legend .ttl::after{content:" · Hauptchart";font-size:10px;color:var(--dim)}
+.cw-mini{background:var(--bg);display:flex;flex-direction:column;min-height:0;position:relative;overflow:hidden}
+.cw-mini-head{display:flex;align-items:center;gap:4px;padding:3px 4px;min-height:34px;background:var(--panel);border-bottom:1px solid var(--line);flex:none}
+.cw-mini-head button,.cw-mini-head select{height:28px;padding:0 6px;border:1px solid var(--line);border-radius:5px;background:var(--bg);font-size:11px;white-space:nowrap;max-width:100%}
+.cw-mini-head button:hover{background:var(--hover)}
+.cw-mini-symbol{font-weight:700;overflow:hidden;text-overflow:ellipsis;flex:1;text-align:left}
+.cw-mini-host{flex:1;min-height:0}
+.cw-mini-status{position:absolute;top:44px;left:8px;right:8px;font-size:12px;background:var(--bg);border-radius:4px;padding:4px;color:var(--dim);pointer-events:none}
+.cw-mini-head .cw-open-main{font-size:15px;min-width:28px}
+#cwCompareStrip{position:absolute;z-index:4;bottom:28px;left:8px;right:72px;display:flex;flex-wrap:wrap;gap:4px;pointer-events:none}
+.cw-compare-tag{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);padding:3px 5px 3px 7px;font-size:11px;border-radius:4px;background:var(--bg);pointer-events:auto}
+.cw-compare-tag button{min-width:20px;min-height:22px;font-size:15px;color:var(--dim)}
+#cwRail{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 3px;background:var(--panel);border-left:1px solid var(--line);grid-area:rail}
+#cwRail button{width:32px;height:40px;border-radius:6px;display:grid;place-items:center}
+#cwRail button:hover,#cwRail button[aria-pressed=true]{background:var(--raise);color:var(--acc)}
+#cwRail svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
+#cwWatchControls{display:flex;gap:6px;padding:7px 9px;border-bottom:1px solid var(--line);background:var(--panel)}
+#cwWatchControls select{border:1px solid var(--line);background:var(--bg);border-radius:5px;padding:5px;flex:1;min-width:70px;font-weight:600}
+#cwWatchEdit{border:1px solid var(--line);padding:4px 8px;border-radius:5px;color:var(--dim);font-size:12px}
+#cwWatchEdit:hover{background:var(--hover);color:var(--ink)}
+.lhead button{font-size:12px;text-align:right;white-space:nowrap;color:var(--dim);min-height:25px}
+.lhead button:first-child{text-align:left}
+.lhead button[aria-pressed=true]{color:var(--acc);font-weight:700}
+.cw-group{display:flex;justify-content:space-between;align-items:center;padding:8px 10px 4px;color:var(--dim);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+#cwDataWindow{overflow:auto;flex:1;padding:13px;font-size:13px}
+#cwDataWindow dl{margin:12px 0}
+#cwDataWindow dt,#cwDataWindow dd{padding:5px 0;border-bottom:1px solid var(--line)}
+#cwDataWindow dl{display:grid;grid-template-columns:1fr auto;gap:0 8px}
+#cwDataWindow dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.cw-data-title{font-size:17px;font-weight:650;margin-bottom:3px}
+#side[data-panel="data"] #cwWatchControls,#side[data-panel="data"] #quotes,#side[data-panel="data"] .lhead,#side[data-panel="data"] #list,#side[data-panel="data"] #details,#side[data-panel="data"] #q{display:none}
+.cw-side-resize{display:none}
+.cw-sheet{width:min(560px,100%);max-width:560px}
+.cw-sheet .sbody{padding:12px 16px 16px}
+.cw-subhead{font-size:12px;color:var(--dim);font-weight:600;margin:18px 0 8px}
+.cw-layout-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-bottom:12px}
+.cw-layout-option{display:flex;flex-direction:column;align-items:center;gap:7px;padding:12px 4px;background:var(--panel);border:1px solid var(--line);border-radius:7px;min-height:85px}
+.cw-layout-option[aria-pressed=true]{border-color:var(--acc);background:var(--accT)}
+.cw-layout-preview{width:47px;height:32px;display:grid;gap:3px}
+.cw-layout-preview span{background:var(--raise);border:1px solid var(--dim);border-radius:2px}
+.cw-layout-option[aria-pressed=true] .cw-layout-preview span{border-color:var(--acc)}
+.cw-option{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.cw-option input[type=checkbox]{width:19px;height:19px;accent-color:var(--acc)}
+.cw-form{display:flex;gap:6px;margin:9px 0}.cw-form input{flex:1;min-width:0}
+.cw-input,.cw-form input,.cw-watch-member input,.cw-select{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:9px 10px;min-height:36px;color:var(--ink)}
+.cw-input{width:100%;margin-bottom:8px}
+.cw-action{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:8px 11px;font-size:13px;white-space:nowrap;min-height:36px}
+.cw-action:hover{background:var(--hover)}
+.cw-action.primary{background:var(--acc);border-color:var(--acc);color:white}
+.cw-action.danger{color:var(--down)}
+.cw-work-row{display:flex;align-items:center;gap:6px;padding:9px 0;border-bottom:1px solid var(--line)}
+.cw-work-row .cw-grow{flex:1;overflow:hidden;text-overflow:ellipsis}
+.cw-work-row small{color:var(--dim);display:block;font-size:11px}
+.cw-note{color:var(--dim);font-size:12px;margin:8px 0;line-height:1.45}
+.cw-search-row{width:100%;padding:10px 5px;display:flex;align-items:center;gap:9px;text-align:left;border-bottom:1px solid var(--line)}
+.cw-search-row:hover{background:var(--hover)}
+.cw-search-row strong{flex:1}
+.cw-search-row small{color:var(--dim)}
+.cw-watch-member{display:grid;grid-template-columns: minmax(85px,1fr) minmax(75px,1fr) 32px 32px;gap:5px;align-items:center;padding:5px 0}
+.cw-watch-member input{width:100%;padding:5px 6px;min-height:32px;font-size:12px}
+.cw-watch-member button{height:32px;border:1px solid var(--line);border-radius:4px}
+.cw-watch-member button:disabled{opacity:.3}
+@media(min-width:900px){
+ #app{grid-template-columns:46px minmax(0,1fr) var(--cw-side-width,310px) 40px;grid-template-areas:"top top top top" "tools chart side rail" "tools bar side rail"}
+ #app.cw-side-closed{grid-template-columns:46px minmax(0,1fr) 0 40px}
+ #app.cw-side-closed #side{visibility:hidden;overflow:hidden}
+ #side{position:relative}
+ .cw-side-resize{display:block;position:absolute;left:0;top:0;bottom:0;width:6px;cursor:col-resize;touch-action:none;z-index:5}
+ .cw-side-resize:hover,.cw-side-resize:focus{background:var(--accT)}
+ #top{overflow-x:auto;scrollbar-width:none}
+ #top::-webkit-scrollbar{display:none}
+}
+@media(min-width:900px) and (max-width:1390px){.cw-top span{display:none}#top>.tb{padding:0 6px;gap:4px}#top>.vsep{margin:0 2px}}
+@media(max-width:899px){
+ #chartStage[data-layout="2"]{grid-template-columns:1fr;grid-template-rows:repeat(2,minmax(0,1fr))}
+ #chartStage[data-layout="6"]{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr))}
+ #chartStage[data-layout="4"] .cw-mini-head,#chartStage[data-layout="6"] .cw-mini-head{flex-wrap:wrap;gap:2px;min-height:29px}
+ #chartStage[data-layout="4"] .cw-mini-head select[data-cw-ind],#chartStage[data-layout="6"] .cw-mini-head select[data-cw-ind]{max-width:65px}
+ .cw-mini-head{padding:2px;gap:2px}
+ .cw-mini-head button,.cw-mini-head select{padding:0 3px;min-height:28px}
+ .cw-layout-option{min-height:76px}
+ .cw-sheet .sbody{padding:10px 12px 15px}
+}
+@media(max-width:440px){.cw-layout-preview{width:38px;height:26px}.cw-action{padding:7px 8px}.cw-work-row{flex-wrap:wrap}}
+
+.cw-tree-group summary{padding:9px 13px;background:var(--panel);color:var(--dim);cursor:pointer;font-size:12px;border-top:1px solid var(--line)}.cw-tree-group summary small{color:var(--faint)}
