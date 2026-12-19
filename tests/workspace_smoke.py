@@ -37,7 +37,7 @@ def run():
     with sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM'),args=['--no-sandbox'])
         page=browser.new_page(viewport={'width':1440,'height':920}); errors=[]
-        page.on('pageerror',lambda e: (errors.append(str(e)),print('PAGE ERROR:',e,flush=True)))
+        page.on('pageerror',lambda e: (errors.append(str(e)),print('PAGE ERROR:',e, getattr(e,'stack',''),flush=True)))
         page.route('https://**/*',lambda route: route.fulfill(json=fixture(route.request.url),headers={'Access-Control-Allow-Origin':'*'}))
         if hasattr(page,'route_web_socket'):
             page.route_web_socket('wss://**/*',lambda ws: None)
@@ -128,6 +128,7 @@ def run():
         assert page.evaluate('JSON.parse(localStorage.getItem("cw.draw")).BTCUSDT.length')==2
         page.locator('#cwDialogClose').click()
         device=browser.new_page(viewport={'width':1280,'height':900})
+        device.on('pageerror',lambda e: (errors.append(str(e)),print('DEVICE ERROR:',e,getattr(e,'stack',''),flush=True)))
         device.route('https://**/*',lambda route:route.fulfill(json=fixture(route.request.url),headers={'Access-Control-Allow-Origin':'*'}))
         if hasattr(device,'route_web_socket'): device.route_web_socket('wss://**/*',lambda ws:None)
         device.goto(url);device.wait_for_function('!!chart && B.length')
