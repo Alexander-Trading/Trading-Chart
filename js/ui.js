@@ -251,6 +251,7 @@ function renderSettings() {
     for (const [k, l] of C.c) if (!used.has(k)) h += `<div class="irow"><span class="t">${esc(l)}</span><input type="color" data-c="${k}" value="${x.c[k]}" aria-label="Farbe ${esc(l)}"></div>`;
     if (C.out.some(o => o.t !== 'hist')) h += `<div class="irow"><label class="t" for="sw_w">Linienstärke</label><select id="sw_w">${[1, 2, 3, 4].map(w => `<option value="${w}"${x.w === w ? ' selected' : ''}>${w} px</option>`).join('')}</select></div>`;
   }
+  if (x.t === 'P2V' && setTab === 'in') h += '<div class="empty">Tagesdaten-Näherung · Coin Metrics BTC/USD. Nicht die stündliche Originalserie. Gewicht 1 ist eine Annahme. Der Rang verwendet nur frühere Werte.</div>';
   $('setBody').innerHTML = h;
 }
 function readSettings(e) {

@@ -27,5 +27,6 @@ jobs:
           path: |
             desktop.png
             mobile*.png
+            p2v.png
           if-no-files-found: ignore
           retention-days: 7

@@ -360,6 +360,13 @@ CAT.LIQ = { cat: 'liq', short: 'Liq-Heatmap', name: 'Liquidations-Heatmap (wie C
     ['win', 'Zeitraum in Stunden (0 = ganze geladene Historie, max. 30 Tage)', 0, 0, 720, 1], ['pstep', 'Preisstufe in % (0 = passend zur Zeiteinheit)', 0, 0, 3, 0.02], ['hi', 'Farbskala bis (% vom Maximum)', 37, 2, 100, 1], ['lo', 'Farbskala ab (% vom Maximum)', 1, 0, 50, 1], ['soft', 'Weichheit (0 = scharf, 3 = weich)', 1, 0, 3, 0.5], ['hl', 'Abbau: Halbwertszeit in Tagen (0 = aus)', 2, 0, 60, 0.5],
     ['prof', 'Kurven und Schilder rechts (1 = an)', 1, 0, 1, 1], ['live', 'Live-Liquidationen (1 = an)', 1, 0, 1, 1]],
   c: [['sh', 'Short-Liquidationen (darüber)', '#f23645'], ['lo', 'Long-Liquidationen (darunter)', '#089981']], out: [], calc: () => ({}) };
+// P2V: unabhängige Tagesdaten-Näherung (siehe js/p2v.js).
+CAT.P2V = { cat: 'cycle', short: 'P2V Percentile (1T)', name: 'P2V Percentile (BTC • Tagesdaten-Näherung)', desc: 'Plan C: Kurs/Volatilität, tägliches historisches Perzentil, 5/95-Zonen; Coin Metrics; keine Original-Stundenserie', fmt: 'pct3', keepEmpty: true, valsFn: 'p2vVals', range: [0,100],
+  p: [['m','Gewicht Kurs/Altersdurchschnitt',1,0.1,10,0.1],['n','Volatilitätsfenster (Tage)',365,30,730,1],['hl','Halbwertszeit Varianz (Tage)',730,30,1460,1]],
+  c: [['l','Perzentil','#80a6d7'],['upper','95 % / Hochzone','#f23645'],['lower','5 % / Tiefzone','#089981']],
+  out: [{k:'l',t:'line',c:'l',pc:'p2v'}], lv: () => [95,50,5], lvColors: ['upper',null,'lower'],
+  lvFills: [{lv:[0,5],c:'lower',o:0.18},{lv:[95,100],c:'upper',o:0.18}],
+  calc:(B,p)=>typeof p2vCalc==='function'?p2vCalc(B,p):{l:blank(B.length)} };
 // Bitcoin-Zyklus: Rechnung und Daten in js/cycle.js (lange Kurshistorie, On-Chain, Stimmung)
 CAT.CYL = { cat: 'cycle', short: 'Zyklus-Linien', name: 'Bitcoin-Zyklus-Linien', desc: '200-Wochen-Linie, 2-Jahres-MA ×1/×5, Pi Cycle Top/Bottom, Halving-Phasen', overlay: true, fmt: 'price', cycPrim: true, valsFn: 'cyLinesVals',
   p: [['halv', 'Halving-Phasen (1 = an)', 1, 0, 1, 1], ['marks', 'Pi-Cycle-Signale (1 = an)', 1, 0, 1, 1]],
