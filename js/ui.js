@@ -255,6 +255,8 @@ function renderSettings() {
   $('setBody').innerHTML = h;
 }
 function readSettings(e) {
+  // Mobile blur/change can arrive after dismissal; never apply it to a closed editor.
+  if (!setX || $('set').hidden) return;
   const x = setX, C = CAT[x.t], t = e.target;
   if (t.dataset.p) {
     const d = C.p.find(q => q[0] === t.dataset.p);
