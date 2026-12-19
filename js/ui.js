@@ -45,7 +45,7 @@ function openPop(btn, html, key) {
 }
 function closePop() { $('pop').hidden = true; }
 function tfMenu() {
-  let h = '', g = '';
+  let h = '<div class="cw-fast-tf"><span>Favoriten</span>' + TFS.filter(t=>S.favs.includes(t[0])).map(t=>`<button data-tf="${t[0]}" aria-pressed="${t[0]===S.tf}">${t[1]}</button>`).join('') + '</div>', g = '';
   for (const t of TFS) {
     if (t[3] !== g) { g = t[3]; h += `<div class="ph">${g}</div>`; }
     h += `<div class="pi" role="button" tabindex="0" data-tf="${t[0]}" aria-current="${t[0] === S.tf}"><span>${t[2]}</span><button class="fav${S.favs.includes(t[0]) ? ' on' : ''}" data-fav="${t[0]}" aria-label="Als Favorit in die Leiste" title="Favorit">${ICON.star}</button></div>`;
@@ -67,12 +67,13 @@ document.addEventListener('click', e => {
   const rb = e.target.closest('[data-range]');
   if (rb) { goRange(rb.dataset.range); return; }
   const b = e.target.closest('[data-cmd]'); if (!b || b.disabled) return;
-  if (b.closest('#menu')) { $('menu').hidden = true; if (b.dataset.cmd === 'pen') { const pb = $('penBtn'); cmd('pen', pb); return; } }
+  if (b.closest('#menu')) { $('menu').hidden = true; if (['pen','tf','type','range'].includes(b.dataset.cmd)) { cmd(b.dataset.cmd, $('cwMobileTf')); return; } }
   cmd(b.dataset.cmd, b);
 });
 function cmd(c, btn) {
   switch (c) {
     case 'workspace': CW.openWorkspace(); break;
+    case 'transfer': CW.openDrawingBackup(); break;
     case 'compare': CW.openCompare(); break;
     case 'data': CW.side('data'); break;
     case 'tf': openPop(btn, tfMenu(), 'tf'); break;
@@ -183,6 +184,9 @@ function toggleWatch(s) {
 function openSide(prefill) { CW.showWatch(); $('side').classList.add('open'); if (prefill != null) $('q').value = prefill; renderList(); if (prefill != null) $('q').focus(); }
 function closeSide() { $('side').classList.remove('open'); $('q').value = ''; $('q').blur(); renderList(); }
 $('symBtn').addEventListener('click', () => CW.openSearch('main'));
+$('cwMobileSymbol').addEventListener('click', () => CW.openSearch('main'));
+$('cwWatchReturn').addEventListener('click', closeSide);
+$('cwDetailToggle').addEventListener('click', () => { const show = $('side').classList.toggle('cw-show-details'); $('cwDetailToggle').setAttribute('aria-expanded',show); });
 $('closeSide').addEventListener('click', closeSide);
 $('q').addEventListener('input', renderList);
 $('q').addEventListener('keydown', e => {
@@ -247,6 +251,7 @@ function renderSettings() {
     for (const [k, l] of C.c) if (!used.has(k)) h += `<div class="irow"><span class="t">${esc(l)}</span><input type="color" data-c="${k}" value="${x.c[k]}" aria-label="Farbe ${esc(l)}"></div>`;
     if (C.out.some(o => o.t !== 'hist')) h += `<div class="irow"><label class="t" for="sw_w">Linienstärke</label><select id="sw_w">${[1, 2, 3, 4].map(w => `<option value="${w}"${x.w === w ? ' selected' : ''}>${w} px</option>`).join('')}</select></div>`;
   }
+  if (x.t === 'P2V' && setTab === 'in') h += '<div class="empty">Tagesdaten-Näherung · Coin Metrics BTC/USD. Nicht die stündliche Originalserie. Gewicht 1 ist eine Annahme. Der Rang verwendet nur frühere Werte.</div>';
   $('setBody').innerHTML = h;
 }
 function readSettings(e) {
@@ -398,21 +403,31 @@ $('mkList').addEventListener('click', e => { const r = e.target.closest('[data-s
 
 /* ---------- Menü und Tab-Leiste (iPhone) ---------- */
 function openMenu() {
-  const it = (c, l, ic, sub = '') => `<button data-cmd="${c}">${ic}<span>${l}</span>${sub ? `<small>${sub}</small>` : ''}</button>`;
-  const I = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
-  $('menuBody').innerHTML = it('ind', 'Indikatoren', '<span class="fx" style="width:22px;text-align:center">ƒx</span>', S.inds.length + ' aktiv')
-    + it('pen', 'Zeichenwerkzeuge', I('<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/>'), curDraws().length + ' Zeichnungen')
-    + it('alert', 'Alarme', I('<circle cx="12" cy="13" r="7"/><path d="M12 9.5V13l2.5 1.5"/>'), S.alerts.filter(a => !a.done).length + ' aktiv')
-    + it('cycle', 'Bitcoin-Zyklus', I('<path d="M4 16a8 8 0 0 1 16 0"/><path d="M12 16l4-5"/>'), 'Boden oder Top?')
-    + it('dtree', 'Zeichnungen verwalten', I('<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>'), 'Objektbaum')
-    + it('workspace', 'Arbeitsplatz und Chartlayouts', I('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M12 12h9"/>'))
-    + it('compare', 'Kurse vergleichen', I('<path d="M3 19V5M3 19h18M5 15l5-6 4 3 6-7M5 17l5-2 4 1 6-3"/>'))
-    + it('data', 'Datenfenster', I('<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M11 4v16"/>'))
-    + it('markets', 'Märkte', I('<path d="M3 20h18M5 16v-5M10 16V7M15 16v-8M20 16V4"/>'))
-    + it('cfg', 'Chart-Einstellungen', I('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'))
-    + it('theme', document.documentElement.dataset.theme === 'light' ? 'Dunkles Design' : 'Helles Design', I('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'))
-    + it('shot', 'Screenshot teilen', I('<path d="M3 8a2 2 0 0 1 2-2h2l1.5-2h7L17 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/>'))
-    + `<div class="ver" style="padding:14px 18px">Chartwerk · Version ${VERSION} · ${Object.keys(CAT).length} Indikatoren · Kurse: Binance</div>`;
+  const it = (c, l, ic, sub = '') => `<button data-cmd="${c}">${ic}<span>${esc(l)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`;
+  const I = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+  const section = (name, html) => `<section class="cw-hub-section"><h3>${name}</h3><div class="cw-hub-grid">${html}</div></section>`;
+  $('menuBody').innerHTML = section('Arbeitsplatz',
+    it('workspace','Chartlayouts',I('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M12 12h9"/>'),'Öffnen & speichern')
+    + it('transfer','Zeichnungen sichern',I('<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>'),'iPhone ↔ Mac')
+    + it('cfg','Chart-Einstellungen',I('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>'))
+    + it('shot','Screenshot',I('<rect x="3" y="6" width="18" height="15" rx="2"/><path d="M8 6l2-3h4l2 3"/><circle cx="12" cy="13" r="3.5"/>')))
+    + section('Analyse',
+      it('ind','Indikatoren',I('<path d="M3 19V5M3 19h18M5 14l4-5 4 3 7-7"/>'),S.inds.length+' aktiv')
+      + it('compare','Vergleichen',I('<path d="M3 19V5M3 19h18M5 15l5-6 4 3 6-7M5 17l5-2 4 1 6-3"/>'))
+      + it('pen','Zeichenwerkzeuge',I('<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/>'),curDraws().length+' Zeichnungen')
+      + it('dtree','Objektbaum',I('<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>'))
+      + it('alert','Alarme',I('<circle cx="12" cy="13" r="7"/><path d="M12 9.5V13l2.5 1.5"/>'),S.alerts.filter(a=>!a.done).length+' aktiv')
+      + it('cycle','Bitcoin-Zyklus',I('<path d="M4 16a8 8 0 0 1 16 0M12 16l4-5"/>'))
+      + it('data','Datenfenster',I('<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M11 4v16"/>'))
+      + it('markets','Märkte',I('<path d="M3 20h18M5 16v-5M10 16V7M15 16v-8M20 16V4"/>')))
+    + section('Ansicht',
+      it('type','Chartart',CTYPES.find(t=>t[0]===S.ctype)[2])
+      + it('range','Zeitraum',I('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'))
+      + it('log','Logarithmisch',I('<path d="M3 19h18M5 17c7-1 10-5 14-13"/>'),S.scale==='log'?'Aktiv':'Aus')
+      + it('pct','Prozent-Skala',I('<path d="M5 19 19 5"/><circle cx="7" cy="7" r="2"/><circle cx="17" cy="17" r="2"/>'),S.scale==='pct'?'Aktiv':'Aus')
+      + it('auto','Skala anpassen',I('<path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/>'))
+      + it('theme',document.documentElement.dataset.theme==='light'?'Dunkles Design':'Helles Design',I('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>')))
+    + `<div class="ver">Chartwerk · Version ${VERSION} · Binance Spot</div>`;
   $('menu').hidden = false;
 }
 $('tabs').addEventListener('click', e => {

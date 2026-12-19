@@ -18,3 +18,15 @@ jobs:
       - run: pip install 'playwright>=1.48,<2'
       - run: python -m playwright install --with-deps chromium
       - run: python tests/workspace_smoke.py
+        env:
+          CW_SCREENSHOTS: '1'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chartwerk-preview
+          path: |
+            desktop.png
+            mobile*.png
+            p2v.png
+          if-no-files-found: ignore
+          retention-days: 7

@@ -8,6 +8,7 @@ from threading import Thread
 from urllib.parse import urlparse, parse_qs
 from playwright.sync_api import sync_playwright
 import math, json, os, time
+from datetime import datetime, timezone, timedelta
 
 ROOT=Path(__file__).resolve().parents[1]
 SYMS=['BTCUSDT','ETHUSDT','SOLUSDT','XRPUSDT','BNBUSDT','ADAUSDT']
@@ -16,6 +17,10 @@ TF={'1m':60000,'3m':180000,'5m':300000,'15m':900000,'30m':1800000,'1h':3600000,'
 NOW=1797638400000
 def fixture(url):
     u=urlparse(url); q=parse_qs(u.query); sym=q.get('symbol',['BTCUSDT'])[0]
+    if u.hostname in ('community-api.coinmetrics.io','api.coinmetrics.io'):
+        start=datetime(2010,7,18,tzinfo=timezone.utc)
+        days=(datetime.fromtimestamp(NOW/1000,timezone.utc)-start).days
+        return {'data':[{'asset':'btc','time':(start+timedelta(days=i)).isoformat(),'PriceUSD':str(math.exp(-1.5+0.002*i+1.9*math.sin(i/220)+0.06*math.sin(i/6)))} for i in range(days)]}
     if 'klines' in u.path:
         dt=TF[q.get('interval',['1h'])[0]]; end=int(q.get('endTime',[NOW])[0]); end=end//dt*dt
         n=1000; b=BASE[SYMS.index(sym)] if sym in SYMS else 100
@@ -150,13 +155,101 @@ def run():
         assert page.evaluate('S.inds.find(x=>x.t==="LOGBAND").s.length===2 && S.inds.find(x=>x.t==="LOGOSC").s.length===1')
         assert page.evaluate("""(() => {const a=S.inds.find(x=>x.t==='LOGBAND').R,b=S.inds.find(x=>x.t==='LOGOSC').R,i=B.length-1; return a.u[i]>a.d[i] && b.l[i]>=0 && b.l[i]<=100 && Math.abs(b.l[i]-Math.max(0,Math.min(100,20+60*Math.log(B[i].close/a.d[i])/Math.log(a.u[i]/a.d[i]))))<1e-8;})()""")
         assert page.evaluate("""(() => {const p={n:104,k:2},a=CAT.LOGOSC.calc(B,p).l,b=CAT.LOGOSC.calc(B.slice(0,-1),p).l;return a.slice(0,103).every(x=>x===null)&&b.every((v,i)=>v===a[i]);})()""")
+        # P2V uses a separate, full daily USD history; no future information or altcoin data.
+        page.locator('#top [data-cmd=ind]').click()
+        page.locator('#iq').fill('P2V')
+        page.locator('[data-add=P2V]').click()
+        page.locator('[data-close=add]').click()
+        page.wait_for_function("P2V.rows?.length>5000 && S.inds.find(x=>x.t==='P2V').R.l.some(v=>v!=null)")
+        assert page.evaluate('''() => {const x=S.inds.find(x=>x.t==='P2V'), a=x.R.l.filter(v=>v!=null);return x.s.length===1 && a.length>100 && a.every(v=>v>=0&&v<=100) && CAT.P2V.lv(x.p).join('/')==='95/50/5';}''')
+        assert page.evaluate('''() => {const x=S.inds.find(x=>x.t==='P2V'), a=p2vCompute(P2V.rows,x.p), b=p2vCompute(P2V.rows.slice(0,-100),x.p);return b.every((v,i)=>v.value===a[i].value) && a.some(v=>v.value!==null&&v.value<=5)&&a.some(v=>v.value>=95);}''')
+        assert page.evaluate('''() => {const x=S.inds.find(x=>x.t==='P2V'), t=P2V.rows[2000].t, old=S.tf;try{S.tf='1h';const r=p2vCalc([{t0:t-2*3600e3},{t0:t-3600e3},{t0:t}],x.p);return r.stamps[0]<t && r.stamps[1]===t && r.stamps[2]===t;}finally{S.tf=old;}}''')
+        assert page.evaluate('''() => {const x=S.inds.find(x=>x.t==='P2V'), old=S.sym;try{S.sym='ETHUSDT';return p2vCalc(B,x.p).l.every(v=>v===null);}finally{S.sym=old;}}''')
+        assert page.evaluate('JSON.parse(localStorage.getItem("cw.p2v.daily.v1")).rows.length>5000')
+        assert page.evaluate('''() => {const old=P2V.rows, at=P2V.at;try{p2vInstall([],Date.now());return p2vCalc(B,S.inds.find(x=>x.t==='P2V').p).l.every(v=>v===null);}finally{p2vInstall(old,at);}}''')
+        page.evaluate('setAll()')
+        if os.environ.get('CW_SCREENSHOTS'):
+            page.locator('#toast .tst button').evaluate_all('xs=>xs.forEach(x=>x.click())')
+            page.screenshot(path=str(ROOT/'p2v.png'))
+        # Isolated mobile daily chart: P2V has a legible dedicated pane, and a
+        # blocked data source must leave the entire indicator empty.
+        pv=browser.new_page(viewport={'width':390,'height':844})
+        pv.on('pageerror',lambda e: errors.append(str(e)))
+        pv.route('https://**/*',lambda route:route.fulfill(json=fixture(route.request.url),headers={'Access-Control-Allow-Origin':'*'}))
+        if hasattr(pv,'route_web_socket'): pv.route_web_socket('wss://**/*',lambda ws:None)
+        pv.add_init_script('''localStorage.setItem('cw.inds', JSON.stringify([{t:'P2V'}]));localStorage.setItem('cw.tf',JSON.stringify('1d'));localStorage.setItem('cw.scale',JSON.stringify('log'));''')
+        pv.goto(url)
+        pv.wait_for_function("!!chart && S.inds.find(x=>x.t==='P2V')?.R.l.some(v=>v!=null)")
+        pv.evaluate('chart.timeScale().setVisibleLogicalRange({from:400,to:B.length+3})')
+        pv.wait_for_timeout(300)
+        assert pv.locator('#paneLegends').inner_text().find('P2V Percentile')>=0
+        if os.environ.get('CW_SCREENSHOTS'):pv.screenshot(path=str(ROOT/'mobile-p2v.png'))
+        pv.close()
+        badp=browser.new_page(viewport={'width':390,'height':844})
+        badp.on('pageerror',lambda e: errors.append(str(e)))
+        badp.route('https://**/*',lambda route:route.fulfill(status=503,body='Unavailable',headers={'Access-Control-Allow-Origin':'*'}) if 'coinmetrics.io' in route.request.url else route.fulfill(json=fixture(route.request.url),headers={'Access-Control-Allow-Origin':'*'}))
+        if hasattr(badp,'route_web_socket'):badp.route_web_socket('wss://**/*',lambda ws:None)
+        badp.add_init_script('''localStorage.setItem('cw.inds',JSON.stringify([{t:'P2V'}]));localStorage.setItem('cw.tf',JSON.stringify('1d'));''')
+        badp.goto(url)
+        badp.wait_for_function("!!chart && P2V.err && !P2V.pending")
+        assert badp.evaluate("S.inds.find(x=>x.t==='P2V').R.l.every(v=>v===null)")
+        assert 'Tagesdaten nicht erreichbar' in badp.locator('#paneLegends').inner_text()
+        badp.close()
+        # Remove P2V so the original mobile regression scenario remains unchanged.
+        page.locator('#paneLegends .lrow').filter(has_text='P2V Percentile').locator('[data-act=del]').evaluate('b=>b.click()')
         # Mobile size and menu usability; physical iOS testing still needed.
         page.set_viewport_size({'width':390,'height':844});page.wait_for_timeout(250)
+        page.locator('#toast .tst button').evaluate_all('xs=>xs.forEach(x=>x.click())')
+        # Chart-first dock: all six controls fit and the original bottom bar is hidden.
+        assert not page.locator('#bar').is_visible()
+        assert page.locator('#tabs button').count()==6
+        assert page.locator('#tabs').evaluate("""e=>Array.from(e.querySelectorAll('button')).every(b=>{const r=b.getBoundingClientRect();return r.width>=40&&r.height>=44&&r.right<=innerWidth&&r.left>=0})""")
+        assert page.locator('#chartStage').evaluate('e=>e.getBoundingClientRect().height>innerHeight*.72')
+        page.locator('#cwMobileSymbol').click()
+        assert page.locator('#cwDialogTitle').text_content()=='Symbol suchen'
+        page.locator('#cwDialogClose').click()
+        page.locator('#cwMobileTf').click()
+        assert page.locator('#pop .cw-fast-tf').is_visible()
+        page.locator('#pop [data-tf="1w"]').last.click()
+        page.wait_for_function('S.tf==="1w" && !!chart && B.length')
+        assert page.locator('#cwMobileTf .tfLbl').text_content()=='1W'
+        page.locator('#penBtn').click()
+        assert page.locator('#dsheet').is_visible()
+        if os.environ.get('CW_SCREENSHOTS'):page.screenshot(path=str(ROOT/'mobile-drawings.png'))
+        page.locator('#dsheet [data-tool=trend]').click()
+        assert page.locator('#tools.drawbar').is_visible() and not page.locator('#tabs').is_visible()
+        assert page.locator('#tools [data-x=lock]').is_visible()
+        page.locator('#tools [data-x=back]').click()
+        assert page.locator('#tabs').is_visible()
+        page.locator('[data-tabn=watch]').click()
+        assert page.locator('#side').evaluate("e=>e.classList.contains('open')")
+        assert page.locator('#cwWatchReturn').is_visible()
+        page.locator('#cwDetailToggle').click()
+        assert page.locator('#details').is_visible()
+        page.locator('#cwDetailToggle').click()
+        assert not page.locator('#details').is_visible()
+        if os.environ.get('CW_SCREENSHOTS'):page.screenshot(path=str(ROOT/'mobile-watchlist.png'))
+        page.locator('#cwWatchReturn').click()
+        page.locator('[data-tabn=menu]').click()
+        assert page.locator('.cw-hub-grid').count()==3
+        if os.environ.get('CW_SCREENSHOTS'):page.screenshot(path=str(ROOT/'mobile-hub.png'))
+        page.locator('#menu [data-cmd=transfer]').click()
+        assert page.locator('[data-cw-action=exportDrawings]').is_visible()
+        page.locator('#cwDialogClose').click()
+        page.set_viewport_size({'width':320,'height':650});page.wait_for_timeout(150)
+        assert page.locator('#tabs').evaluate("e=>Array.from(e.querySelectorAll('button')).every(b=>b.getBoundingClientRect().right<=innerWidth)")
+        page.set_viewport_size({'width':390,'height':844});page.wait_for_timeout(150)
         page.locator('[data-tabn=menu]').click()
         page.locator('#menu [data-cmd=workspace]').click()
         page.locator('[data-cw-action=drawingBackup]').click()
         assert page.locator('[data-cw-action=exportDrawings]').is_visible()
         page.locator('#cwDialogClose').click()
+        page.locator('[data-tabn=menu]').click()
+        page.locator('#menu [data-cmd=workspace]').click()
+        page.locator('[data-cw-layout="1"]').click()
+        page.locator('#cwDialogClose').click()
+        page.wait_for_function('document.querySelectorAll(".cw-mini").length===0')
+        if os.environ.get('CW_SCREENSHOTS'):page.screenshot(path=str(ROOT/'mobile-dock.png'))
         page.locator('[data-tabn=menu]').click()
         page.locator('#menu [data-cmd=workspace]').click()
         page.locator('[data-cw-layout="2"]').click()
@@ -165,7 +258,7 @@ def run():
         assert page.locator('#chartStage').evaluate('e=>e.getBoundingClientRect().width <= innerWidth')
         if os.environ.get('CW_SCREENSHOTS'):page.screenshot(path=str(ROOT/'mobile.png'))
         assert not errors,errors
-        print('PASS: desktop/mobile viewport; main chart, 4/2/1 chart layout, aux timeframe/EMA/symbol, compare scale, saved workspace, watchlist/groups, data window, collapse, config persistence; drawing export/import, log channel and oscillator; no page errors.')
+        print('PASS: desktop/mobile viewport; main chart, 4/2/1 chart layout, aux timeframe/EMA/symbol, compare scale, saved workspace, watchlist/groups, data window, collapse, config persistence; drawing export/import, log channel and oscillator; P2V daily percentile and no look-ahead; compact mobile dock, drawing mode, watchlist, hub; no page errors.')
         browser.close()
     server.shutdown()
 if __name__=='__main__': run()

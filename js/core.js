@@ -1,6 +1,6 @@
 /* Chartwerk – Kern: Zustand, Daten, Chart, Indikatoren, Legende. Kurse: Binance öffentliche Marktdaten. Charts: TradingView Lightweight Charts (Apache 2.0). */
 const LC = window.LightweightCharts;
-const VERSION = '2026-12-19.1';
+const VERSION = '2026-12-19.3';
 const API = ['https://data-api.binance.vision', 'https://api.binance.com'];
 const WSS = ['wss://data-stream.binance.vision', 'wss://stream.binance.com:9443'];
 // [Binance-Intervall, Kurzname, Langname, Gruppe, Dauer in ms]
@@ -88,7 +88,7 @@ function fmt(v, d = P) {
 const cf = new Intl.NumberFormat('de-DE', { notation: 'compact', maximumFractionDigits: 2 });
 const pf = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'always' });
 function fmtN(v) { if (v == null || !isFinite(v)) return '–'; const a = Math.abs(v); return a >= 1e5 ? cf.format(v) : fmt(v, a >= 100 ? 2 : a >= 1 ? 3 : Math.min(8, P + 2)); }
-function fmtBy(kind, v) { return kind === 'pct' ? fmt(v, 2) : kind === 'num' ? fmtN(v) : kind === 'vol' ? (v == null ? '–' : cf.format(v)) : fmt(v); }
+function fmtBy(kind, v) { return kind === 'pct3' ? fmt(v, 3) : kind === 'pct' ? fmt(v, 2) : kind === 'num' ? fmtN(v) : kind === 'vol' ? (v == null ? '–' : cf.format(v)) : fmt(v); }
 function guessDec(p) { return p >= 10 ? 2 : p >= 1 ? 4 : p >= 0.01 ? 5 : p >= 0.0001 ? 7 : 8; }
 const META = store.get('meta', {});
 function split(sym) {
@@ -144,6 +144,7 @@ function applyTheme() {
 }
 const priceFmt = (d = P) => ({ type: 'custom', minMove: 10 ** -Math.min(d, 10), formatter: v => fmt(v, d) });
 function pfFor(kind) {
+  if (kind === 'pct3') return { type: 'price', precision: 3, minMove: 0.001 };
   if (kind === 'pct') return { type: 'price', precision: 2, minMove: 0.01 };
   if (kind === 'num') return { type: 'custom', minMove: 1e-10, formatter: fmtN };
   if (kind === 'vol') return { type: 'volume' };
@@ -202,7 +203,7 @@ function build() {
     if (C.cycPrim && typeof CyclePrim === 'function') cs.attachPrimitive(new CyclePrim(x));
     const host = x.s[0] && x.s[0][1];
     if (host) {
-      if (!C.overlay && x.t === 'LOGOSC') host.priceScale().applyOptions({ mode: 0 });
+      if (!C.overlay && ['LOGOSC','P2V'].includes(x.t)) host.priceScale().applyOptions({ mode: 0 });
       if (C.lv) {
         const lv = C.lv(x.p);
         lv.forEach((p, i) => host.createPriceLine({ price: p, color: C.lvColors?.[i] ? x.c[C.lvColors[i]] : rgba('#787b86', 0.7), lineWidth: 1, lineStyle: 2, axisLabelVisible: !!C.lvColors?.[i] }));
@@ -280,6 +281,7 @@ function showRecent() {
 function indPoint(x, o, i, time) {
   const v = x.R[o.k][i];
   if (v == null || !isFinite(v)) return { time };
+  if (o.pc === 'p2v') return {time, value:v, color:v<=5?x.c.lower:v>=95?x.c.upper:x.c.l};
   if (o.t !== 'hist') return o.pc === 'score' && typeof cyColor === 'function' ? { time, value: v, color: cyColor(v) } : { time, value: v };
   const [c0, c1] = o.c; let up;
   if (o.m === 'candle') up = B[i].close >= B[i].open; else if (o.m === 'rise') up = i === 0 || x.R[o.k][i - 1] == null || v >= x.R[o.k][i - 1]; else up = v >= 0;
@@ -382,6 +384,7 @@ const ICON = {
 };
 function label(x) {
   const C = CAT[x.t], parts = [C.short];
+  if (x.t === 'P2V') return 'P2V Percentile ≈ 1T';
   if (C.liq) return C.short + (x.p.mode === 'four' ? ' ' + [x.p.l1, x.p.l2, x.p.l3, x.p.l4].filter(v => v > 0).join('/') + 'x' : '');
   for (const q of C.p) {
     const v = x.p[q[0]];
@@ -475,6 +478,9 @@ function head() {
   const last = B[B.length - 1], t = PX[S.sym];
   const c = last ? last.close : t ? t.c : null;
   $('symPx').textContent = c == null ? '–' : fmt(c);
+  $('cwMobileSymbolText').textContent = base + '/' + q;
+  $('cwWatchCurrent').textContent = base + '/' + q;
+  $('cwWatchCurrentPrice').textContent = c == null ? '–' : fmt(c);
   const ch = t && t.o ? (c / t.o - 1) * 100 : null;
   const e = $('symChg'); e.textContent = ch == null ? '' : pf.format(ch) + ' %'; e.className = 'chg num ' + (ch == null ? '' : ch >= 0 ? 'up' : 'down');
   $('star').setAttribute('aria-pressed', S.watch.includes(S.sym));

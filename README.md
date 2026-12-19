@@ -70,3 +70,50 @@ Keine Anlageberatung.
   20/80 sind exakt die Bandgrenzen, 50 die geometrische Mitte.
   Keine On-Chain-Daten, keine historische Kalibrierung und keine Prognosegarantie.
   Die ersten n−1 Kerzen bleiben leer. Berechnung nur aus aktuellen/früheren Kerzen.
+
+
+## Mobile Chartansicht (2026-12-19.2)
+
+- Eine kompakte Dock-Leiste unten mit Symbol, Intervall, Zeichnen, Indikatoren,
+  Watchlist und Analyse. Die Chartfläche erhält mehr Höhe; Desktop bleibt unverändert.
+- Aktiver Zeichenmodus ersetzt das Dock durch Werkzeugwechsel, Zurück, Magnet,
+  Zeichenmodus beibehalten, Ausblenden und Sperren. Favoriten und Zeichnungsstile
+  bleiben erhalten.
+- Analyse-Menü mit gruppierten Kacheln für Layout, Datei-Backup, Einstellungen,
+  Screenshot, Indikatoren, Vergleich, Zeichnungen, Alarme, Märkte, Zyklus und
+  Skalenoptionen. Zeitintervalle samt Favoriten sind direkt über das Dock erreichbar.
+- Größere Watchlist-Zeilen mit Kurs und Veränderung untereinander, Details optional
+  aufklappbar, Rückkehr zum aktiven Chart über die Fußleiste. Keine neuen
+  Datenanbieter oder automatisch synchronisierten Konten.
+
+## P2V Percentile (2026-12-19.3)
+
+- Unter Indikatoren → Zyklus (Bitcoin) → **P2V Percentile (BTC • Tagesdaten-Näherung)**.
+  Der Oszillator hat eine feste Skala 0–100; bei ≤5 grün, bei ≥95 rot, dazwischen
+  blau. Der Tageschart (1T) ist empfohlen; auf anderen Intervallen wird der
+  letzte bereits abgeschlossene UTC-Tag zum Kerzenschluss verwendet (laufende
+  Kerze: höchstens der aktuelle Zeitpunkt). Der BTC/USD-Rang ist auf BTC-Spot-
+  Paaren verfügbar, nicht auf Altcoins. Legende zeigt drei Dezimalstellen.
+- Eigenständige Näherung an Plan Cs veröffentlichte Grundformel
+  V = (m ln(P/A) + ln(P/ATH)) / σ. Standardgewicht m=1 ist **unsere Annahme**,
+  kein bestätigter Parameter der Originalserie. A = arithmetischer Mittelwert
+  der verfügbaren Tagesabschlüsse im zurückliegenden halben Bitcoin-Alter
+  (Kalenderzeit ab Genesis), ATH = höchster bisheriger Tagesabschluss. σ ist
+  die Wurzel der exponentiell geglätteten 365-Tage-Varianz täglicher logarithmischer
+  Renditen (730 Tage Halbwertszeit). Einstellungen sind änderbar.
+- Perzentil = Anteil der strikt niedrigeren früheren V-Werte ab Juli 2011.
+  Mind. 30 frühere Rangwerte, mindestens 90 % beobachtete Tagesrenditen im
+  Volatilitätsfenster. Keine künftigen Werte, keine künstlich gefüllten Preise;
+  bei fehlender Historie, Zeitlücken oder Quelle wird kein Wert erfunden.
+- Daten: Coin Metrics Community (CC, nicht-kommerziell), BTC PriceUSD,
+  UTC-Tagesabschluss ab Juli 2010. Öffentliche API ohne Schlüssel; lokale
+  6-Stunden-Zwischenspeicherung ausschließlich dieser Indikator-Historie.
+  Quellen: https://docs.coinmetrics.io/ und
+  https://x.com/TheRealPlanC/status/2132500961054622099 .
+  Die Hauptchart-Historie bleibt Binance; Werte vor dessen verfügbarem
+  Kurschart werden nicht abgebildet.
+- **Nicht** die Original-Stundenserie mit Bitstamp, Coin Metrics und
+  Blockzeit: keine stündliche Spannweite, keine identischen historischen
+  Extremwerte und keine geprüfte Übereinstimmung mit dem Referenzdiagramm.
+  Die genaue Gewichtung/Volatilitätsmethode ist nicht verifiziert.
+  Ein niedriger/hoher Rang garantiert keinen Boden/kein Hoch.
