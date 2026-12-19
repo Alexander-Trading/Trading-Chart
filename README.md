@@ -117,3 +117,15 @@ Keine Anlageberatung.
   Extremwerte und keine geprüfte Übereinstimmung mit dem Referenzdiagramm.
   Die genaue Gewichtung/Volatilitätsmethode ist nicht verifiziert.
   Ein niedriger/hoher Rang garantiert keinen Boden/kein Hoch.
+
+## Mobile Wischgesten (2026-12-19.4)
+
+Alle mobilen Dialoge, die Watchlist und die Auswahl-Popups (z. B. Zeitintervall)
+lassen sich am grauen Griff oder freien Bereich des Fensterkopfes nach unten
+ziehen. Kurze oder seitliche Bewegungen schließen nichts; die Oberfläche
+federt zurück. Listen und Formulare können weiterhin normal bedient und
+gescrollt werden, der Chart behält seine eigenen Gesten. Wischen in einem
+Bearbeitungsdialog entspricht „Abbrechen“ (inkl. Rücknahme unbestätigter
+Änderungen); die vorhandenen Schließen- und OK-Tasten bleiben erhalten.
+Auf dem Desktop wird kein Griff eingeblendet. Reduzierte Bewegung wird
+berücksichtigt.

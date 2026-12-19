@@ -196,3 +196,15 @@
   #tabs.cw-mobile-dock button small{font-size:8.5px}
   #cwMobileSymbolText{font-size:10px}
 }
+
+/* Mobile-only grab handle and swipe-to-dismiss motion. */
+.cw-swipe-grip{display:none}
+@media(max-width:899px){
+  .cw-swipe-grip{display:flex;flex:0 0 22px;min-height:22px;align-items:center;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+  .cw-swipe-grip::before{content:"";width:36px;height:4px;border-radius:4px;background:var(--dim);opacity:.65}
+  .sheet > h2,#side > .sideHead{touch-action:none}
+  #pop > .cw-swipe-grip{position:sticky;top:0;z-index:1;background:var(--panel);margin-top:-5px}
+  .cw-swipe-surface.cw-swipe-dragging,#side.open.cw-swipe-dragging{transform:translateY(var(--cw-swipe-y,0px));transition:none}
+  .cw-swipe-surface.cw-swipe-settling,#side.open.cw-swipe-settling{transform:translateY(var(--cw-swipe-y,0px));transition:transform 200ms cubic-bezier(.2,.8,.2,1)}
+  @media(prefers-reduced-motion:reduce){.cw-swipe-surface.cw-swipe-settling,#side.open.cw-swipe-settling{transition:none}}
+}

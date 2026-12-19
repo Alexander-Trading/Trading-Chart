@@ -49,6 +49,8 @@ def run():
         page.add_init_script('''if(!localStorage.getItem('cw.draw')) localStorage.setItem('cw.draw', JSON.stringify({BTCUSDT:[{id:1,k:"hline",pts:[{t:0,p:63000}],c:"#2962ff",w:2}]}));''')
         page.goto(url); page.wait_for_function('typeof B!=="undefined" && B.length===1000 && !!chart')
         assert page.evaluate('S.draw.BTCUSDT.length')==1
+        assert page.locator('.cw-swipe-grip:visible').count()==0
+        assert page.locator('#menu .sheet h2').evaluate('e=>getComputedStyle(e).touchAction')=='auto'
         page.locator('#top [data-cmd=workspace]').click()
         page.locator('[data-cw-layout="6"]').click()
         assert page.locator('.cw-mini').count()==5
@@ -257,8 +259,70 @@ def run():
         page.wait_for_function('document.querySelectorAll(".cw-mini").length===1 && document.querySelector(".cw-mini-status").hidden')
         assert page.locator('#chartStage').evaluate('e=>e.getBoundingClientRect().width <= innerWidth')
         if os.environ.get('CW_SCREENSHOTS'):page.screenshot(path=str(ROOT/'mobile.png'))
+        # Real touch events via Chromium's touch dispatcher, separate mobile context.
+        touch=browser.new_page(viewport={'width':390,'height':844},has_touch=True,is_mobile=True)
+        touch.on('pageerror',lambda e: errors.append(str(e)))
+        touch.route('https://**/*',lambda route:route.fulfill(json=fixture(route.request.url),headers={'Access-Control-Allow-Origin':'*'}))
+        if hasattr(touch,'route_web_socket'):touch.route_web_socket('wss://**/*',lambda ws:None)
+        touch.goto(url);touch.wait_for_function('!!chart && B.length')
+        cdp=touch.context.new_cdp_session(touch)
+        def drag(selector,dx,dy,cancel=False):
+            loc=touch.locator(selector);loc.wait_for(state='visible')
+            r=loc.bounding_box();x=r['x']+r['width']/2;y=r['y']+r['height']/2
+            cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':y}]})
+            for step in range(1,9):
+                cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x+dx*step/8,'y':y+dy*step/8}]})
+                touch.wait_for_timeout(20)
+            cdp.send('Input.dispatchTouchEvent',{'type':'touchCancel' if cancel else 'touchEnd','touchPoints':[]})
+            touch.wait_for_timeout(260)
+        def dismiss_dialog(id):
+            drag('#'+id+' .cw-swipe-grip',0,136)
+            touch.locator('#'+id).wait_for(state='hidden')
+        touch.locator('[data-tabn=menu]').tap()
+        drag('#menu .cw-swipe-grip',0,25)
+        assert touch.locator('#menu').is_visible()
+        assert touch.locator('#menu .sheet').evaluate("e=>!e.classList.contains('cw-swipe-settling') && getComputedStyle(e).transform==='none'")
+        drag('#menu .cw-swipe-grip',92,5)
+        assert touch.locator('#menu').is_visible()
+        drag('#menu .cw-swipe-grip',0,130,cancel=True)
+        assert touch.locator('#menu').is_visible()
+        # Scroll from content, not the top grip. No dismissal.
+        body=touch.locator('#menuBody')
+        assert body.evaluate('e=>e.scrollHeight>e.clientHeight')
+        drag('#menuBody',0,-110)
+        assert touch.locator('#menu').is_visible() and body.evaluate('e=>e.scrollTop>0')
+        dismiss_dialog('menu')
+        touch.locator('#cwMobileSymbol').tap();dismiss_dialog('cwDialog')
+        touch.locator('#cwMobileTf').tap();dismiss_dialog('pop')
+        touch.locator('#penBtn').tap();dismiss_dialog('dsheet')
+        assert touch.locator('#penBtn').get_attribute('aria-pressed')=='false'
+        touch.locator('#tabs [data-cmd=ind]').tap();dismiss_dialog('add')
+        touch.locator('#tabs [data-tabn=watch]').tap();touch.wait_for_timeout(300)
+        touch.locator('#q').tap()
+        assert touch.locator('#q').evaluate('e=>document.activeElement===e')
+        drag('#side > .cw-swipe-grip',0,136)
+        assert not touch.locator('#side').evaluate("e=>e.classList.contains('open')")
+        for f,id in [('openCfg()','cfg'),('openAlerts()','alr'),('openMarkets()','mk'),('openTree()','dtree')]:
+            touch.evaluate(f);dismiss_dialog(id)
+        touch.evaluate("document.getElementById('cyc').hidden=false");dismiss_dialog('cyc')
+        # Cancellation in a settings dialog restores values instead of silently committing them.
+        touch.evaluate("openSettings(S.inds.find(x=>x.t==='EMA'))")
+        touch.locator('#sp_n').fill('33');touch.locator('#sp_n').dispatch_event('change')
+        assert touch.evaluate("S.inds.find(x=>x.t==='EMA').p.n")==33
+        dismiss_dialog('set')
+        assert touch.evaluate("S.inds.find(x=>x.t==='EMA').p.n")==20
+        touch.evaluate("S.draw[S.sym]=[{id:123,k:'hline',pts:[{t:0,p:63000}],c:'#2962ff',w:2}];openDSet(S.draw[S.sym][0]);S.draw[S.sym][0].pts[0].p=64000")
+        dismiss_dialog('dset')
+        assert touch.evaluate('S.draw[S.sym][0].pts[0].p')==63000
+        touch.evaluate("S.draw[S.sym].push({id:124,k:'text',pts:[{t:B.at(-1).t0,p:63000}],c:'#2962ff',w:2});openText(S.draw[S.sym][1],null,true)")
+        touch.wait_for_timeout(100);dismiss_dialog('txt')
+        assert touch.evaluate('!S.draw[S.sym].some(x=>x.id===124)')
+        # Chart-area gestures cannot open or dismiss any dialog.
+        drag('#chart',0,75)
+        assert touch.locator('.dlg:visible').count()==0
+        touch.close()
         assert not errors,errors
-        print('PASS: desktop/mobile viewport; main chart, 4/2/1 chart layout, aux timeframe/EMA/symbol, compare scale, saved workspace, watchlist/groups, data window, collapse, config persistence; drawing export/import, log channel and oscillator; P2V daily percentile and no look-ahead; compact mobile dock, drawing mode, watchlist, hub; no page errors.')
+        print('PASS: desktop/mobile viewport; main chart, 4/2/1 chart layout, aux timeframe/EMA/symbol, compare scale, saved workspace, watchlist/groups, data window, collapse, config persistence; drawing export/import, log channel and oscillator; P2V daily percentile and no look-ahead; compact mobile dock, drawing mode, watchlist, hub; touch swipe dismiss, rebound, cancel, scrolling and settings rollback; no page errors.')
         browser.close()
     server.shutdown()
 if __name__=='__main__': run()
