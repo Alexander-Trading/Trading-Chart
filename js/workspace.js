@@ -174,11 +174,122 @@ const CW = (() => {
       '<label class="cw-option">Fadenkreuz zeitlich synchronisieren <input id="cwSyncCross" type="checkbox" '+(config.syncCross?'checked':'')+'></label>' +
       '<label class="cw-option">Dasselbe Symbol in allen Charts <input id="cwSyncSymbol" type="checkbox" '+(config.syncSymbol?'checked':'')+'></label>' +
       '<p class="cw-note">Der Hauptchart enthält deine Zeichenwerkzeuge und alle Indikatoren. Zusätzliche Charts haben eigene Symbole, Intervalle und eine Indikator-Auswahl.</p>' +
+      '<div class="cw-work-row"><div class="cw-grow"><strong>Zeichnungen sichern &amp; übertragen</strong><small>iPhone und Mac · Datei-Backup</small></div>' + button('Öffnen','drawingBackup') + '</div>' +
       '<div class="cw-subhead">Gespeicherte Arbeitsplätze</div><label class="cw-option">Änderungen am aktiven Layout automatisch speichern <input id="cwAuto" type="checkbox" '+(auto?'checked':'')+'></label>' +
       '<form class="cw-form" data-cw-form="saveLayout"><input aria-label="Name des Arbeitsplatzes" placeholder="z. B. Bitcoin Analyse" maxlength="50" required><button type="submit" class="cw-action primary">Neu speichern</button></form>'+
       (w ? '<div class="cw-work-row"><div class="cw-grow"><strong>' + esc(w.name) + '</strong><small>Aktiver Arbeitsplatz</small></div>' + button('Aktualisieren','saveCurrent') + '</div>' : '') +
       (saved.length ? saved.map(x => '<div class="cw-work-row"><div class="cw-grow"><strong>' + esc(x.name) + '</strong><small>' + esc(x.state?.sym || '') + ' · ' + esc(x.state?.tf || '') + ' · ' + (x.state?.workspace?.count || 1) + ' Chart(s)' + (x.id===active?' · Aktiv':'') + '</small></div><button class="cw-action" data-cw-load="' + esc(x.id) + '">Öffnen</button><button class="cw-action danger" data-cw-delete="' + esc(x.id) + '" aria-label="Arbeitsplatz löschen">×</button></div>').join('') : '<p class="cw-note">Noch keine Arbeitsplätze gespeichert.</p>') +
       '<p class="cw-note">Layouts werden nur auf diesem Gerät gespeichert. Zeichnungen und Watchlists bleiben unabhängig vom Layout erhalten.</p>');
+  }
+
+  /* ---------- Zeichnungen zwischen Geräten übertragen ---------- */
+  const backupFormat = 'chartwerk-drawings', backupLimit = 5 * 1024 * 1024;
+  const object = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+  const color = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+  const finite = v => typeof v === 'number' && Number.isFinite(v);
+  function cleanDrawings(source) {
+    if (!object(source)) throw Error('Zeichnungsliste fehlt.');
+    const result = {};
+    let count = 0, points = 0;
+    for (const [sym, drawings] of Object.entries(source)) {
+      if (!validSym(sym) || !Array.isArray(drawings)) throw Error('Ungültiges Symbol oder Zeichnungsliste.');
+      const ids = new Set();
+      result[sym] = drawings.map(d => {
+        const tool = object(d) && Object.hasOwn(TOOL, d.k) ? TOOL[d.k] : null;
+        const minimum = tool && ['long','short'].includes(d.k) ? 2 : tool && tool.np > 0 ? tool.np : 2;
+        if (!tool || d.k === 'cursor' || tool.temp || !finite(d.id) || ids.has(d.id) ||
+            !Array.isArray(d.pts) || d.pts.length < minimum || d.pts.length > 20000 ||
+            !d.pts.every(q => object(q) && finite(q.t) && Math.abs(q.t) <= 8.64e15 && finite(q.p)) ||
+            (++count > 20000) || ((points += d.pts.length) > 200000)) throw Error('Ungültige oder zu viele Zeichnungen.');
+        ids.add(d.id);
+        const o = { id:d.id, k:d.k, pts:d.pts.map(({t,p})=>({t,p})), c:color(d.c)?d.c:'#2962ff' };
+        for (const key of ['fc','tc']) if (color(d[key])) o[key] = d[key];
+        for (const key of ['w','ls','la','fa','fs','dev','acc','risk','tp','sl']) if (finite(d[key])) o[key] = d[key];
+        for (const key of ['axis','bd','bold','el','er','fill','fpr','ftl','hid','it','lock','mid','rev','stats','tbg','_fcSet']) if (typeof d[key] === 'boolean') o[key] = d[key];
+        for (const [key, choices] of [['flab',['l','r','off']],['tal',['l','c','r']],['tpos',['top','mid','bot']]]) if (choices.includes(d[key])) o[key] = d[key];
+        if (typeof d.text === 'string') o.text = d.text.slice(0,20000);
+        if (typeof d.group === 'string') o.group = d.group.slice(0,60);
+        if (object(d.vis)) o.vis = Object.fromEntries(['min','h','d','w','M'].filter(k=>typeof d.vis[k]==='boolean').map(k=>[k,d.vis[k]]));
+        if (d.lv != null) {
+          if (!Array.isArray(d.lv) || d.lv.length > 100 || !d.lv.every(a=>Array.isArray(a)&&finite(a[0])&&color(a[1])&&[0,1,true,false].includes(a[2]))) throw Error('Ungültige Fibonacci-Stufen.');
+          o.lv=d.lv.map(([f,c,on])=>[f,c,on?1:0]);
+        }
+        if (['long','short'].includes(o.k) && (!finite(o.tp)||!finite(o.sl))) throw Error('Ziel oder Stopp fehlt.');
+        return o;
+      });
+    }
+    return result;
+  }
+  const drawCount = v => Object.values(v).reduce((n,a)=>n+a.length,0);
+  function drawingFile() {
+    const data = cleanDrawings(S.draw);
+    const json = JSON.stringify({format:backupFormat,version:1,exportedAt:new Date().toISOString(),drawings:data});
+    const stamp = new Date().toISOString().replace(/[:.]/g,'-');
+    return new File([json], 'Chartwerk-Zeichnungen-' + stamp + '.json', {type:'application/json'});
+  }
+  function exportDrawings(share=false) {
+    let file;
+    try { file = drawingFile(); if (file.size > backupLimit) throw Error('Datei ist größer als 5 MB.'); }
+    catch (e) { toast('Export fehlgeschlagen',e.message); return; }
+    if (share && navigator.canShare?.({files:[file]})) {
+      navigator.share({files:[file],title:'Chartwerk-Zeichnungen'}).catch(e=>{if(e.name!=='AbortError')toast('Teilen fehlgeschlagen','Nutze Datei speichern.');}); return;
+    }
+    const url = URL.createObjectURL(file), a = document.createElement('a');
+    a.href=url; a.download=file.name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+    toast('Zeichnungsdatei erstellt',' Speichere sie z. B. in iCloud Drive.');
+  }
+  let pendingDrawings = null;
+  function openDrawingBackup() {
+    pendingDrawings = null;
+    dialog('drawingBackup','Zeichnungen übertragen',
+      '<p class="cw-note">Alle Zeichnungen werden auf diesem Gerät automatisch gespeichert. Für den Mac oder ein anderes Gerät: erst als JSON-Datei speichern bzw. teilen, dann dort importieren. Keine automatische Cloud-Synchronisierung.</p>'+
+      '<div class="cw-work-row"><div class="cw-grow"><strong>'+drawCount(S.draw)+' Zeichnungen</strong><small>Alle Symbole, Farben, Texte und Gruppen</small></div></div>'+
+      '<div class="cw-form">'+button('Datei speichern','exportDrawings','primary')+(navigator.share&&navigator.canShare?button('Teilen / iCloud','shareDrawings'):'')+'</div>'+
+      '<div class="cw-subhead">Vom anderen Gerät übernehmen</div>'+
+      '<label class="cw-option" for="cwDrawingFile">JSON-Datei auswählen</label><input id="cwDrawingFile" class="cw-input" type="file" accept=".json,application/json">'+
+      '<div id="cwDrawingPreview" aria-live="polite"></div><p class="cw-note">Die Datei enthält deine Zeichnungen, aber keine Layouts, Alarme oder Watchlists. Speichere regelmäßig eine Sicherung.</p>');
+  }
+  async function readDrawingFile(file) {
+    const token = dialogToken;
+    pendingDrawings = null;
+    const preview = $('cwDrawingPreview');
+    preview.textContent = file ? 'Datei wird geprüft …' : '';
+    if (!file) return;
+    try {
+      if (file.size > backupLimit) throw Error('Datei ist größer als 5 MB.');
+      const v = JSON.parse(await file.text());
+      if (dialogToken !== token || dialogType !== 'drawingBackup') return;
+      if (!object(v)||v.format!==backupFormat||v.version!==1) throw Error('Keine unterstützte Chartwerk-Zeichnungsdatei.');
+      pendingDrawings = cleanDrawings(v.drawings);
+      const n = drawCount(pendingDrawings);
+      preview.innerHTML = '<div class="cw-work-row"><strong>'+n+' Zeichnungen in '+Object.keys(pendingDrawings).length+' Symbolen</strong></div>'+
+        '<p class="cw-note">Zusammenführen: neue Zeichnungen hinzufügen und gleiche IDs mit dem Stand der Datei aktualisieren. Andere lokale Zeichnungen bleiben.</p>'+
+        '<div class="cw-form">'+button('Zusammenführen','mergeDrawings','primary')+button('Alle ersetzen','replaceDrawings','danger')+'</div>'+
+        '<p class="cw-note">„Alle ersetzen“ übernimmt exakt den Dateistand und entfernt nicht enthaltene Zeichnungen. Erst sichern!</p>';
+    } catch (e) { if (dialogToken===token) preview.textContent='Import nicht möglich: '+e.message; }
+  }
+  function importDrawings(replace=false) {
+    if (!pendingDrawings) return;
+    const incoming = pendingDrawings;
+    if (replace && !confirm('Alle lokalen Zeichnungen durch diese Datei ersetzen? Nicht enthaltene Zeichnungen werden gelöscht.')) return;
+    if (!replace && !confirm('Zeichnungen zusammenführen? Gleichnamige IDs werden mit dem Stand der Datei aktualisiert; andere lokale Zeichnungen bleiben erhalten.')) return;
+    let next;
+    try {
+      next=replace?clone(incoming):cleanDrawings(S.draw);
+      if (!replace) for (const [sym,arr] of Object.entries(incoming)) {
+        const rows = new Map((next[sym]||[]).map(d=>[d.id,d]));
+        for (const d of arr) rows.set(d.id,d);
+        next[sym]=[...rows.values()];
+      }
+      next=cleanDrawings(next);
+      // Erst erfolgreich persistieren, dann den sichtbaren Zustand ändern.
+      localStorage.setItem('cw.draw',JSON.stringify(next));
+    } catch(e) {toast('Import nicht gespeichert',e.message);return;}
+    S.draw=next;
+    for (const sym of Object.keys(HIST)) delete HIST[sym];
+    resetDrawState(); redraw(); if (!$('dtree').hidden) openTree();
+    openDrawingBackup(); toast('Zeichnungen importiert',' '+drawCount(next)+' Zeichnungen auf diesem Gerät.');
   }
 
   /* ---------- Zusatzcharts ---------- */
@@ -413,7 +524,8 @@ const CW = (() => {
     });
     content().addEventListener('change',e=>{
       const t=e.target;
-      if(t.id==='cwSyncCross'){config.syncCross=t.checked;save();if(!t.checked)for(const a of liveAux)a.chart.clearCrosshairPosition();}
+      if(t.id==='cwDrawingFile'){readDrawingFile(t.files?.[0]);}
+      else if(t.id==='cwSyncCross'){config.syncCross=t.checked;save();if(!t.checked)for(const a of liveAux)a.chart.clearCrosshairPosition();}
       else if(t.id==='cwSyncSymbol'){config.syncSymbol=t.checked;save();renderAux();connect();}
       else if(t.id==='cwAuto'){auto=t.checked;save();}
       else if(t.id==='cwEditWatch'){selectWatch(t.value);openWatchEditor();}
@@ -426,6 +538,11 @@ const CW = (() => {
       else if(b.dataset.cwDelete){const w=saved.find(x=>x.id===b.dataset.cwDelete);if(w&&confirm('Arbeitsplatz "'+w.name+'" löschen?')){saved=saved.filter(x=>x!==w);if(active===w.id)active=null;save();openWorkspace();}}
       else if(b.dataset.cwRemovecompare)removeCompare(b.dataset.cwRemovecompare);
       else if(b.dataset.cwMove){const [i,d]=b.dataset.cwMove.split(':'),a=+i,j=a+(d==='up'?-1:1);if(j>=0&&j<S.watch.length){[S.watch[a],S.watch[j]]=[S.watch[j],S.watch[a]];watch().sort='manual';saveWatch();renderWatchControls();renderList();openWatchEditor();}}
+      else if(b.dataset.cwAction==='drawingBackup')openDrawingBackup();
+      else if(b.dataset.cwAction==='exportDrawings')exportDrawings();
+      else if(b.dataset.cwAction==='shareDrawings')exportDrawings(true);
+      else if(b.dataset.cwAction==='mergeDrawings')importDrawings();
+      else if(b.dataset.cwAction==='replaceDrawings')importDrawings(true);
       else if(b.dataset.cwAction==='saveCurrent')saveCurrent();
       else if(b.dataset.cwAction==='addCompare')openSearch('compare');
       else if(b.dataset.cwAction==='deleteWatch'&&watches.lists.length>1&&confirm('Watchlist "'+watch().name+'" löschen?')){watches.lists=watches.lists.filter(x=>x.id!==watch().id);selectWatch(watches.lists[0].id);openWatchEditor();}
