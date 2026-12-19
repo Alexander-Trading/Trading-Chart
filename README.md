@@ -70,3 +70,18 @@ Keine Anlageberatung.
   20/80 sind exakt die Bandgrenzen, 50 die geometrische Mitte.
   Keine On-Chain-Daten, keine historische Kalibrierung und keine Prognosegarantie.
   Die ersten n−1 Kerzen bleiben leer. Berechnung nur aus aktuellen/früheren Kerzen.
+
+
+## Mobile Chartansicht (2026-12-19.2)
+
+- Eine kompakte Dock-Leiste unten mit Symbol, Intervall, Zeichnen, Indikatoren,
+  Watchlist und Analyse. Die Chartfläche erhält mehr Höhe; Desktop bleibt unverändert.
+- Aktiver Zeichenmodus ersetzt das Dock durch Werkzeugwechsel, Zurück, Magnet,
+  Zeichenmodus beibehalten, Ausblenden und Sperren. Favoriten und Zeichnungsstile
+  bleiben erhalten.
+- Analyse-Menü mit gruppierten Kacheln für Layout, Datei-Backup, Einstellungen,
+  Screenshot, Indikatoren, Vergleich, Zeichnungen, Alarme, Märkte, Zyklus und
+  Skalenoptionen. Zeitintervalle samt Favoriten sind direkt über das Dock erreichbar.
+- Größere Watchlist-Zeilen mit Kurs und Veränderung untereinander, Details optional
+  aufklappbar, Rückkehr zum aktiven Chart über die Fußleiste. Keine neuen
+  Datenanbieter oder automatisch synchronisierten Konten.
