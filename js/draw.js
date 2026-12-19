@@ -670,6 +670,7 @@ function utilButtons() {
 }
 function renderTools() {
   const el = $('tools'), dk = desk();
+  $('app').classList.toggle('cw-drawing', !dk && !!tool);
   const tb = (k, title, ic, pressed, extra = '') => `<button class="tl${extra}" data-tool="${k}" aria-pressed="${!!pressed}" title="${esc(title)}" aria-label="${esc(title)}">${ic}</button>`;
   let h = '';
   if (dk) {
@@ -688,7 +689,8 @@ function renderTools() {
     h = `<button class="tl" data-x="back" aria-label="Zeichnen beenden">${ICX.back}</button>`
       + `<button class="tl" data-x="sheet" aria-pressed="true" title="${esc(TOOL[tool].n)}" aria-label="Werkzeug wechseln">${TOOL[tool].ic}</button><span class="hsep"></span>`
       + utilButtons().replace(/data-x="stay"/, 'data-x="stay"')
-      + `<button class="tl" data-x="hide" aria-pressed="${S.hideDraw}" aria-label="Ausblenden">${S.hideDraw ? ICX.eyeOff : ICX.eye}</button>`;
+      + `<button class="tl" data-x="hide" aria-pressed="${S.hideDraw}" aria-label="Ausblenden">${S.hideDraw ? ICX.eyeOff : ICX.eye}</button>
+      <button class="tl" data-x="lock" aria-pressed="${S.lockDraw}" aria-label="Sperren">${S.lockDraw ? ICX.lock : ICX.unlock}</button>`;
     el.classList.add('open', 'drawbar');
   } else { el.classList.remove('open', 'drawbar'); }
   el.innerHTML = h;
