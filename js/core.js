@@ -1,6 +1,6 @@
 /* Chartwerk – Kern: Zustand, Daten, Chart, Indikatoren, Legende. Kurse: Binance öffentliche Marktdaten. Charts: TradingView Lightweight Charts (Apache 2.0). */
 const LC = window.LightweightCharts;
-const VERSION = '2026-12-19.4';
+const VERSION = '2026-12-19.5';
 const API = ['https://data-api.binance.vision', 'https://api.binance.com'];
 const WSS = ['wss://data-stream.binance.vision', 'wss://stream.binance.com:9443'];
 // [Binance-Intervall, Kurzname, Langname, Gruppe, Dauer in ms]
@@ -130,7 +130,7 @@ async function klines(sym, tf, endTime) {
 
 /* ---------- Chart ---------- */
 let B = [], idx = new Map(), chart = null, cs = null, prim = null;
-let loadingMore = false, noMore = false, loadSeq = 0, hovering = false, pendingRange = null, hoverIdx = null, selId = null, paneRO = null;
+let historyError = false, loadingMore = false, noMore = false, loadSeq = 0, hovering = false, pendingRange = null, hoverIdx = null, selId = null, paneRO = null;
 const probe = document.createElement('span'); probe.style.display = 'none'; document.body.appendChild(probe);
 function tc(v) { probe.style.color = `var(${v})`; return getComputedStyle(probe).color; }
 function rgba(col, a) {
@@ -362,16 +362,17 @@ async function loadMore() {
   loadingMore = true;
   const seq = loadSeq, sym = S.sym, tf = S.tf;
   try {
-    const older = await klines(sym, tf, B[0].t0 - 1);
+    const result = await mainKlines(sym, tf, B[0].t0 - 1);
+    const older = result.bars;
     if (seq !== loadSeq) return;
     const fresh = older.filter(b => b.t0 < B[0].t0);
-    if (!fresh.length) { noMore = true; return; }
-    if (older.length < 1000) noMore = true;
+    historyError = !!result.historyError; noMore = result.done;
+    if (!fresh.length) { legend(hoverIdx); return; }
     const r = chart.timeScale().getVisibleLogicalRange();
     B = fixTimes(fresh.concat(B));
     setAll();
     if (r) chart.timeScale().setVisibleLogicalRange({ from: r.from + fresh.length, to: r.to + fresh.length });
-  } catch (e) { /* nächster Scroll versucht es erneut */ } finally { loadingMore = false; }
+  } catch (e) { /* nächster Scroll versucht es erneut */ } finally { if (seq === loadSeq) loadingMore = false; }
 }
 
 /* ---------- Legende ---------- */
@@ -402,7 +403,7 @@ function lrow(x) {
 function buildLegend() {
   const [base, q] = split(S.sym), tf = TF(S.tf)[1], ov = S.inds.filter(x => CAT[x.t].overlay);
   const chev = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${S.coll ? 'M4 6l4 4 4-4' : 'M4 10l4-4 4 4'}"/></svg>`;
-  $('legend').innerHTML = `<div class="row ttl"><b>${esc(base)} / ${esc(q)} · ${esc(tf)} · Binance</b></div>${S.cfg.ohlc ? '<div class="row num" id="ohlc"></div>' : ''}`
+  $('legend').innerHTML = `<div class="row ttl"><b>${esc(base)} / ${esc(q)} · ${esc(tf)} · <span id="chartSource">Binance</span></b></div>${S.cfg.ohlc ? '<div class="row num" id="ohlc"></div>' : ''}`
     + (S.coll ? '' : ov.map(lrow).join(''))
     + (ov.length ? `<button class="lcoll" data-act="coll" aria-label="${S.coll ? 'Indikatoren einblenden' : 'Indikatoren ausblenden'}" title="${S.coll ? 'Indikatoren einblenden' : 'Indikatoren ausblenden'}">${chev}${S.coll ? ov.length : ''}</button>` : '');
   $('paneLegends').innerHTML = S.inds.filter(x => !CAT[x.t].overlay).map(x => `<div class="plg" data-pane="${x.pane}">${lrow(x)}</div>`).join('');
@@ -443,6 +444,15 @@ function onCross(p) {
 function legend(i) {
   if (!B.length) return;
   if (i == null || i < 0 || i >= B.length) i = B.length - 1;
+  const source = $('chartSource');
+  if (source) {
+    const mixed = !!B[0]?.historySource;
+    const name = B[i]?.historySource || 'Binance';
+    const label = mixed ? name + (B[i]?.historySource ? ' (Historie)' : ' + USD-Historie') :
+      (historyError ? 'Binance · ältere Daten nicht erreichbar' : 'Binance');
+    if (source.textContent !== label) source.textContent = label;
+    source.title = mixed ? 'Historische Kerzen: Bitstamp BTC/USD als Näherung für BTC/USDT; ab Binance-Start echte Binance-Kurse. Handelsvolumen stammt jeweils vom angezeigten Anbieter.' : label;
+  }
   const o = $('ohlc');
   if (o) {
     const b = B[i], prev = B[i - 1], ch = prev ? b.close - prev.close : null, chp = prev ? (b.close / prev.close - 1) * 100 : null;
@@ -492,17 +502,18 @@ function head() {
 function status(t) { const s = $('status'); s.hidden = !t; s.textContent = t || ''; }
 async function load() {
   const seq = ++loadSeq, sym = S.sym, tf = S.tf;
-  noMore = false; loadingMore = false; B = []; resetDrawState();
+  noMore = false; historyError = false; loadingMore = false; B = []; resetDrawState();
   status('Lade Kursdaten …'); head();
   try {
-    const [bars, info] = await Promise.all([klines(sym, tf), META[sym] ? Promise.resolve(null) : api(`/api/v3/exchangeInfo?symbol=${sym}`).catch(() => null)]);
+    const [result, info] = await Promise.all([mainKlines(sym, tf), META[sym] ? Promise.resolve(null) : api(`/api/v3/exchangeInfo?symbol=${sym}`).catch(() => null)]);
     if (seq !== loadSeq) return;
+    const bars = result.bars;
     if (info && info.symbols && info.symbols[0]) {
       const s = info.symbols[0], f = (s.filters || []).find(x => x.filterType === 'PRICE_FILTER'), tk = f ? f.tickSize.replace(/0+$/, '') : '';
       META[sym] = { b: s.baseAsset, q: s.quoteAsset, d: tk.includes('.') ? tk.split('.')[1].length : 0 }; store.set('meta', META);
     }
     P = META[sym] && META[sym].d != null ? META[sym].d : (bars.length ? guessDec(bars[bars.length - 1].close) : 2);
-    if (bars.length < 1000) noMore = true;
+    noMore = result.done; historyError = !!result.historyError;
     B = bars;
     disposeMainChart();
     build();

@@ -457,7 +457,7 @@ async function screenshot() {
     const g = c.getContext('2d'), [b, q] = split(S.sym), last = B[B.length - 1];
     g.fillStyle = tc('--bg'); g.fillRect(0, 0, c.width, c.height); g.drawImage(shot, 0, hd);
     g.fillStyle = tc('--ink'); g.font = `600 ${Math.round(hd * 0.36)}px -apple-system,sans-serif`; g.textBaseline = 'middle';
-    g.fillText(`${b}/${q} · ${TF(S.tf)[1]} · Binance · ${fmt(last.close)} · ${new Date().toLocaleString('de-DE')} · Chartwerk`, hd * 0.3, hd / 2);
+    g.fillText(`${b}/${q} · ${TF(S.tf)[1]} · ${B[0]?.historySource ? "Binance + Bitstamp USD-Historie" : "Binance"} · ${fmt(last.close)} · ${new Date().toLocaleString('de-DE')} · Chartwerk`, hd * 0.3, hd / 2);
     const blob = await new Promise(r => c.toBlob(r, 'image/png')), name = `${b}${q}_${S.tf}_${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.png`;
     const file = new File([blob], name, { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; }
