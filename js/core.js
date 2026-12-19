@@ -150,10 +150,20 @@ function pfFor(kind) {
   return priceFmt();
 }
 const scaleMode = () => S.scale === 'log' ? 1 : S.scale === 'pct' ? 2 : 0;
+function disposeMainChart() {
+  const old = chart;
+  chart = null;
+  if (paneRO) { paneRO.disconnect(); paneRO = null; }
+  if (old) {
+    old.unsubscribeCrosshairMove(onCross);
+    old.unsubscribeClick(onClick);
+    old.timeScale().unsubscribeVisibleLogicalRangeChange(onRange);
+    old.remove();
+  }
+}
 function build() {
   const range = chart ? chart.timeScale().getVisibleLogicalRange() : null;
-  if (chart) { chart.remove(); chart = null; }
-  if (paneRO) { paneRO.disconnect(); paneRO = null; }
+  disposeMainChart();
   const el = $('chart'), line = tc('--line'), grid = document.documentElement.dataset.theme === 'light' ? '#f0f3fa' : 'rgba(255,255,255,.06)';
   const volOn = S.inds.some(x => x.t === 'VOL' && !x.hide);
   chart = LC.createChart(el, {
@@ -420,6 +430,7 @@ function vals(x, i) {
   return h;
 }
 function onCross(p) {
+  if (!chart) return;
   onCrossDraw(p);
   hovering = !!(p && p.time !== undefined && p.point);
   hoverIdx = hovering ? idx.get(p.time) : null;
@@ -487,7 +498,7 @@ async function load() {
     P = META[sym] && META[sym].d != null ? META[sym].d : (bars.length ? guessDec(bars[bars.length - 1].close) : 2);
     if (bars.length < 1000) noMore = true;
     B = bars;
-    if (chart) { chart.remove(); chart = null; }
+    disposeMainChart();
     build();
     status(bars.length ? '' : 'Für dieses Symbol gibt es keine Kursdaten.');
     head();
