@@ -17,6 +17,7 @@ jobs:
       - run: for file in js/*.js sw.js; do node --check "$file" || exit; done
       - run: pip install 'playwright>=1.48,<2'
       - run: python -m playwright install --with-deps chromium
+      - run: python tests/history_smoke.py
       - run: python tests/workspace_smoke.py
         env:
           CW_SCREENSHOTS: '1'

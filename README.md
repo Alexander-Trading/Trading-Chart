@@ -110,7 +110,7 @@ Keine Anlageberatung.
   6-Stunden-Zwischenspeicherung ausschließlich dieser Indikator-Historie.
   Quellen: https://docs.coinmetrics.io/ und
   https://x.com/TheRealPlanC/status/2132500961054622099 .
-  Die Hauptchart-Historie bleibt Binance; Werte vor dessen verfügbarem
+  Die Hauptchart-Historie verwendet Binance und, bei BTC/USDT auf Tages- bis Monatsebene, ältere Bitstamp-Kerzen; Werte vor dem verfügbaren
   Kurschart werden nicht abgebildet.
 - **Nicht** die Original-Stundenserie mit Bitstamp, Coin Metrics und
   Blockzeit: keine stündliche Spannweite, keine identischen historischen
@@ -129,3 +129,18 @@ Bearbeitungsdialog entspricht „Abbrechen“ (inkl. Rücknahme unbestätigter
 Änderungen); die vorhandenen Schließen- und OK-Tasten bleiben erhalten.
 Auf dem Desktop wird kein Griff eingeblendet. Reduzierte Bewegung wird
 berücksichtigt.
+
+
+## Längere Bitcoin-Historie (2026-12-19.5)
+
+- BTC/USDT-Hauptchart: Binance bleibt die Live- und primäre historische Quelle.
+  Ältere Bitstamp BTC/USD-Tageskerzen (ab August 2011, soweit abrufbar) ergänzen
+  die Historie ab Binance-Start rückwärts. Bei 3T, 1W und 1M werden echte
+  OHLCV-Werte periodengerecht aggregiert. Binance-Kerzen haben Vorrang.
+- USD ist eine Näherung für USDT; Volumina stammen von unterschiedlichen
+  Börsen und sind nicht direkt vergleichbar. Die Chartlegende nennt die Quelle
+  des betrachteten Datenpunkts. Keine erfundenen Kerzen oder Kursinterpolation.
+- Bei 1T lädt die App beim Zurückscrollen weitere Daten; bei 1W/1M ist
+  die lange Historie direkt abrufbar. „Alle“ zeigt die gesamte Monats-Historie.
+  Andere Paare und Intraday bleiben unverändert. Bei API-Ausfall bleibt
+  Binance benutzbar; erneutes Zurückscrollen versucht den Abruf erneut.
