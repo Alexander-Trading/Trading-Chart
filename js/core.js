@@ -1,6 +1,6 @@
 /* Chartwerk – Kern: Zustand, Daten, Chart, Indikatoren, Legende. Kurse: Binance öffentliche Marktdaten. Charts: TradingView Lightweight Charts (Apache 2.0). */
 const LC = window.LightweightCharts;
-const VERSION = '2026-12-19.1';
+const VERSION = '2026-12-19.2';
 const API = ['https://data-api.binance.vision', 'https://api.binance.com'];
 const WSS = ['wss://data-stream.binance.vision', 'wss://stream.binance.com:9443'];
 // [Binance-Intervall, Kurzname, Langname, Gruppe, Dauer in ms]
@@ -475,6 +475,9 @@ function head() {
   const last = B[B.length - 1], t = PX[S.sym];
   const c = last ? last.close : t ? t.c : null;
   $('symPx').textContent = c == null ? '–' : fmt(c);
+  $('cwMobileSymbolText').textContent = base + '/' + q;
+  $('cwWatchCurrent').textContent = base + '/' + q;
+  $('cwWatchCurrentPrice').textContent = c == null ? '–' : fmt(c);
   const ch = t && t.o ? (c / t.o - 1) * 100 : null;
   const e = $('symChg'); e.textContent = ch == null ? '' : pf.format(ch) + ' %'; e.className = 'chg num ' + (ch == null ? '' : ch >= 0 ? 'up' : 'down');
   $('star').setAttribute('aria-pressed', S.watch.includes(S.sym));
