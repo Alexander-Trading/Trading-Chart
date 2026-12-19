@@ -47,3 +47,26 @@ Keine Anlageberatung.
   bleiben im lokalen Browser-Speicher; keine geräteübergreifende Synchronisierung.
 - Zusatzcharts werden über denselben Binance-WebSocket aktualisiert. Tests:
   `python tests/workspace_smoke.py` mit Playwright/Chromium und simulierten Binance-Daten.
+
+
+## Zeichnungen übertragen & logarithmischer Zykluskanal (2026-12-19.1)
+
+- iPhone: Menü → Arbeitsplatz → Zeichnungen sichern & übertragen → Datei speichern
+  oder Teilen / iCloud. In iCloud Drive ablegen oder per AirDrop an den Mac senden.
+- Mac: Layout/Arbeitsplatz → Zeichnungen sichern & übertragen → JSON-Datei auswählen.
+  „Zusammenführen“ aktualisiert gleiche Zeichnungs-IDs und behält andere Zeichnungen;
+  „Alle ersetzen“ übernimmt nach Bestätigung exakt den Dateistand (vorher sichern).
+  Es werden alle Symbole, Punkte, Farben, Texte, Gruppen und Zeichnungsstile übertragen.
+  Alarme, Watchlists und Layouts sind nicht enthalten. Es bleibt ein manueller
+  Transfer, keine automatische Gerätesynchronisierung.
+- Unter Indikatoren → Bitcoin-Zyklus: „Logarithmischer Zykluskanal“ und
+  „Logarithmischer Zyklusoszillator“. Für BTC den Wochenchart (1W) und die
+  logarithmische Preisskala verwenden. Beide Indikatoren mit denselben Einstellungen
+  (Standard 104 Kerzen, Bandbreite 2) betreiben.
+- Eigenes preisbezogenes Modell, **nicht** ERFM/Bitcoin Ceiling: über die letzten
+  n Schlusskurse werden Mittelwert μ und Standardabweichung σ ihrer natürlichen
+  Logarithmen berechnet. Grenzen exp(μ ± max(0,05, k·σ)).
+  Der Oszillator ist 50 + 30·(ln(Kurs)−μ)/max(0,05,k·σ), begrenzt auf 0–100;
+  20/80 sind exakt die Bandgrenzen, 50 die geometrische Mitte.
+  Keine On-Chain-Daten, keine historische Kalibrierung und keine Prognosegarantie.
+  Die ersten n−1 Kerzen bleiben leer. Berechnung nur aus aktuellen/früheren Kerzen.
