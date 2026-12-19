@@ -171,6 +171,30 @@ def run():
         if os.environ.get('CW_SCREENSHOTS'):
             page.locator('#toast .tst button').evaluate_all('xs=>xs.forEach(x=>x.click())')
             page.screenshot(path=str(ROOT/'p2v.png'))
+        # Isolated mobile daily chart: P2V has a legible dedicated pane, and a
+        # blocked data source must leave the entire indicator empty.
+        pv=browser.new_page(viewport={'width':390,'height':844})
+        pv.on('pageerror',lambda e: errors.append(str(e)))
+        pv.route('https://**/*',lambda route:route.fulfill(json=fixture(route.request.url),headers={'Access-Control-Allow-Origin':'*'}))
+        if hasattr(pv,'route_web_socket'): pv.route_web_socket('wss://**/*',lambda ws:None)
+        pv.add_init_script('''localStorage.setItem('cw.inds', JSON.stringify([{t:'P2V'}]));localStorage.setItem('cw.tf',JSON.stringify('1d'));localStorage.setItem('cw.scale',JSON.stringify('log'));''')
+        pv.goto(url)
+        pv.wait_for_function("!!chart && S.inds.find(x=>x.t==='P2V')?.R.l.some(v=>v!=null)")
+        pv.evaluate('chart.timeScale().setVisibleLogicalRange({from:400,to:B.length+3})')
+        pv.wait_for_timeout(300)
+        assert pv.locator('#paneLegends').inner_text().find('P2V Percentile')>=0
+        if os.environ.get('CW_SCREENSHOTS'):pv.screenshot(path=str(ROOT/'mobile-p2v.png'))
+        pv.close()
+        badp=browser.new_page(viewport={'width':390,'height':844})
+        badp.on('pageerror',lambda e: errors.append(str(e)))
+        badp.route('https://**/*',lambda route:route.fulfill(status=503,body='Unavailable',headers={'Access-Control-Allow-Origin':'*'}) if 'coinmetrics.io' in route.request.url else route.fulfill(json=fixture(route.request.url),headers={'Access-Control-Allow-Origin':'*'}))
+        if hasattr(badp,'route_web_socket'):badp.route_web_socket('wss://**/*',lambda ws:None)
+        badp.add_init_script('''localStorage.setItem('cw.inds',JSON.stringify([{t:'P2V'}]));localStorage.setItem('cw.tf',JSON.stringify('1d'));''')
+        badp.goto(url)
+        badp.wait_for_function("!!chart && P2V.err && !P2V.pending")
+        assert badp.evaluate("S.inds.find(x=>x.t==='P2V').R.l.every(v=>v===null)")
+        assert 'Tagesdaten nicht erreichbar' in badp.locator('#paneLegends').inner_text()
+        badp.close()
         # Remove P2V so the original mobile regression scenario remains unchanged.
         page.locator('#paneLegends .lrow').filter(has_text='P2V Percentile').locator('[data-act=del]').evaluate('b=>b.click()')
         # Mobile size and menu usability; physical iOS testing still needed.
