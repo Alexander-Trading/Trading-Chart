@@ -261,12 +261,13 @@ def run():
         if os.environ.get('CW_SCREENSHOTS'):page.screenshot(path=str(ROOT/'mobile.png'))
         # Real touch events via Chromium's touch dispatcher, separate mobile context.
         touch=browser.new_page(viewport={'width':390,'height':844},has_touch=True,is_mobile=True)
-        touch.on('pageerror',lambda e: errors.append(str(e)))
+        touch.on('pageerror',lambda e: (errors.append(str(e)),print('TOUCH ERROR:', e, getattr(e,'stack',''),flush=True)))
         touch.route('https://**/*',lambda route:route.fulfill(json=fixture(route.request.url),headers={'Access-Control-Allow-Origin':'*'}))
         if hasattr(touch,'route_web_socket'):touch.route_web_socket('wss://**/*',lambda ws:None)
         touch.goto(url);touch.wait_for_function('!!chart && B.length')
         cdp=touch.context.new_cdp_session(touch)
         def drag(selector,dx,dy,cancel=False):
+            print('TOUCH DRAG:',selector,dx,dy,cancel,flush=True)
             loc=touch.locator(selector);loc.wait_for(state='visible')
             r=loc.bounding_box();x=r['x']+r['width']/2;y=r['y']+r['height']/2
             cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':y}]})
