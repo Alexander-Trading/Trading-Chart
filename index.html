@@ -470,15 +470,6 @@ svg{flex:none}
   </section>
 
   <footer id="bar">
-    <button class="tb mb" data-cmd="tf" aria-label="Zeiteinheit"><span class="tfLbl">1h</span><svg class="chev" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 3.5l3 3 3-3"/></svg></button>
-    <button class="tb mb typeBtn" data-cmd="type" aria-label="Chartart"></button>
-    <button class="tb mb" data-cmd="ind" aria-label="Indikatoren"><span class="fx">ƒx</span></button>
-    <button class="tb mb" id="penBtn" data-cmd="pen" aria-label="Zeichnen" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="M14 7l3 3"/></svg></button>
-    <button class="tb mb" data-cmd="undo" aria-label="Rückgängig"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
-    <span class="vsep mb"></span>
-    <div class="favs mb"></div>
-    <span class="vsep mb"></span>
-    <button class="tb mb" data-cmd="range" aria-label="Zeitraum wählen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Zeitraum<svg class="chev" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 3.5l3 3 3-3"/></svg></button>
     <div class="favs dt" id="ranges"></div>
     <span class="flex1 dt"></span>
     <span id="clock" class="num dt"></span>
@@ -488,12 +479,13 @@ svg{flex:none}
     <button class="tb" data-cmd="auto" title="Skala automatisch anpassen">auto</button>
   </footer>
 
-  <nav id="tabs" class="mb" aria-label="Bereiche">
-    <button data-tabn="watch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8L12 16.9l-5.3 2.7 1-5.8-4.2-4.1 5.9-.9z"/></svg>Watchlist</button>
-    <button data-tabn="chart" aria-current="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 3v4M7 15v6M17 3v6M17 17v4"/><rect x="4.5" y="7" width="5" height="8" rx="1"/><rect x="14.5" y="9" width="5" height="8" rx="1" fill="currentColor"/></svg>Chart</button>
-    <button data-tabn="markets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18"/><path d="M6 16v-5M11 16V7M16 16v-8M21 16V4" transform="translate(-1 0)"/></svg>Märkte</button>
-    <button data-tabn="alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="7"/><path d="M12 9.5V13l2.5 1.5M5 4L2.5 6.5M19 4l2.5 2.5"/></svg>Alarme<span class="badge" id="alBadge" hidden></span></button>
-    <button data-tabn="menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Menü</button>
+  <nav id="tabs" class="mb cw-mobile-dock" aria-label="Chartwerk-Schnellzugriff">
+    <button id="cwMobileSymbol" class="cw-dock-symbol" aria-label="Symbol suchen"><span id="cwMobileSymbolText">BTC/USDT</span><small>Symbol</small></button>
+    <button class="tb" id="cwMobileTf" data-cmd="tf" aria-label="Zeiteinheit"><span class="tfLbl">1h</span><small>Intervall</small></button>
+    <button id="penBtn" data-cmd="pen" aria-label="Zeichnen" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="M14 7l3 3"/></svg><small>Zeichnen</small></button>
+    <button data-cmd="ind" aria-label="Indikatoren"><span class="fx">ƒx</span><small>Indik.</small></button>
+    <button data-tabn="watch" aria-label="Watchlist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><small>Watchlist</small></button>
+    <button data-tabn="menu" aria-label="Analyse-Menü"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg><small>Analyse</small><span class="badge" id="alBadge" hidden></span></button>
   </nav>
 
   <aside id="side" aria-label="Watchlist">
@@ -505,6 +497,7 @@ svg{flex:none}
     <div id="list"></div>
     <section id="details" aria-label="Details"></section>
     <section id="cwDataWindow" hidden aria-label="Datenfenster"></section>
+    <div id="cwWatchFooter" class="mb"><button id="cwDetailToggle" aria-expanded="false">Details</button><button id="cwWatchReturn"><span id="cwWatchCurrent">BTC/USDT</span><span id="cwWatchCurrentPrice" class="num">–</span><span class="cw-open-label">Chart öffnen</span></button></div>
     <div class="foot">Kurse: Binance (öffentliche Marktdaten). Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>. Keine Anlageberatung.</div>
   </aside>
   <nav id="cwRail" aria-label="Analysebereiche" class="dt">
@@ -601,8 +594,8 @@ svg{flex:none}
 </div>
 
 <div id="menu" class="dlg" hidden>
-  <div class="sheet" role="dialog" aria-label="Menü">
-    <h2>Menü <button class="x" data-close="menu">Schließen</button></h2>
+  <div class="sheet cw-analysis-sheet" role="dialog" aria-label="Analyse-Menü">
+    <h2>Chartwerk Analyse <button class="x" data-close="menu">Schließen</button></h2>
     <div class="sbody menu" id="menuBody"></div>
   </div>
 </div>
