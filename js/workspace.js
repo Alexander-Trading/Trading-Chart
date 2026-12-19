@@ -159,8 +159,7 @@ const CW = (() => {
     if (Array.isArray(v.inds)) S.inds = v.inds.filter(x => CAT[x.t]).map(x => { const a=mkInd(x.t,x); a.w=[1,2,3,4].includes(x.w)?x.w:2; a.hide=!!x.hide; return a; });
     for (const k of ['sym','tf','ctype','scale','favs','coll']) store.set(k,S[k]);
     saveCfg(); saveInds(); save(); restoreRange = v.range; previousMainSymbol = S.sym;
-    if (chart) { chart.remove(); chart = null; }
-    if (paneRO) { paneRO.disconnect(); paneRO = null; }
+    disposeMainChart();
     applyTheme(); renderBar(); resetDrawState(); renderAux(); closeDialog(); load(); renderList(); head(); connect();
     toast('Arbeitsplatz geöffnet', ' ' + w.name);
   }
@@ -326,8 +325,9 @@ const CW = (() => {
       a.indSeries=a.chart.addSeries(LC.LineSeries,{color:c.ind==='rsi'?'#ab8ae5':'#e7b45b',lineWidth:1,priceLineVisible:false},c.ind==='rsi'?1:0);
       if(c.ind==='rsi'){a.chart.panes()[0].setStretchFactor(3);a.chart.panes()[1].setStretchFactor(1);}
     }
-    a.chart.subscribeCrosshairMove(p=>syncFrom(a,p));
-    a.chart.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(r&&r.from<30&&a.bars.length&&!a.more&&!a.noMore&&a.bars.length<10000) auxOlder(a);});
+    a.crossHandler=p=>{if(isLive(a))syncFrom(a,p);}; a.rangeHandler=r=>{if(isLive(a)&&r&&r.from<30&&a.bars.length&&!a.more&&!a.noMore&&a.bars.length<10000) auxOlder(a);};
+    a.chart.subscribeCrosshairMove(a.crossHandler);
+    a.chart.timeScale().subscribeVisibleLogicalRangeChange(a.rangeHandler);
     liveAux.push(a); loadAux(a); return a;
   }
   function auxStatus(a, t) { const e=a.node.querySelector('.cw-mini-status'); e.textContent=t; e.hidden=!t; }
@@ -368,7 +368,7 @@ const CW = (() => {
       const c=config.aux[i],a=old.find(x=>x.i===i && x.sym===auxSymbol(c) && x.cfg.tf===c.tf && x.cfg.ind===c.ind);
       if(a){liveAux.push(a);$('cwAuxGrid').appendChild(a.node);}else newAux(i,c);
     }
-    for(const a of old)if(!liveAux.includes(a)){a.gen++;a.chart.remove();a.node.remove();}
+    for(const a of old)if(!liveAux.includes(a)){a.gen++;a.chart.unsubscribeCrosshairMove(a.crossHandler);a.chart.timeScale().unsubscribeVisibleLogicalRangeChange(a.rangeHandler);a.chart.remove();a.node.remove();}
     save(); requestAnimationFrame(()=>placeLegends());
   }
   function auxChange(i, patch) {
@@ -378,7 +378,7 @@ const CW = (() => {
     const c=config.aux[i]; if(!c)return;
     const sym=auxSymbol(c), tf=c.tf; config.aux[i]={...c,sym:S.sym,tf:S.tf};
     previousMainSymbol=sym; S.sym=sym;S.tf=tf;store.set('sym',sym);store.set('tf',tf);save();
-    if(chart){chart.remove();chart=null;} renderBar();renderAux();load();renderList();head();loadWatchPx();connect();
+    disposeMainChart(); renderBar();renderAux();load();renderList();head();loadWatchPx();connect();
   }
   function refreshStyles(){
     for(const a of liveAux){
@@ -392,7 +392,7 @@ const CW = (() => {
     return bars[lo];
   }
   function syncFrom(a,p){
-    if(!config.syncCross||syncBusy||!chart||!liveAux.length)return;
+    if(!config.syncCross||syncBusy||!chart||!liveAux.length||(a&&!isLive(a)))return;
     const src=a?a.bars:B, targets=[{chart,series:cs,bars:B,tf:S.tf},...liveAux.map(x=>({chart:x.chart,series:x.series,bars:x.bars,tf:x.cfg.tf}))];
     const b=p&&p.time!==undefined&&p.point?(a?src.find(x=>x.time===p.time):B[idx.get(p.time)]):null;
     syncBusy=true;
