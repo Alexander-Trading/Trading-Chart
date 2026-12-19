@@ -56,7 +56,7 @@ def run():
         page.evaluate('legend(0)')
         assert 'Bitstamp BTC/USD' in page.locator('#chartSource').text_content()
         page.evaluate("goRange('Alle')")
-        assert page.evaluate('chart.timeScale().getVisibleLogicalRange().from<1')
+        page.wait_for_function('chart.timeScale().getVisibleLogicalRange().from<1')
         assert len(requests)==3
         # Daily backfill through paging; oldest Binance candle stays intact.
         page.evaluate("setTf('1d')")
