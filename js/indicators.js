@@ -367,23 +367,6 @@ CAT.P2V = { cat: 'cycle', short: 'P2V Percentile (1T)', name: 'P2V Percentile (B
   out: [{k:'l',t:'line',c:'l',pc:'p2v'}], lv: () => [95,50,5], lvColors: ['upper',null,'lower'],
   lvFills: [{lv:[0,5],c:'lower',o:0.18},{lv:[95,100],c:'upper',o:0.18}],
   calc:(B,p)=>typeof p2vCalc==='function'?p2vCalc(B,p):{l:blank(B.length)} };
-// Macro Bitcoin oscillators. Same daily source and period regardless of chart interval.
-const bottomCat=(type,short,name,desc,levels,low,high,percent=false,reverse=false)=>({
-  cat:'cycle',short,name,desc,fmt:percent?'pct':'num',keepEmpty:true,forceLinear:true,valsFn:'botVals',
-  bottomLevels:[low,high],bottomReverse:reverse,p:[],
-  c:[['l','Linie','#80a6d7'],['lower','Boden-Zone','#089981'],['upper','Überhitzungs-Zone','#f23645']],
-  out:[{k:'l',t:'line',c:'l',pc:'bottom'}],
-  lv:()=>levels,lvColors:levels.map(v=>v===low?(reverse?'upper':'lower'):v===high?(reverse?'lower':'upper'):null),
-  ...(percent?{range:[0,100],lvFills:reverse?[{lv:[80,100],c:'lower',o:.18},{lv:[0,20],c:'upper',o:.18}]:[{lv:[0,5],c:'lower',o:.18},{lv:[95,100],c:'upper',o:.18}]}:{}),
-  calc:(B,p)=>typeof botCalc==='function'?botCalc(B,p,type):{l:blank(B.length)}
-});
-CAT.MAYER=bottomCat('MAYER','Mayer Multiple (1T)','Mayer Multiple','BTC/USD / 200-Tage-SMA; Tiefzone ≤ 0,8, Hochzone ≥ 2,4',[2.4,1,.8],.8,2.4);
-CAT.MAYERP=bottomCat('MAYERP','Mayer Percentile (1T)','Mayer Multiple Percentile','Historischer Tagesrang des Mayer Multiple; 5/95-Zonen',[95,50,5],5,95,true);
-CAT.BPT=bottomCat('BPT','BPT (1T)','Bitcoin Price Temperature (BPT)','(BTC/USD − 1460-Tage-SMA) / Standardabweichung; Tiefzone ≤ 0',[8,6,2,0],0,6);
-CAT.BPTP=bottomCat('BPTP','BPT Percentile (1T)','Bitcoin Price Temperature Percentile','Historischer Tagesrang der BPT; 5/95-Zonen',[95,50,5],5,95,true);
-CAT.MVRV=bottomCat('MVRV','MVRV Ratio (1T)','MVRV Ratio','Marktwert / realisierter Marktwert (Coin Metrics); Tiefzone ≤ 1',[3,1,.85],1,3);
-CAT.MVRVP=bottomCat('MVRVP','MVRV Percentile (1T)','MVRV Ratio Percentile','Historischer Tagesrang der MVRV Ratio; 5/95-Zonen',[95,50,5],5,95,true);
-CAT.BOTTOM=bottomCat('BOTTOM','Bottom Score (1T)','Bitcoin Bottom Score (0–100)','100 minus Mittelwert der vier Tagesränge: Mayer, BPT, MVRV und P2V (Standardparameter). Hohe Werte = Bodenregion, keine Wahrscheinlichkeit.',[80,50,20],20,80,true,true);
 // Bitcoin-Zyklus: Rechnung und Daten in js/cycle.js (lange Kurshistorie, On-Chain, Stimmung)
 CAT.CYL = { cat: 'cycle', short: 'Zyklus-Linien', name: 'Bitcoin-Zyklus-Linien', desc: '200-Wochen-Linie, 2-Jahres-MA ×1/×5, Pi Cycle Top/Bottom, Halving-Phasen', overlay: true, fmt: 'price', cycPrim: true, valsFn: 'cyLinesVals',
   p: [['halv', 'Halving-Phasen (1 = an)', 1, 0, 1, 1], ['marks', 'Pi-Cycle-Signale (1 = an)', 1, 0, 1, 1]],
