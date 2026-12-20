@@ -33,6 +33,14 @@ function compare(rows,mvrv,real=false){
       assert.ok(Math.abs(m[key][i].value-v)<1e-8,key);
     }
   }
+  // Independent historical ranks using direct counts, not the sorted insertion algorithm.
+  for(const [raw,ranks] of [[m.MAYER,m.MAYERP],[m.BPT,m.BPTP],[mvrv,ctx.mRanks]]){
+    for(let i=0;i<raw.length;i+=Math.max(1,Math.floor(raw.length/50))){
+      const v=raw[i].value,prev=raw.slice(0,i).map(r=>r.value).filter(x=>x!=null&&Number.isFinite(x));
+      const expected=v==null||prev.length<365?null:100*(prev.filter(x=>x<v).length+prev.filter(x=>x===v).length/2)/prev.length;
+      assert.equal(ranks[i].value,expected,'independent historical rank');
+    }
+  }
   if(real){
     // Report fixed historical dates, not selected to optimize a threshold.
     const ds=['2015-01-14','2017-12-17','2018-12-15','2020-03-12','2021-11-10','2022-11-21'];
@@ -59,7 +67,7 @@ assert.ok(run('botPriceModels(gapped).BPT.slice(2000,3459).every(r=>r.value===nu
 console.log('PASS: formula warm-up, four-year/200-day windows, exact prefix invariance, ranks/ties, strict same-date score, zero variance and gaps.');
 async function apiRows(){
   const url=new URL('https://community-api.coinmetrics.io/v4/timeseries/asset-metrics');
-  url.search=new URLSearchParams({assets:'btc',metrics:'PriceUSD,CapMVRVCur',frequency:'1d',start_time:'2010-07-01',end_time:'2025-12-31',page_size:'10000'});
+  url.search=new URLSearchParams({assets:'btc',metrics:'PriceUSD,CapMVRVCur,CapMrktCurUSD,CapRealUSD',frequency:'1d',start_time:'2010-07-01',end_time:'2025-12-31',page_size:'10000'});
   let next=url.href,raw=[];
   for(let i=0;next&&i<12;i++){
     const u=new URL(next,url.origin);
@@ -79,11 +87,18 @@ async function live(){
     const r=await fetch('https://raw.githubusercontent.com/coinmetrics/data/master/csv/btc.csv',{signal:AbortSignal.timeout(25000)});
     if(!r.ok)throw Error('Official CSV HTTP '+r.status);
     const [header,...lines]=(await r.text()).trim().split(/\r?\n/);
-    const cols=header.split(',');for(const k of ['time','PriceUSD','CapMVRVCur'])assert.ok(cols.includes(k),'CSV column '+k);
-    raw=lines.map(line=>{const values=line.split(',');return Object.fromEntries(['time','PriceUSD','CapMVRVCur'].map(k=>[k,values[cols.indexOf(k)]||null]));}).filter(r=>r.time>='2010-07-01'&&r.time<'2026-01-01');
+    const cols=header.split(',');for(const k of ['time','PriceUSD','CapMVRVCur','CapMrktCurUSD','CapRealUSD'])assert.ok(cols.includes(k),'CSV column '+k);
+    raw=lines.map(line=>{const values=line.split(',');return Object.fromEntries(['time','PriceUSD','CapMVRVCur','CapMrktCurUSD','CapRealUSD'].map(k=>[k,values[cols.indexOf(k)]||null]));}).filter(r=>r.time>='2010-07-01'&&r.time<'2026-01-01');
     source='Coin Metrics official community CSV';
   }
   console.log('Historical source: '+source);
+  const checked=raw.filter(r=>Number(r.CapMVRVCur)>0&&Number(r.CapMrktCurUSD)>0&&Number(r.CapRealUSD)>0);
+  assert.ok(checked.length>5000,'MVRV source components coverage');
+  for(const r of checked){
+    const ratio=Number(r.CapMrktCurUSD)/Number(r.CapRealUSD);
+    assert.ok(Math.abs(ratio/Number(r.CapMVRVCur)-1)<1e-4,'MVRV source consistency '+r.time);
+  }
+  console.log('PASS: MVRV ratio verified against source market cap / realized cap on '+checked.length+' dates.');
   ctx.raw=raw;
   const prices=run('p2vNormalize(raw.filter(r=>r.PriceUSD!=null).map(r=>({t:Date.parse(r.time)+P2V_DAY,p:r.PriceUSD})))');
   const mv=run('botNormalizeMvrv(raw.filter(r=>r.CapMVRVCur!=null).map(r=>({t:Date.parse(r.time)+P2V_DAY,v:r.CapMVRVCur})))');
