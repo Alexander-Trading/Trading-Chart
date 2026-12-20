@@ -94,7 +94,7 @@ function p2vEnsure() {
     p2vInstall(rows,Date.now()); store.set('p2v.daily.v1',{at:P2V.at,rows});
   }).catch(()=>{P2V.err=true;}).finally(()=>{
     P2V.pending=null;
-    if (typeof chart!=='undefined' && chart && p2vBtc() && S.inds.some(x=>x.t==='P2V')) setAll();
+    if (typeof chart!=='undefined' && chart && p2vBtc() && S.inds.some(x=>x.t==='P2V'||['MAYER','MAYERP','BPT','BPTP','BOTTOM'].includes(x.t))) setAll();
   });
 }
 function p2vBarEnd(bar,tf,now) {
