@@ -1,6 +1,6 @@
 /* Chartwerk – Kern: Zustand, Daten, Chart, Indikatoren, Legende. Kurse: Binance öffentliche Marktdaten. Charts: TradingView Lightweight Charts (Apache 2.0). */
 const LC = window.LightweightCharts;
-const VERSION = '2026-12-19.5';
+const VERSION = '2026-12-20.1';
 const API = ['https://data-api.binance.vision', 'https://api.binance.com'];
 const WSS = ['wss://data-stream.binance.vision', 'wss://stream.binance.com:9443'];
 // [Binance-Intervall, Kurzname, Langname, Gruppe, Dauer in ms]
@@ -203,7 +203,7 @@ function build() {
     if (C.cycPrim && typeof CyclePrim === 'function') cs.attachPrimitive(new CyclePrim(x));
     const host = x.s[0] && x.s[0][1];
     if (host) {
-      if (!C.overlay && ['LOGOSC','P2V'].includes(x.t)) host.priceScale().applyOptions({ mode: 0 });
+      if (!C.overlay && (['LOGOSC','P2V'].includes(x.t)||C.forceLinear)) host.priceScale().applyOptions({ mode: 0 });
       if (C.lv) {
         const lv = C.lv(x.p);
         lv.forEach((p, i) => host.createPriceLine({ price: p, color: C.lvColors?.[i] ? x.c[C.lvColors[i]] : rgba('#787b86', 0.7), lineWidth: 1, lineStyle: 2, axisLabelVisible: !!C.lvColors?.[i] }));
@@ -281,6 +281,7 @@ function showRecent() {
 function indPoint(x, o, i, time) {
   const v = x.R[o.k][i];
   if (v == null || !isFinite(v)) return { time };
+  if (o.pc === 'bottom') return {time,value:v,color:botColor(x,v)};
   if (o.pc === 'p2v') return {time, value:v, color:v<=5?x.c.lower:v>=95?x.c.upper:x.c.l};
   if (o.t !== 'hist') return o.pc === 'score' && typeof cyColor === 'function' ? { time, value: v, color: cyColor(v) } : { time, value: v };
   const [c0, c1] = o.c; let up;
