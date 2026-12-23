@@ -153,3 +153,14 @@ die früheren Zyklusindikatoren, übrigen Werkzeuge und Bitcoin-Historie
 bleiben unverändert. Gespeicherte Arbeitsplätze und Favoriten werden
 nur von den sieben entfernten Einträgen bereinigt; Zeichnungen und übrige
 Einstellungen bleiben erhalten.
+
+
+## Mobile Chart-Fokus (2026-12-23.1)
+
+Zweimal kurz in den freien Plot des Hauptcharts oder eines unteren
+Indikatorfensters tippen: Die separaten unteren Fenster klappen gemeinsam ein.
+Erneuter Doppeltipp oder die kleine Pfeiltaste im Chart stellt sie wieder her.
+Kurs-Overlays, Zeichnungen, Einstellungen, Daten und der sichtbare Zeitraum
+bleiben erhalten. Die Ansicht ist temporär, nicht in Arbeitsplätzen gespeichert.
+Wischen, Pinch-Zoom, Achsen, Menü-/Dialogbedienung und Zeichenwerkzeuge haben
+Vorrang. Desktop-Maus-Doppelklick bleibt unverändert.

@@ -1,6 +1,6 @@
 /* Chartwerk – Kern: Zustand, Daten, Chart, Indikatoren, Legende. Kurse: Binance öffentliche Marktdaten. Charts: TradingView Lightweight Charts (Apache 2.0). */
 const LC = window.LightweightCharts;
-const VERSION = '2026-12-20.2';
+const VERSION = '2026-12-23.1';
 const API = ['https://data-api.binance.vision', 'https://api.binance.com'];
 const WSS = ['wss://data-stream.binance.vision', 'wss://stream.binance.com:9443'];
 // [Binance-Intervall, Kurzname, Langname, Gruppe, Dauer in ms]
@@ -152,6 +152,7 @@ async function klines(sym, tf, endTime) {
 }
 
 /* ---------- Chart ---------- */
+let lowerPanesCollapsed = false, lowerPaneSizes = null;
 let B = [], idx = new Map(), chart = null, cs = null, prim = null;
 let historyError = false, loadingMore = false, noMore = false, loadSeq = 0, hovering = false, pendingRange = null, hoverIdx = null, selId = null, paneRO = null;
 const probe = document.createElement('span'); probe.style.display = 'none'; document.body.appendChild(probe);
@@ -185,6 +186,25 @@ function disposeMainChart() {
     old.remove();
   }
 }
+// A temporary chart-only view: no indicator is hidden, removed or saved differently.
+function toggleLowerPanes() {
+  if (!chart || !B.length || !S.inds.some(x => !CAT[x.t].overlay)) return false;
+  if (!lowerPanesCollapsed) {
+    const ps = chart.panes();
+    if (ps.length < 2) return false;
+    lowerPaneSizes = new Map([[0,ps[0].getStretchFactor()]]);
+    for (const x of S.inds) if (x.pane > 0 && ps[x.pane]) lowerPaneSizes.set(x.id,ps[x.pane].getStretchFactor());
+  }
+  const scale = chart.priceScale('right');
+  const manual = !scale.options().autoScale ? scale.getVisibleRange?.() : null;
+  lowerPanesCollapsed = !lowerPanesCollapsed;
+  build();
+  if (manual && Number.isFinite(manual.from) && Number.isFinite(manual.to) && manual.from < manual.to) {
+    chart.priceScale('right').setVisibleRange(manual);
+    if (typeof autoState === 'function') autoState();
+  }
+  return true;
+}
 function build() {
   const range = chart ? chart.timeScale().getVisibleLogicalRange() : null;
   disposeMainChart();
@@ -206,7 +226,9 @@ function build() {
   let pane = 1;
   for (const x of S.inds) {
     const C = CAT[x.t]; x.R = C.calc(B, x.p, { week: /[wM]$/.test(S.tf) });
-    const pi = C.overlay ? 0 : pane++; x.pane = pi; x.s = []; x.hasShift = C.out.some(o => o.sh);
+    x.s = []; x.hasShift = C.out.some(o => o.sh);
+    if (lowerPanesCollapsed && !C.overlay) { x.pane = -1; continue; }
+    const pi = C.overlay ? 0 : pane++; x.pane = pi;
     const pfm = pfFor(C.fmt);
     for (const o of C.out) {
       const arr = x.R[o.k]; if (!arr || (!C.keepEmpty && arr.every(v => v == null))) continue;
@@ -238,6 +260,13 @@ function build() {
   }
   const ps = chart.panes();
   if (ps.length > 1) { ps[0].setStretchFactor(ps.length > 3 ? 2.2 : ps.length > 2 ? 2.6 : 3); for (let i = 1; i < ps.length; i++) ps[i].setStretchFactor(1); }
+  if (!lowerPanesCollapsed && lowerPaneSizes) {
+    for (const [id, factor] of lowerPaneSizes) {
+      const i = id === 0 ? 0 : S.inds.find(x => x.id === id)?.pane;
+      if (ps[i] && Number.isFinite(factor) && factor > 0) ps[i].setStretchFactor(factor);
+    }
+    lowerPaneSizes = null;
+  }
   chart.subscribeCrosshairMove(onCross);
   chart.subscribeClick(onClick);
   chart.timeScale().subscribeVisibleLogicalRangeChange(onRange);
@@ -429,7 +458,14 @@ function buildLegend() {
   $('legend').innerHTML = `<div class="row ttl"><b>${esc(base)} / ${esc(q)} · ${esc(tf)} · <span id="chartSource">Binance</span></b></div>${S.cfg.ohlc ? '<div class="row num" id="ohlc"></div>' : ''}`
     + (S.coll ? '' : ov.map(lrow).join(''))
     + (ov.length ? `<button class="lcoll" data-act="coll" aria-label="${S.coll ? 'Indikatoren einblenden' : 'Indikatoren ausblenden'}" title="${S.coll ? 'Indikatoren einblenden' : 'Indikatoren ausblenden'}">${chev}${S.coll ? ov.length : ''}</button>` : '');
-  $('paneLegends').innerHTML = S.inds.filter(x => !CAT[x.t].overlay).map(x => `<div class="plg" data-pane="${x.pane}">${lrow(x)}</div>`).join('');
+  const lowerCount = S.inds.filter(x => !CAT[x.t].overlay).length;
+  const btn = $('paneToggle');
+  btn.hidden = !lowerCount;
+  btn.setAttribute('aria-expanded', String(!lowerPanesCollapsed));
+  btn.setAttribute('aria-label', lowerPanesCollapsed ? 'Untere Indikatorfenster anzeigen' : 'Untere Indikatorfenster einklappen');
+  btn.title = btn.getAttribute('aria-label') + ' (Doppeltipp im Chart)';
+  btn.classList.toggle('collapsed', lowerPanesCollapsed);
+  $('paneLegends').innerHTML = S.inds.filter(x => !lowerPanesCollapsed && !CAT[x.t].overlay).map(x => `<div class="plg" data-pane="${x.pane}">${lrow(x)}</div>`).join('');
   legend(hoverIdx); placeLegends();
 }
 function placeLegends() {
