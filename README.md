@@ -145,40 +145,11 @@ berücksichtigt.
   Andere Paare und Intraday bleiben unverändert. Bei API-Ausfall bleibt
   Binance benutzbar; erneutes Zurückscrollen versucht den Abruf erneut.
 
+## Version 2026-12-20.2
 
-## Bitcoin Bottom Indicators (2026-12-20.1)
-
-Seven independent indicators in the Bitcoin cycle category (search by name):
-Mayer Multiple, Bitcoin Price Temperature (BPT), MVRV Ratio, each as a
-historic percentile too, and Bitcoin Bottom Score. They use completed UTC
-daily values regardless of visible timeframe. Prices use the same Coin Metrics
-Community BTC/USD series as P2V; MVRV uses CapMVRVCur (market cap/realized cap)
-from Coin Metrics Community. Community data is for non-commercial use; see
-https://docs.coinmetrics.io/. Source/API availability is not guaranteed.
-
-- Mayer = daily price / 200-day SMA; guide levels 0.8, 1, 2.4.
-- BPT = (daily price − 1460-day SMA) / population standard deviation of
-  those 1460 days; guide levels 0, 2, 6, 8. Incomplete consecutive price
-  windows or zero variance return no value.
-- MVRV = market cap / realized cap; reference levels 0.85, 1 and 3.
-- Percentiles: expanding historical midrank against previous valid daily
-  observations only, at least 365; 0–5 bottom region, 95–100 high region.
-- Bottom Score = 100 − arithmetic mean of Mayer, BPT, MVRV and P2V
-  percentiles. Equal weights, no fitting; fixed P2V defaults (m=1, n=365,
-  hl=730), with its own 30-value rank warm-up. High score (80–100) means
-  relative deep-value region, not probability or guarantee of a bottom.
-  Unlike the existing cycle score, the direction is reversed. All four
-  valid observations must share the identical UTC day; no partial scores.
-- No look-ahead: data are available at the end of their UTC observation day;
-  chart bars use only values known by their end (or now). No forward filling
-  beyond the next day; missing/stale values remain blank.
-- MVRV has independent six-hour local cache; price-only indicators continue
-  on MVRV API failure. No paid APIs or keys.
-- Model sources: https://studio.glassnode.com/charts/mayer-multiple ,
-  https://studio.glassnode.com/charts/btc-bitcoin-price-temperature ,
-  https://coverage.coinmetrics.io/asset-metrics/CapMVRVCur .
-- Tests: node tests/bottom_history.cjs (synthetic historical replay and
-  independent formula checks); optional --live replays public Coin Metrics
-  actual data through 2025, reports fixed dates without asserting predictive
-  returns. python tests/bottom_smoke.py tests UI/API pagination/cache/failure
-  on desktop and mobile with deterministic fixtures.
+Die sieben in 2026-12-20.1 hinzugefügten Mayer-, BPT-, MVRV- und
+Bottom-Score-Indikatoren wurden auf Wunsch entfernt. P2V Percentile,
+die früheren Zyklusindikatoren, übrigen Werkzeuge und Bitcoin-Historie
+bleiben unverändert. Gespeicherte Arbeitsplätze und Favoriten werden
+nur von den sieben entfernten Einträgen bereinigt; Zeichnungen und übrige
+Einstellungen bleiben erhalten.

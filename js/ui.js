@@ -252,7 +252,6 @@ function renderSettings() {
     if (C.out.some(o => o.t !== 'hist')) h += `<div class="irow"><label class="t" for="sw_w">Linienstärke</label><select id="sw_w">${[1, 2, 3, 4].map(w => `<option value="${w}"${x.w === w ? ' selected' : ''}>${w} px</option>`).join('')}</select></div>`;
   }
   if (x.t === 'P2V' && setTab === 'in') h += '<div class="empty">Tagesdaten-Näherung · Coin Metrics BTC/USD. Nicht die stündliche Originalserie. Gewicht 1 ist eine Annahme. Der Rang verwendet nur frühere Werte.</div>';
-  if (typeof BOT_TYPES !== 'undefined' && BOT_TYPES.includes(x.t) && setTab === 'in') h += '<div class="empty">'+esc(C.desc)+'<br>Coin Metrics · abgeschlossene UTC-Tagesdaten. Perzentile: mindestens 365 frühere gültige Werte; Gleichstände erhalten den mittleren Rang. Bottom Score erfordert alle vier Ränge am selben Tag; P2V-Standardparameter bleiben unabhängig von der P2V-Instanz. Kein Kauf-/Verkaufssignal.</div>';
   $('setBody').innerHTML = h;
 }
 function readSettings(e) {
