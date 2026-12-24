@@ -1,6 +1,6 @@
 /* Chartwerk – Kern: Zustand, Daten, Chart, Indikatoren, Legende. Kurse: Binance öffentliche Marktdaten. Charts: TradingView Lightweight Charts (Apache 2.0). */
 const LC = window.LightweightCharts;
-const VERSION = '2026-12-23.1';
+const VERSION = '2026-12-25.1';
 const API = ['https://data-api.binance.vision', 'https://api.binance.com'];
 const WSS = ['wss://data-stream.binance.vision', 'wss://stream.binance.com:9443'];
 // [Binance-Intervall, Kurzname, Langname, Gruppe, Dauer in ms]
@@ -164,7 +164,7 @@ function rgba(col, a) {
 function applyTheme() {
   const t = S.cfg.theme === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : S.cfg.theme;
   document.documentElement.dataset.theme = t;
-  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'light' ? '#ffffff' : '#000000';
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
 }
 const priceFmt = (d = P) => ({ type: 'custom', minMove: 10 ** -Math.min(d, 10), formatter: v => fmt(v, d) });
 function pfFor(kind) {
@@ -208,12 +208,12 @@ function toggleLowerPanes() {
 function build() {
   const range = chart ? chart.timeScale().getVisibleLogicalRange() : null;
   disposeMainChart();
-  const el = $('chart'), line = tc('--line'), grid = document.documentElement.dataset.theme === 'light' ? '#f0f3fa' : 'rgba(255,255,255,.06)';
+  const el = $('chart'), line = tc('--line'), grid = tc('--grid');
   const volOn = S.inds.some(x => x.t === 'VOL' && !x.hide);
   chart = LC.createChart(el, {
     autoSize: true,
-    layout: { background: { type: 'solid', color: S.cfg.canvasColor || tc('--bg') }, textColor: tc('--ink'), fontSize: +S.cfg.fontSize || 12, fontFamily: '-apple-system,BlinkMacSystemFont,"Trebuchet MS",Roboto,sans-serif',
-      panes: { separatorColor: line, separatorHoverColor: rgba('#2962ff', 0.3), enableResize: true }, attributionLogo: true },
+    layout: { background: { type: 'solid', color: S.cfg.canvasColor || tc('--bg') }, textColor: tc('--ink'), fontSize: +S.cfg.fontSize || 12, fontFamily: '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif',
+      panes: { separatorColor: line, separatorHoverColor: tc('--accT'), enableResize: true }, attributionLogo: true },
     grid: { vertLines: { color: grid, visible: S.cfg.grid && S.cfg.gridVert !== false }, horzLines: { color: grid, visible: S.cfg.grid && S.cfg.gridHorz !== false } },
     crosshair: { mode: S.cfg.cross, vertLine: { color: tc('--dim'), labelBackgroundColor: tc('--raise') }, horzLine: { color: tc('--dim'), labelBackgroundColor: tc('--raise') } },
     rightPriceScale: { borderColor: line, mode: scaleMode(), scaleMargins: { top: 0.08, bottom: volOn ? 0.18 : 0.08 } },

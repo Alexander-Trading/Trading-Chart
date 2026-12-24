@@ -286,7 +286,7 @@ function renderCfg() {
     ${cb('grid', 'Gitterlinien')}
     ${cb('gridVert', 'Vertikale Gitterlinien')}
     ${cb('gridHorz', 'Horizontale Gitterlinien')}
-    <div class="irow"><span class="t">Chart-Hintergrund</span><input type="color" data-cfgc="canvasColor" value="${c.canvasColor || (document.documentElement.dataset.theme==='light'?'#ffffff':'#000000')}"><button class="cw-action" data-cfg-reset="canvasColor">Standard</button></div>
+    <div class="irow"><span class="t">Chart-Hintergrund</span><input type="color" data-cfgc="canvasColor" value="${c.canvasColor || getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()}"><button class="cw-action" data-cfg-reset="canvasColor">Standard</button></div>
     <div class="irow"><span class="t">Achsen-Schriftgröße</span>${seg('fontSize', [[10,'10'],[12,'12'],[14,'14'],[16,'16']])}</div>
     <div class="irow"><span class="t">Abstand rechts (Kerzen)</span>${seg('rightOffset', [[0,'0'],[4,'4'],[8,'8'],[16,'16']])}</div>
     <div class="irow"><span class="t">Fadenkreuz</span>${seg('cross', [[0, 'Frei'], [1, 'Magnet']])}</div>
