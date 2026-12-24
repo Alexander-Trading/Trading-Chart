@@ -222,6 +222,7 @@ $('addList').addEventListener('click', e => {
   const f = e.target.closest('[data-ifav]');
   if (f) { e.stopPropagation(); const k = f.dataset.ifav, i = S.ifav.indexOf(k); if (i >= 0) S.ifav.splice(i, 1); else S.ifav.push(k); store.set('ifav', S.ifav); renderAdd(); return; }
   const b = e.target.closest('[data-add]'); if (!b) return;
+  if (!CAT[b.dataset.add].overlay) lowerPanesCollapsed = false;
   S.inds.push(mkInd(b.dataset.add)); saveInds(); build(); renderAdd();
   toast(CAT[b.dataset.add].name + ' hinzugefügt');
   if (window.innerWidth < 900) $('add').hidden = true;
