@@ -33,7 +33,10 @@ def run():
             assert q['token_access_type']==['online'] and q['redirect_uri']==[url]
             assert set(q['scope'][0].split())=={'account_info.read','files.content.read','files.content.write'}
             code='code-'+str(len(codes)+1);codes[code]=q['code_challenge'][0]
-            return route.fulfill(status=302,headers={'Location':url+'?'+urlencode({'code':code,'state':q['state'][0]})})
+            callback=url+'?'+urlencode({'code':code,'state':q['state'][0]})
+            # WebKit's interception API cannot synthesize a 302. A mock
+            # authorization document navigates to the same callback instead.
+            return route.fulfill(status=200,content_type='text/html',body='<script>location.replace('+json.dumps(callback)+')</script>')
         if u.hostname=='api.dropboxapi.com' and u.path=='/oauth2/token':
             q=parse_qs(req.post_data or '')
             assert 'client_secret' not in q and q['redirect_uri']==[url]
