@@ -65,6 +65,31 @@ def run():
             page.reload();page.wait_for_function('!!chart && B.length>=200 && S.inds[1].s.length===8 && S.inds[2].s.length===3')
             assert page.evaluate('S.inds.map(x=>x.t)')==['P2V','RAINBOW','RSISTOCH']
             assert page.evaluate('S.inds[1].p.n1===21 && S.inds[0].p.m===1.4')
+            # The main label toggle controls all indicator legends, independently of pane visibility.
+            toggle=page.locator('#legend [data-act=coll]')
+            assert page.locator('#legend .lrow').count()==1
+            assert page.locator('#paneLegends .lrow').count()==2
+            page.evaluate("window.legendOriginal=[chart,cs,...S.inds.flatMap(x=>x.s.map(s=>s[1]))];window.legendOpts=S.inds.flatMap(x=>x.s.map(s=>s[1].options().visible));window.legendRange=JSON.stringify(chart.timeScale().getVisibleLogicalRange())")
+            toggle.click()
+            assert toggle.get_attribute('aria-expanded')=='false'
+            assert toggle.inner_text().strip()=='3'
+            assert page.locator('#legend .lrow').count()==0
+            assert page.locator('#paneLegends .lrow').count()==0
+            assert page.evaluate("chart.panes().length===3 && !lowerPanesCollapsed && legendOriginal.every((v,i)=>v===[chart,cs,...S.inds.flatMap(x=>x.s.map(s=>s[1]))][i])")
+            assert page.evaluate("JSON.stringify(legendOpts)===JSON.stringify(S.inds.flatMap(x=>x.s.map(s=>s[1].options().visible))) && legendRange===JSON.stringify(chart.timeScale().getVisibleLogicalRange())")
+            page.reload();page.wait_for_function('!!chart && B.length>=200 && S.inds[2].s.length===3')
+            assert toggle.get_attribute('aria-expanded')=='false'
+            assert page.locator('#paneLegends .lrow').count()==0
+            if mobile:
+                page.locator('#paneToggle').tap()
+                page.wait_for_function('lowerPanesCollapsed && chart.panes().length===1')
+                page.locator('#paneToggle').tap()
+                page.wait_for_function('!lowerPanesCollapsed && chart.panes().length===3')
+                assert page.locator('#paneLegends .lrow').count()==0
+            toggle.click()
+            assert toggle.get_attribute('aria-expanded')=='true'
+            assert page.locator('#legend .lrow').count()==1
+            assert page.locator('#paneLegends .lrow').count()==2
             if mobile:
                 page.evaluate('window.original=[chart,cs,S.inds[1].s[0][1]]')
                 pt=page.evaluate("""()=>{const r=chart.panes()[0].getHTMLElement().getBoundingClientRect();return {x:r.left+r.width*.6,y:r.top+r.height*.66}}""")
@@ -74,6 +99,14 @@ def run():
                 page.locator('#paneToggle').tap()
                 page.wait_for_function('!lowerPanesCollapsed && chart.panes().length===3 && S.inds[2].s.length===3')
                 assert page.evaluate('original.every((v,i)=>v===[chart,cs,S.inds[1].s[0][1]][i])')
+            # Lower-only layouts must still expose the legend toggle.
+            page.evaluate("S.inds=S.inds.filter(x=>!CAT[x.t].overlay);saveInds();build()")
+            assert toggle.is_visible()
+            toggle.click()
+            assert page.locator('#paneLegends .lrow').count()==0
+            assert page.evaluate('chart.panes().length===3')
+            toggle.click()
+            assert page.locator('#paneLegends .lrow').count()==2
             if os.environ.get('CW_SCREENSHOTS')=='1':page.screenshot(path=('mobile' if mobile else 'desktop')+'-ribbon-'+engine.name+'.png')
             assert not errors,errors
             browser.close()

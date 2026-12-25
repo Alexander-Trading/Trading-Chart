@@ -196,3 +196,9 @@ und direktem Rücksprung zum Chart. Eigene Chartfarben und Hellmodus bleiben.
 - RSI + Stochastik (Kombi): Wilder-RSI (14) mit 70/30 und klassische langsame Kurs-Stochastik (14, 3, 3) mit 80/20, gemeinsam auf einer linearen 0–100-Skala. Keine Stochastik des RSI. Eingaben, Linien und Grenzen sind einstellbar.
 - Beide sind optionale Indikatoren; bestehende Layouts und P2V bleiben erhalten. Berechnung nach Standardformeln, keine Übernahme eines fremden Skripts.
 - Mobile Chart-Studio-Optik: abgerundetes Bedienfeld, reduzierte OHLC-Anzeige außerhalb des Fadenkreuzes, kompakte Indikator-Legenden und eigene mintfarbene Akzente. Desktop-Design unverändert.
+
+## Gemeinsamer Schalter für Indikator-Beschriftungen (2026-12-25.5)
+
+- Der Pfeil im Hauptchart blendet die Beschriftungen und Werte aller Indikatoren gemeinsam ein und aus, einschließlich der unteren Fenster.
+- Chart, Indikatorlinien und Fenster bleiben unverändert. Der separate Doppeltipp für die unteren Fenster bleibt unabhängig.
+- Auch bei ausschließlich unteren Indikatoren ist der Schalter verfügbar, und der Zustand bleibt nach einem Neustart gespeichert.

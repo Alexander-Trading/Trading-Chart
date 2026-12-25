@@ -1,6 +1,6 @@
 /* Chartwerk – Kern: Zustand, Daten, Chart, Indikatoren, Legende. Kurse: Binance öffentliche Marktdaten. Charts: TradingView Lightweight Charts (Apache 2.0). */
 const LC = window.LightweightCharts;
-const VERSION = '2026-12-25.4';
+const VERSION = '2026-12-25.5';
 const API = ['https://data-api.binance.vision', 'https://api.binance.com'];
 const WSS = ['wss://data-stream.binance.vision', 'wss://stream.binance.com:9443'];
 // [Binance-Intervall, Kurzname, Langname, Gruppe, Dauer in ms]
@@ -505,7 +505,7 @@ function buildLegend() {
   const chev = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${S.coll ? 'M4 6l4 4 4-4' : 'M4 10l4-4 4 4'}"/></svg>`;
   $('legend').innerHTML = `<div class="row ttl"><b>${esc(base)} / ${esc(q)} · ${esc(tf)} · <span id="chartSource">Binance</span></b></div>${S.cfg.ohlc ? '<div class="row num" id="ohlc"></div>' : ''}`
     + (S.coll ? '' : ov.map(lrow).join(''))
-    + (ov.length ? `<button class="lcoll" data-act="coll" aria-label="${S.coll ? 'Indikatoren einblenden' : 'Indikatoren ausblenden'}" title="${S.coll ? 'Indikatoren einblenden' : 'Indikatoren ausblenden'}">${chev}${S.coll ? ov.length : ''}</button>` : '');
+    + (S.inds.length ? `<button class="lcoll" data-act="coll" aria-expanded="${!S.coll}" aria-label="${S.coll ? 'Indikator-Beschriftungen einblenden' : 'Indikator-Beschriftungen ausblenden'}" title="${S.coll ? 'Indikator-Beschriftungen einblenden' : 'Indikator-Beschriftungen ausblenden'}">${chev}${S.coll ? S.inds.length : ''}</button>` : '');
   const lowerCount = S.inds.filter(x => !CAT[x.t].overlay).length;
   const btn = $('paneToggle');
   btn.hidden = !lowerCount;
@@ -513,7 +513,7 @@ function buildLegend() {
   btn.setAttribute('aria-label', lowerPanesCollapsed ? 'Untere Indikatorfenster anzeigen' : 'Untere Indikatorfenster einklappen');
   btn.title = btn.getAttribute('aria-label') + ' (Doppeltipp im Chart)';
   btn.classList.toggle('collapsed', lowerPanesCollapsed);
-  $('paneLegends').innerHTML = S.inds.filter(x => !lowerPanesCollapsed && !CAT[x.t].overlay).map(x => `<div class="plg" data-pane="${x.pane}">${lrow(x)}</div>`).join('');
+  $('paneLegends').innerHTML = S.inds.filter(x => !S.coll && !lowerPanesCollapsed && !CAT[x.t].overlay).map(x => `<div class="plg" data-pane="${x.pane}">${lrow(x)}</div>`).join('');
   legend(hoverIdx); placeLegends();
 }
 function placeLegends() {
@@ -576,7 +576,7 @@ function selectRow(id) {
 function onLegendClick(e) {
   const b = e.target.closest('[data-act]'); if (!b) return;
   e.stopPropagation();
-  if (b.dataset.act === 'coll') { S.coll = !S.coll; store.set('coll', S.coll); buildLegend(); return; }
+  if (b.dataset.act === 'coll') { S.coll = !S.coll; selId = null; store.set('coll', S.coll); buildLegend(); return; }
   const row = b.closest('.lrow'), id = +row.dataset.id, x = S.inds.find(y => y.id === id); if (!x) return;
   const act = b.dataset.act;
   if (act === 'sel') return selectRow(id);
