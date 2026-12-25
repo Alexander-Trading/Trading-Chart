@@ -178,3 +178,10 @@ Preisetiketten von Zeichnungen sind standardmäßig ausgeblendet, auch bei berei
 gespeicherten Zeichnungen. Einstellungen → Statuszeile und Skala → Zeichnungspreise
 an der Skala ermöglicht das Wiedereinblenden. Aktueller Kurs, Countdown, Alarme,
 Indikatorwerte und Zeichnungen bleiben unverändert.
+
+## Stabiler Chart-Fokus (2026-12-25.3)
+Doppeltipp baut nicht mehr den Hauptchart neu auf: Es werden nur die unteren
+Indikatorserien entfernt und wieder ergänzt. Hauptchart, Kerzen, Zeichnungen,
+Overlays und Vergleichsserien bleiben bestehen; Zeitraum und manuelle Kursskala
+werden bewahrt. Browser-Tests prüfen wiederholte Touch-Gesten, unveränderte
+Chart-Instanz und tatsächlich gezeichnete Kerzen in Chromium und WebKit.

@@ -33,21 +33,55 @@ def run():
         def no_toggle():
             page.wait_for_timeout(420)
             assert not page.evaluate('lowerPanesCollapsed')
+        # Regression: preserve the chart instance, primary series and primitive,
+        # and verify that the rendered candle canvas is not blank after toggles.
+        page.evaluate("window.cwOriginal=[chart,cs,prim,S.inds[0].s[0][1],chart.chartElement()]")
+        def painted(p):
+            p.wait_for_function("""() => {
+                if(!chart || !cs || !Number.isFinite(cs.priceToCoordinate(B.at(-1).close)))return false;
+                const c=chart.takeScreenshot(), pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+                let n=0;
+                for(let i=0;i<pixels.length;i+=4){
+                    const r=pixels[i],g=pixels[i+1],b=pixels[i+2];
+                    if((r===8&&g===153&&b===129)||(r===242&&g===54&&b===69))n++;
+                    if(n>50)return true;
+                }
+                return false;
+            }""")
+        def same_chart(p):
+            assert p.evaluate("window.cwOriginal.every((x,i)=>x===[chart,cs,prim,S.inds[0].s[0][1],chart.chartElement()][i])")
+            painted(p)
+        painted(page)
         initial=page.evaluate("JSON.stringify(store.get('inds',[]))")
         page.evaluate("chart.panes()[1].setStretchFactor(1.7)")
         before=page.evaluate("chart.timeScale().getVisibleLogicalRange()")
-        dbl(0);wait(True)
+        dbl(0);wait(True);same_chart(page)
         assert page.evaluate('S.inds.length===3 && S.inds[0].s.length===1 && S.inds.slice(1).every(x=>x.s.length===0)')
         assert page.locator('#paneLegends .plg').count()==0
         assert page.locator('#paneToggle').get_attribute('aria-expanded')=='false'
         assert page.evaluate("JSON.stringify(store.get('inds',[]))")==initial
         after=page.evaluate("chart.timeScale().getVisibleLogicalRange()")
         assert abs(before['from']-after['from'])<2 and abs(before['to']-after['to'])<2,(before,after)
-        dbl(0);wait(False)
+        dbl(0);wait(False);same_chart(page)
         assert page.evaluate("S.inds[2].p.m===1.4 && S.inds[2].w===3 && S.inds[2].R.l.some(v=>v!=null)")
         assert page.evaluate("Math.abs(chart.panes()[1].getStretchFactor()-1.7)<.01")
         dbl(2);wait(True)
-        page.locator('#paneToggle').tap();wait(False)
+        page.locator('#paneToggle').tap();wait(False);same_chart(page)
+        # Repeated touch toggles at real gesture speed, including a manual
+        # logarithmic price range. Candles must remain rendered every time.
+        page.evaluate("S.scale='log';chart.priceScale('right').applyOptions({mode:1})")
+        painted(page)
+        # Freeze the actual logarithmic scale rather than feeding it raw prices.
+        page.evaluate("chart.priceScale('right').setAutoScale(false)")
+        manual=page.evaluate("chart.priceScale('right').getVisibleRange()")
+        for _ in range(3):
+            dbl(0);wait(True);same_chart(page)
+            assert not page.evaluate("chart.priceScale('right').options().autoScale")
+            dbl(0);wait(False);same_chart(page)
+        final=page.evaluate("chart.priceScale('right').getVisibleRange()")
+        assert abs(final['from']-manual['from'])<1 and abs(final['to']-manual['to'])<1,(manual,final)
+        page.evaluate("S.scale='normal';chart.priceScale('right').applyOptions({mode:0,autoScale:true})")
+        page.wait_for_timeout(150)
         # One tap, slow pair, two-finger gesture, drag and axis touches do not toggle.
         p=point(0);tap(p);no_toggle()
         tap(p);page.wait_for_timeout(420);tap(p);no_toggle()
@@ -75,6 +109,24 @@ def run():
         assert desktop.locator('#paneToggle').is_hidden()
         assert not errors,errors
         browser.close()
+        if os.environ.get('CW_WEBKIT')=='1':
+            webkit=pw.webkit.launch()
+            p=webkit.new_page(viewport={'width':390,'height':844},has_touch=True,is_mobile=True,device_scale_factor=2)
+            setup(p)
+            p.evaluate("window.cwOriginal=[chart,cs,prim,S.inds[0].s[0][1],chart.chartElement()]")
+            painted(p)
+            for collapsed in (True,False,True,False):
+                pt=p.evaluate("""() => {const r=chart.panes()[0].getHTMLElement().getBoundingClientRect();return {x:r.left+r.width*.6,y:r.top+r.height*.66}}""")
+                p.touchscreen.tap(pt['x'],pt['y'])
+                p.wait_for_timeout(65)
+                p.touchscreen.tap(pt['x'],pt['y'])
+                p.wait_for_function("(x)=>lowerPanesCollapsed===x && chart.panes().length===(x?1:3)",arg=collapsed)
+                same_chart(p)
+            p.locator('#paneToggle').tap()
+            p.wait_for_function("lowerPanesCollapsed && chart.panes().length===1")
+            same_chart(p)
+            assert not errors,errors
+            webkit.close()
     server.shutdown()
     print('PASS: double tap price/indicator panes, restore, viewport/settings preservation, mouse/pinch/pan/drawing exclusions.')
 if __name__=='__main__':run()

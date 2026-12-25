@@ -1,6 +1,6 @@
 /* Chartwerk – Kern: Zustand, Daten, Chart, Indikatoren, Legende. Kurse: Binance öffentliche Marktdaten. Charts: TradingView Lightweight Charts (Apache 2.0). */
 const LC = window.LightweightCharts;
-const VERSION = '2026-12-25.2';
+const VERSION = '2026-12-25.3';
 const API = ['https://data-api.binance.vision', 'https://api.binance.com'];
 const WSS = ['wss://data-stream.binance.vision', 'wss://stream.binance.com:9443'];
 // [Binance-Intervall, Kurzname, Langname, Gruppe, Dauer in ms]
@@ -186,23 +186,49 @@ function disposeMainChart() {
     old.remove();
   }
 }
-// A temporary chart-only view: no indicator is hidden, removed or saved differently.
+// Keep the main chart, candles, overlays and drawing primitive alive when
+// focusing the price pane. Removing the whole chart during an iOS tap could
+// leave an already queued canvas paint pointing at a disposed chart.
 function toggleLowerPanes() {
   if (!chart || !B.length || !S.inds.some(x => !CAT[x.t].overlay)) return false;
-  if (!lowerPanesCollapsed) {
-    const ps = chart.panes();
-    if (ps.length < 2) return false;
-    lowerPaneSizes = new Map([[0,ps[0].getStretchFactor()]]);
-    for (const x of S.inds) if (x.pane > 0 && ps[x.pane]) lowerPaneSizes.set(x.id,ps[x.pane].getStretchFactor());
+  const ps = chart.panes(), ts = chart.timeScale(), range = ts.getVisibleLogicalRange();
+  if (!lowerPanesCollapsed && ps.length < 2) return false;
+  // Intermediate changes to the timeline must not start a history request.
+  ts.unsubscribeVisibleLogicalRangeChange(onRange);
+  try {
+    chart.clearCrosshairPosition();
+    if (!lowerPanesCollapsed) {
+      lowerPaneSizes = new Map([[0, ps[0].getStretchFactor()]]);
+      for (const x of S.inds) if (x.pane > 0 && ps[x.pane]) lowerPaneSizes.set(x.id, ps[x.pane].getStretchFactor());
+      lowerPanesCollapsed = true;
+      for (const x of [...S.inds].reverse()) {
+        if (CAT[x.t].overlay) continue;
+        for (const [, series] of [...x.s].reverse()) chart.removeSeries(series);
+        x.s = []; x.pane = -1;
+      }
+      // removeSeries normally drops empty panes; explicitly clear any
+      // series-less pane left by an indicator without enough history.
+      for (let i = chart.panes().length - 1; i > 0; i--) chart.removePane(i);
+    } else {
+      lowerPanesCollapsed = false;
+      for (const x of S.inds) {
+        if (CAT[x.t].overlay) continue;
+        x.R = CAT[x.t].calc(B, x.p, { week: /[wM]$/.test(S.tf) });
+        attachIndicator(x, chart.panes().length);
+        for (const [, series, o] of x.s) series.setData(seriesData(x, o));
+      }
+      sizeIndicatorPanes();
+    }
+    if (range) ts.setVisibleLogicalRange(range);
+    // The existing price scale retains its manual (including logarithmic)
+    // range. Do not feed getVisibleRange() back to setVisibleRange(): in log
+    // mode their coordinate units can differ in Lightweight Charts 5.2.
+  } finally {
+    ts.subscribeVisibleLogicalRangeChange(onRange);
   }
-  const scale = chart.priceScale('right');
-  const manual = !scale.options().autoScale ? scale.getVisibleRange?.() : null;
-  lowerPanesCollapsed = !lowerPanesCollapsed;
-  build();
-  if (manual && Number.isFinite(manual.from) && Number.isFinite(manual.to) && manual.from < manual.to) {
-    chart.priceScale('right').setVisibleRange(manual);
-    if (typeof autoState === 'function') autoState();
-  }
+  buildLegend();
+  observeMainPanes();
+  if (typeof autoState === 'function') autoState();
   return true;
 }
 function build() {
@@ -223,50 +249,13 @@ function build() {
   });
   cs = mkMain();
   prim = new DrawPrim(); cs.attachPrimitive(prim);
-  let pane = 1;
   for (const x of S.inds) {
     const C = CAT[x.t]; x.R = C.calc(B, x.p, { week: /[wM]$/.test(S.tf) });
     x.s = []; x.hasShift = C.out.some(o => o.sh);
     if (lowerPanesCollapsed && !C.overlay) { x.pane = -1; continue; }
-    const pi = C.overlay ? 0 : pane++; x.pane = pi;
-    const pfm = pfFor(C.fmt);
-    for (const o of C.out) {
-      const arr = x.R[o.k]; if (!arr || (!C.keepEmpty && arr.every(v => v == null))) continue;
-      const base = { visible: !x.hide && !x.off[o.k], priceLineVisible: false, lastValueVisible: C.scale !== 'vol', priceFormat: pfm };
-      if (C.range) base.autoscaleInfoProvider = () => ({ priceRange: { minValue: C.range[0], maxValue: C.range[1] } });
-      if (C.scale === 'vol') base.priceScaleId = 'vol';
-      let s;
-      if (o.t === 'hist') s = chart.addSeries(LC.HistogramSeries, Object.assign(base, { lastValueVisible: C.scale !== 'vol' && C.overlay !== true }), pi);
-      else s = chart.addSeries(LC.LineSeries, Object.assign(base, {
-        color: x.c[o.c], lineWidth: o.w || x.w, crosshairMarkerVisible: false, lineType: o.t === 'step' ? 1 : 0,
-        lineVisible: o.t !== 'dots', pointMarkersVisible: o.t === 'dots', pointMarkersRadius: 1.6
-      }), pi);
-      x.s.push([o.k, s, o]);
-    }
-    if (C.scale === 'vol') chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } });
-    if (C.liq) { cs.attachPrimitive(new LiqPrim(x)); continue; }
-    if (C.cycPrim && typeof CyclePrim === 'function') cs.attachPrimitive(new CyclePrim(x));
-    const host = x.s[0] && x.s[0][1];
-    if (host) {
-      if (!C.overlay && ['LOGOSC','P2V'].includes(x.t)) host.priceScale().applyOptions({ mode: 0 });
-      if (C.lv) {
-        const lv = C.lv(x.p);
-        lv.forEach((p, i) => host.createPriceLine({ price: p, color: C.lvColors?.[i] ? x.c[C.lvColors[i]] : rgba('#787b86', 0.7), lineWidth: 1, lineStyle: 2, axisLabelVisible: !!C.lvColors?.[i] }));
-        if (C.lvFill && lv.length > 1) host.attachPrimitive(new FillPrim(x, { lv: [lv[0], lv[lv.length - 1]], c: C.lvFill, o: 0.08 }));
-        for (const f of C.lvFills || []) host.attachPrimitive(new FillPrim(x, f));
-      }
-      for (const f of C.fill || []) host.attachPrimitive(new FillPrim(x, f));
-    }
+    attachIndicator(x, C.overlay ? 0 : chart.panes().length);
   }
-  const ps = chart.panes();
-  if (ps.length > 1) { ps[0].setStretchFactor(ps.length > 3 ? 2.2 : ps.length > 2 ? 2.6 : 3); for (let i = 1; i < ps.length; i++) ps[i].setStretchFactor(1); }
-  if (!lowerPanesCollapsed && lowerPaneSizes) {
-    for (const [id, factor] of lowerPaneSizes) {
-      const i = id === 0 ? 0 : S.inds.find(x => x.id === id)?.pane;
-      if (ps[i] && Number.isFinite(factor) && factor > 0) ps[i].setStretchFactor(factor);
-    }
-    lowerPaneSizes = null;
-  }
+  sizeIndicatorPanes();
   chart.subscribeCrosshairMove(onCross);
   chart.subscribeClick(onClick);
   chart.timeScale().subscribeVisibleLogicalRangeChange(onRange);
@@ -276,11 +265,67 @@ function build() {
   else showRecent();
   pendingRange = null;
   buildLegend(); if (typeof autoState === 'function') autoState(); if (typeof liqLive === 'function') liqLive();
-  paneRO = new ResizeObserver(placeLegends);
-  paneRO.observe($('chart'));
-  chart.panes().forEach(p => { const e = p.getHTMLElement(); if (e) paneRO.observe(e); });
-  requestAnimationFrame(placeLegends);
+  observeMainPanes();
   if (typeof CW !== "undefined") CW.mainBuilt();
+}
+// Shared by initial builds and restoring lower panes.
+function attachIndicator(x, pi) {
+  const C = CAT[x.t]; x.s = []; x.pane = pi; x.hasShift = C.out.some(o => o.sh);
+  // A pane without enough data still needs its legend (and its own index).
+  if (!C.overlay && chart.panes().length === pi) chart.addPane();
+  const pfm = pfFor(C.fmt);
+  for (const o of C.out) {
+    const arr = x.R[o.k]; if (!arr || (!C.keepEmpty && arr.every(v => v == null))) continue;
+    const base = { visible: !x.hide && !x.off[o.k], priceLineVisible: false, lastValueVisible: C.scale !== 'vol', priceFormat: pfm };
+    if (C.range) base.autoscaleInfoProvider = () => ({ priceRange: { minValue: C.range[0], maxValue: C.range[1] } });
+    if (C.scale === 'vol') base.priceScaleId = 'vol';
+    let s;
+    if (o.t === 'hist') s = chart.addSeries(LC.HistogramSeries, Object.assign(base, { lastValueVisible: C.scale !== 'vol' && C.overlay !== true }), pi);
+    else s = chart.addSeries(LC.LineSeries, Object.assign(base, {
+      color: x.c[o.c], lineWidth: o.w || x.w, crosshairMarkerVisible: false, lineType: o.t === 'step' ? 1 : 0,
+      lineVisible: o.t !== 'dots', pointMarkersVisible: o.t === 'dots', pointMarkersRadius: 1.6
+    }), pi);
+    x.s.push([o.k, s, o]);
+  }
+  if (C.scale === 'vol') chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } });
+  if (C.liq) { cs.attachPrimitive(new LiqPrim(x)); return; }
+  if (C.cycPrim && typeof CyclePrim === 'function') cs.attachPrimitive(new CyclePrim(x));
+  const host = x.s[0] && x.s[0][1];
+  if (host) {
+    if (!C.overlay && ['LOGOSC','P2V'].includes(x.t)) host.priceScale().applyOptions({ mode: 0 });
+    if (C.lv) {
+      const lv = C.lv(x.p);
+      lv.forEach((p, i) => host.createPriceLine({ price: p, color: C.lvColors?.[i] ? x.c[C.lvColors[i]] : rgba('#787b86', 0.7), lineWidth: 1, lineStyle: 2, axisLabelVisible: !!C.lvColors?.[i] }));
+      if (C.lvFill && lv.length > 1) host.attachPrimitive(new FillPrim(x, { lv: [lv[0], lv[lv.length - 1]], c: C.lvFill, o: 0.08 }));
+      for (const f of C.lvFills || []) host.attachPrimitive(new FillPrim(x, f));
+    }
+    for (const f of C.fill || []) host.attachPrimitive(new FillPrim(x, f));
+  }
+}
+function sizeIndicatorPanes() {
+  const ps = chart.panes();
+  if (ps.length > 1) { ps[0].setStretchFactor(ps.length > 3 ? 2.2 : ps.length > 2 ? 2.6 : 3); for (let i = 1; i < ps.length; i++) ps[i].setStretchFactor(1); }
+  if (!lowerPanesCollapsed && lowerPaneSizes) {
+    for (const [id, factor] of lowerPaneSizes) {
+      const i = id === 0 ? 0 : S.inds.find(x => x.id === id)?.pane;
+      if (ps[i] && Number.isFinite(factor) && factor > 0) ps[i].setStretchFactor(factor);
+    }
+    lowerPaneSizes = null;
+  }
+}
+function observeMainPanes() {
+  if (paneRO) paneRO.disconnect();
+  const current = chart, observer = new ResizeObserver(placeLegends);
+  paneRO = observer;
+  observer.observe($('chart'));
+  const observe = () => {
+    if (chart !== current || paneRO !== observer) return;
+    current.panes().forEach(p => { const e = p.getHTMLElement(); if (e) observer.observe(e); });
+    placeLegends();
+  };
+  observe();
+  // Newly added panes may get DOM elements only on the next library paint.
+  requestAnimationFrame(observe);
 }
 function mkMain() {
   const o = { priceFormat: priceFmt(), priceLineVisible: S.cfg.priceLine !== false, lastValueVisible: S.cfg.lastPrice !== false }, up = S.cfg.up, dn = S.cfg.dn;
