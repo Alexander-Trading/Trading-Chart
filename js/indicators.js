@@ -223,10 +223,18 @@ const SRC = ['src', 'Quelle', 'close', SRCS];
 const MAT = ['mt', 'Glättung', 'SMA', [['SMA', 'SMA'], ['EMA', 'EMA'], ['WMA', 'WMA'], ['RMA', 'RMA']]];
 const len = (d, lo = 1, hi = 1000) => ['n', 'Länge', d, lo, hi, 1];
 const ma1 = (short, name, desc, col, f, extra = []) => ({ cat: 'ma', short, name, desc, overlay: true, fmt: 'price', p: [len(9), SRC].concat(extra), c: [['l', short, col]], out: [{ k: 'l', t: 'line', c: 'l' }], calc: (B, p) => ({ l: f(B, src(B, p.src), p) }) });
+const RIBBON_PERIODS = [20, 25, 30, 35, 40, 45, 50, 200];
+const RIBBON_COLORS = ['#ffed62', '#ffc078', '#ffae54', '#ff9258', '#ff7658', '#ff634f', '#ff4955', '#b52d12'];
+const RIBBON_KEYS = RIBBON_PERIODS.map((_, i) => 'e' + (i + 1));
 const CAT = {
   // Gleitende Durchschnitte
   SMA: ma1('SMA', 'Gleitender Durchschnitt (SMA)', 'Einfacher Durchschnitt', BL, (B, v, p) => sma(v, p.n)),
   EMA: ma1('EMA', 'Exponentieller Durchschnitt (EMA)', 'Gewichtet jüngere Kurse stärker', OR, (B, v, p) => ema(v, p.n)),
+  RAINBOW: { cat: 'ma', short: 'EMA Rainbow', name: 'EMA Rainbow (EMA Ribbon)', desc: 'Acht exponentielle Durchschnitte als farbiges Trendband', overlay: true, fmt: 'price', keepEmpty: true, axisValues: false, legendValues: false,
+    p: RIBBON_PERIODS.map((n, i) => ['n' + (i + 1), 'EMA ' + (i + 1) + ' – Länge', n, 1, 1000, 1]).concat([SRC]),
+    c: RIBBON_KEYS.map((k, i) => [k, 'EMA ' + (i + 1), RIBBON_COLORS[i]]),
+    out: RIBBON_KEYS.map(k => ({ k, t: 'line', c: k })),
+    calc: (B, p) => { const v = src(B, p.src); return Object.fromEntries(RIBBON_KEYS.map((k, i) => [k, ema(v, p['n' + (i + 1)])])); } },
   WMA: ma1('WMA', 'Gewichteter Durchschnitt (WMA)', 'Linear gewichtet', TQ, (B, v, p) => wma(v, p.n)),
   HMA: ma1('HMA', 'Hull Moving Average', 'Schnell und glatt, wenig Verzögerung', PK, (B, v, p) => hma(v, p.n)),
   VWMA: ma1('VWMA', 'Volumengewichteter Durchschnitt (VWMA)', 'Durchschnitt gewichtet mit dem Volumen', PU, (B, v, p) => vwma(B, v, p.n)),
@@ -293,6 +301,12 @@ const CAT = {
     p: [['n', '%K-Länge', 14, 1, 200, 1], ['sm', '%K-Glättung', 1, 1, 50, 1], ['d', '%D-Länge', 3, 1, 50, 1]], c: [['k', '%K', BL], ['d', '%D', OR], ['f', 'Bereich', BL]],
     out: [{ k: 'k', t: 'line', c: 'k' }, { k: 'd', t: 'line', c: 'd' }], lv: () => [80, 50, 20], lvFill: 'f',
     calc: (B, p) => { const k = sma(stochK(B, p.n, B.map(b => b.high), B.map(b => b.low), B.map(b => b.close)), p.sm); return { k, d: sma(k, p.d) }; } },
+  RSISTOCH: { cat: 'osc', short: 'RSI + Stoch', name: 'RSI + Stochastik (Kombi)', desc: 'Klassischer RSI und langsame Kurs-Stochastik in einem gemeinsamen Fenster', fmt: 'pct', keepEmpty: true, range: [0, 100], axisValues: false, lvAxisLabels: false,
+    p: [['r', 'RSI-Länge', 14, 2, 500, 1], ['ob', 'RSI überkauft', 70, 50, 100, 1], ['os', 'RSI überverkauft', 30, 0, 50, 1], SRC, ['n', 'Stochastik-Länge', 14, 1, 200, 1], ['sm', '%K-Glättung', 3, 1, 50, 1], ['d', '%D-Länge', 3, 1, 50, 1], ['sob', 'Stochastik überkauft', 80, 50, 100, 1], ['sos', 'Stochastik überverkauft', 20, 0, 50, 1]],
+    c: [['r', 'RSI', '#9181d7'], ['k', '%K', BL], ['d', '%D', RD], ['hiR', 'RSI obere Grenze', '#6156a0'], ['loR', 'RSI untere Grenze', '#6156a0'], ['hiK', 'Stochastik obere Grenze', BL], ['loK', 'Stochastik untere Grenze', RD]],
+    out: [{ k: 'r', t: 'line', c: 'r' }, { k: 'k', t: 'line', c: 'k' }, { k: 'd', t: 'line', c: 'd' }],
+    lv: p => [p.sob, p.ob, 50, p.os, p.sos], lvColors: ['hiK', 'hiR', null, 'loR', 'loK'], lvStyles: [0, 0, 1, 0, 0],
+    calc: (B, p) => { const k = sma(stochK(B, p.n, B.map(b => b.high), B.map(b => b.low), B.map(b => b.close)), p.sm); return { r: rsi(src(B, p.src), p.r), k, d: sma(k, p.d) }; } },
   SRSI: { cat: 'osc', short: 'Stoch RSI', name: 'Stochastischer RSI', desc: 'Stochastik angewendet auf den RSI', fmt: 'pct',
     p: [['k', 'K', 3, 1, 50, 1], ['d', 'D', 3, 1, 50, 1], ['r', 'RSI-Länge', 14, 2, 200, 1], ['n', 'Stoch-Länge', 14, 1, 200, 1]], c: [['k', '%K', BL], ['d', '%D', OR], ['f', 'Bereich', BL]],
     out: [{ k: 'k', t: 'line', c: 'k' }, { k: 'd', t: 'line', c: 'd' }], lv: () => [80, 50, 20], lvFill: 'f',

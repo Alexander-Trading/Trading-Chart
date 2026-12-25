@@ -189,3 +189,9 @@ Chart-Instanz und tatsächlich gezeichnete Kerzen in Chromium und WebKit.
 Studio Schwarz: tiefschwarze Chart- und Watchlist-Flächen, graphitefarbene
 Bedienelemente, klar getrennte Kurszeilen mit Symbol, Name, 24-h-Änderung
 und direktem Rücksprung zum Chart. Eigene Chartfarben und Hellmodus bleiben.
+
+## EMA Rainbow und RSI + Stochastik (2026-12-25.4)
+
+- EMA Rainbow (EMA Ribbon): EMA 20/25/30/35/40/45/50/200, acht konfigurierbare Perioden und Linienfarben. Keine zusätzlichen Preisschilder.
+- RSI + Stochastik (Kombi): Wilder-RSI (14) mit 70/30 und klassische langsame Kurs-Stochastik (14, 3, 3) mit 80/20, gemeinsam auf einer linearen 0–100-Skala. Keine Stochastik des RSI. Eingaben, Linien und Grenzen sind einstellbar.
+- Beide sind optionale Indikatoren; bestehende Layouts und P2V bleiben erhalten. Berechnung nach Standardformeln, keine Übernahme eines fremden Skripts.
