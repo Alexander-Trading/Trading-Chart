@@ -125,8 +125,8 @@ function row(s) {
   const [b, q] = split(s), t = PX[s], ch = t && t.o ? (t.c / t.o - 1) * 100 : null;
   const d = META[s] && META[s].d != null ? META[s].d : t ? guessDec(t.c) : 2;
   return `<div class="it${s === S.sym ? ' cur' : ''}" role="button" tabindex="0" data-s="${esc(s)}">
-    <div class="n">${coinDot(b)}<span>${esc(b)}<small>${esc(q)}</small></span></div>
-    <div class="v num">${t ? fmt(t.c, d) : '–'}</div><div class="c num ${ch == null ? '' : ch >= 0 ? 'up' : 'down'}">${ch == null ? '' : pf.format(ch) + ' %'}</div>
+    <div class="n">${coinDot(b)}<span>${esc(b)}<small class="cw-watch-quote">${esc(q)}</small><small class="cw-watch-name">${esc(COIN_NAME[b] || b)} · ${esc(q)}</small></span></div>
+    <div class="v num">${t ? fmt(t.c, d) : '–'}</div><div class="c num ${ch == null ? '' : ch >= 0 ? 'up' : 'down'}">${ch == null ? '' : '<span class="cw-watch-delta">' + (t.c > t.o ? '+' : '') + fmt(t.c-t.o,d) + '</span><span>' + (ch>0?'+':'') + pf.format(ch) + ' %</span>'}</div>
     <button class="s${S.watch.includes(s) ? ' on' : ''}" data-star="${esc(s)}" aria-label="Watchlist">${ICON.star}</button></div>`;
 }
 function sideVisible() { return CW.sideVisible(); }

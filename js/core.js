@@ -121,7 +121,9 @@ function split(sym) {
 }
 const COIN = { BTC: '#f7931a', ETH: '#627eea', SOL: '#9945ff', XRP: '#23292f', BNB: '#f3ba2f', DOGE: '#c2a633', ADA: '#0033ad', TRX: '#ff060a', AVAX: '#e84142', LINK: '#2a5ada', DOT: '#e6007a', LTC: '#345d9d', PEPE: '#3d9a3a', SHIB: '#ffa409', TON: '#0098ea', SUI: '#4da2ff' };
 function coinColor(b) { if (COIN[b]) return COIN[b]; let h = 0; for (const ch of b) h = (h * 31 + ch.charCodeAt(0)) % 360; return `hsl(${h} 55% 45%)`; }
-const coinDot = (b, cls = 'dot') => `<span class="${cls}" style="background:${coinColor(b)}">${esc(b.slice(0, cls === 'logo' ? 1 : 2))}</span>`;
+const COIN_NAME = {BTC:'Bitcoin',ETH:'Ethereum',SOL:'Solana',XRP:'XRP',BNB:'BNB',DOGE:'Dogecoin',ADA:'Cardano',TRX:'TRON',AVAX:'Avalanche',LINK:'Chainlink',DOT:'Polkadot',LTC:'Litecoin',PEPE:'Pepe',SHIB:'Shiba Inu',TON:'Toncoin',SUI:'Sui',BCH:'Bitcoin Cash',XLM:'Stellar',XMR:'Monero',UNI:'Uniswap',AAVE:'Aave'};
+const coinGlyph = (b, cls = 'dot') => b === 'BTC' ? '₿' : b.slice(0, cls === 'logo' ? 1 : 2);
+const coinDot = (b, cls = 'dot') => `<span class="${cls}" style="background:${coinColor(b)}">${esc(coinGlyph(b,cls))}</span>`;
 
 /* ---------- Netzwerk ---------- */
 let apiIdx = 0;
@@ -588,7 +590,7 @@ const PX = {}; // Symbol -> {c, o, h, l, v, q}
 function head() {
   const [base, q] = split(S.sym);
   $('symName').innerHTML = `${esc(base)}<span class="sub">${esc(q)}</span>`;
-  $('symLogo').textContent = base.slice(0, 1); $('symLogo').style.background = coinColor(base);
+  $('symLogo').textContent = coinGlyph(base,'logo'); $('symLogo').style.background = coinColor(base);
   const last = B[B.length - 1], t = PX[S.sym];
   const c = last ? last.close : t ? t.c : null;
   $('symPx').textContent = c == null ? '–' : fmt(c);
@@ -596,6 +598,10 @@ function head() {
   $('cwWatchCurrent').textContent = base + '/' + q;
   $('cwWatchCurrentPrice').textContent = c == null ? '–' : fmt(c);
   const ch = t && t.o ? (c / t.o - 1) * 100 : null;
+  const watchLogo = $('cwWatchCurrentLogo'), watchChange = $('cwWatchChange');
+  watchLogo.textContent = coinGlyph(base,'logo'); watchLogo.style.background = coinColor(base);
+  watchChange.textContent = ch == null ? '24 h –' : (ch > 0 ? '+' : '') + pf.format(ch) + ' % · 24 h';
+  watchChange.className = 'num ' + (ch == null ? '' : ch >= 0 ? 'up' : 'down');
   const e = $('symChg'); e.textContent = ch == null ? '' : pf.format(ch) + ' %'; e.className = 'chg num ' + (ch == null ? '' : ch >= 0 ? 'up' : 'down');
   $('star').setAttribute('aria-pressed', S.watch.includes(S.sym));
   document.title = c == null ? 'Chartwerk' : `${base} ${fmt(c)} ${ch == null ? '' : pf.format(ch) + ' %'} · Chartwerk`;

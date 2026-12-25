@@ -185,3 +185,7 @@ Indikatorserien entfernt und wieder ergänzt. Hauptchart, Kerzen, Zeichnungen,
 Overlays und Vergleichsserien bleiben bestehen; Zeitraum und manuelle Kursskala
 werden bewahrt. Browser-Tests prüfen wiederholte Touch-Gesten, unveränderte
 Chart-Instanz und tatsächlich gezeichnete Kerzen in Chromium und WebKit.
+
+Studio Schwarz: tiefschwarze Chart- und Watchlist-Flächen, graphitefarbene
+Bedienelemente, klar getrennte Kurszeilen mit Symbol, Name, 24-h-Änderung
+und direktem Rücksprung zum Chart. Eigene Chartfarben und Hellmodus bleiben.

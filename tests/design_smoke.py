@@ -21,7 +21,7 @@ def run():
             page.route_web_socket('wss://**/*',lambda ws:None)
             page.goto(url)
             page.wait_for_function('!!chart && B.length')
-            assert page.evaluate("document.querySelector('meta[name=theme-color]').content")=='#11161e'
+            assert page.evaluate("document.querySelector('meta[name=theme-color]').content")=='#000000'
             assert page.evaluate("chart.options().layout.background.color===tc('--bg')")
             if mobile:
                 assert page.locator('#chartStage').evaluate('e=>e.getBoundingClientRect().width===innerWidth')
@@ -32,6 +32,17 @@ def run():
                 assert page.locator('#top [data-cmd=cfg]').evaluate('e=>{const r=e.getBoundingClientRect();return r.width>=44&&r.height>=44&&r.right<=innerWidth}')
             if os.environ.get('CW_SCREENSHOTS'):
                 page.screenshot(path=str(ROOT/f"{'mobile' if mobile else 'desktop'}-design-{width}.png"))
+            if mobile:
+                page.locator('#tabs [data-tabn=watch]').click()
+                page.wait_for_function("document.querySelector('#side').classList.contains('open') && document.querySelector('#list .it') && Number.isFinite(PX.BTCUSDT?.c)")
+                assert page.locator('#list .it .cw-watch-name').first.is_visible()
+                assert page.locator('#cwWatchCurrentLogo').is_visible()
+                assert page.locator('#cwWatchChange').inner_text().endswith('24 h')
+                assert page.locator('#list .it').evaluate_all("xs=>xs.every(e=>{const r=e.getBoundingClientRect();return r.width<=innerWidth && r.height>=64 && e.scrollWidth<=e.clientWidth+1})")
+                if os.environ.get('CW_SCREENSHOTS'):
+                    page.screenshot(path=str(ROOT/f"mobile-watchlist-black-{width}.png"))
+                page.locator('#cwWatchReturn').click()
+
             # Existing drawings (including old explicit axis=true) remain intact,
             # but no prices from drawings appear on the right scale by default.
             page.evaluate('''() => {
@@ -58,7 +69,7 @@ def run():
             page.wait_for_function("S.cfg.drawingPriceLabels === true && prim.priceAxisViews().some(v=>v.backColor()==='#2962ff')")
             page.locator('#cf_drawingPriceLabels').uncheck()
             page.wait_for_function("S.cfg.drawingPriceLabels === false && prim.priceAxisViews().every(v=>v.backColor()!=='#2962ff')")
-            assert page.locator('[data-cfgc=canvasColor]').input_value()=='#11161e'
+            assert page.locator('[data-cfgc=canvasColor]').input_value()=='#000000'
             page.locator('[data-cfg=theme][data-v=light]').click()
             assert page.locator('[data-cfgc=canvasColor]').input_value()=='#ffffff'
             assert page.evaluate("chart.options().layout.background.color===tc('--bg')")
