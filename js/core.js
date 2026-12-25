@@ -485,7 +485,7 @@ const ICON = {
 function label(x) {
   const C = CAT[x.t], parts = [C.short];
   if (x.t === 'P2V') return 'P2V Percentile ≈ 1T';
-  if (x.t === 'RSISTOCH') return 'RSI + Stoch ' + [x.p.r, x.p.ob, x.p.os, x.p.src, x.p.n, x.p.sm, x.p.d, x.p.sob, x.p.sos].join(' ');
+  if (x.t === 'RSISTOCH') return 'RSI + Stoch ' + [x.p.r, x.p.n, x.p.sm, x.p.d].join(' ');
   if (C.liq) return C.short + (x.p.mode === 'four' ? ' ' + [x.p.l1, x.p.l2, x.p.l3, x.p.l4].filter(v => v > 0).join('/') + 'x' : '');
   for (const q of C.p) {
     const v = x.p[q[0]];
@@ -562,6 +562,7 @@ function legend(i) {
   }
   const o = $('ohlc');
   if (o) {
+    o.classList.toggle('cw-inspect', hovering);
     const b = B[i], prev = B[i - 1], ch = prev ? b.close - prev.close : null, chp = prev ? (b.close / prev.close - 1) * 100 : null;
     const cls = b.close >= b.open ? 'up' : 'down';
     o.innerHTML = `<span>E<span class="${cls}"> ${fmt(b.open)}</span></span><span>H<span class="${cls}"> ${fmt(b.high)}</span></span><span>T<span class="${cls}"> ${fmt(b.low)}</span></span><span>S<span class="${cls}"> ${fmt(b.close)}</span></span>${ch == null ? '' : `<span class="${ch >= 0 ? 'up' : 'down'}">${ch >= 0 ? '+' : ''}${fmt(ch)} (${pf.format(chp)} %)</span>`}`;

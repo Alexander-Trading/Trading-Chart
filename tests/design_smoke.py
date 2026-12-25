@@ -24,6 +24,7 @@ def run():
             assert page.evaluate("document.querySelector('meta[name=theme-color]').content")=='#000000'
             assert page.evaluate("chart.options().layout.background.color===tc('--bg')")
             if mobile:
+                assert page.locator('#tabs').evaluate("e=>parseFloat(getComputedStyle(e).borderTopLeftRadius)>=20")
                 assert page.locator('#chartStage').evaluate('e=>e.getBoundingClientRect().width===innerWidth')
                 assert page.locator('#chartStage').evaluate('e=>e.getBoundingClientRect().height>innerHeight*.72')
                 assert page.locator('#tabs').evaluate("""e=>Array.from(e.querySelectorAll('button')).every(b=>{
