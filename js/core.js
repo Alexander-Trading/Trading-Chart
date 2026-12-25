@@ -1,6 +1,6 @@
 /* Chartwerk – Kern: Zustand, Daten, Chart, Indikatoren, Legende. Kurse: Binance öffentliche Marktdaten. Charts: TradingView Lightweight Charts (Apache 2.0). */
 const LC = window.LightweightCharts;
-const VERSION = '2026-12-25.3';
+const VERSION = '2026-12-25.4';
 const API = ['https://data-api.binance.vision', 'https://api.binance.com'];
 const WSS = ['wss://data-stream.binance.vision', 'wss://stream.binance.com:9443'];
 // [Binance-Intervall, Kurzname, Langname, Gruppe, Dauer in ms]
@@ -278,11 +278,11 @@ function attachIndicator(x, pi) {
   const pfm = pfFor(C.fmt);
   for (const o of C.out) {
     const arr = x.R[o.k]; if (!arr || (!C.keepEmpty && arr.every(v => v == null))) continue;
-    const base = { visible: !x.hide && !x.off[o.k], priceLineVisible: false, lastValueVisible: C.scale !== 'vol', priceFormat: pfm };
+    const base = { visible: !x.hide && !x.off[o.k], priceLineVisible: false, lastValueVisible: C.axisValues !== false && C.scale !== 'vol', priceFormat: pfm };
     if (C.range) base.autoscaleInfoProvider = () => ({ priceRange: { minValue: C.range[0], maxValue: C.range[1] } });
     if (C.scale === 'vol') base.priceScaleId = 'vol';
     let s;
-    if (o.t === 'hist') s = chart.addSeries(LC.HistogramSeries, Object.assign(base, { lastValueVisible: C.scale !== 'vol' && C.overlay !== true }), pi);
+    if (o.t === 'hist') s = chart.addSeries(LC.HistogramSeries, Object.assign(base, { lastValueVisible: C.axisValues !== false && C.scale !== 'vol' && C.overlay !== true }), pi);
     else s = chart.addSeries(LC.LineSeries, Object.assign(base, {
       color: x.c[o.c], lineWidth: o.w || x.w, crosshairMarkerVisible: false, lineType: o.t === 'step' ? 1 : 0,
       lineVisible: o.t !== 'dots', pointMarkersVisible: o.t === 'dots', pointMarkersRadius: 1.6
@@ -294,10 +294,10 @@ function attachIndicator(x, pi) {
   if (C.cycPrim && typeof CyclePrim === 'function') cs.attachPrimitive(new CyclePrim(x));
   const host = x.s[0] && x.s[0][1];
   if (host) {
-    if (!C.overlay && ['LOGOSC','P2V'].includes(x.t)) host.priceScale().applyOptions({ mode: 0 });
+    if (!C.overlay && ['LOGOSC','P2V','RSISTOCH'].includes(x.t)) host.priceScale().applyOptions({ mode: 0 });
     if (C.lv) {
       const lv = C.lv(x.p);
-      lv.forEach((p, i) => host.createPriceLine({ price: p, color: C.lvColors?.[i] ? x.c[C.lvColors[i]] : rgba('#787b86', 0.7), lineWidth: 1, lineStyle: 2, axisLabelVisible: !!C.lvColors?.[i] }));
+      lv.forEach((p, i) => host.createPriceLine({ price: p, color: C.lvColors?.[i] ? x.c[C.lvColors[i]] : rgba('#787b86', 0.7), lineWidth: 1, lineStyle: C.lvStyles?.[i] ?? 2, axisLabelVisible: C.lvAxisLabels !== false && !!C.lvColors?.[i] }));
       if (C.lvFill && lv.length > 1) host.attachPrimitive(new FillPrim(x, { lv: [lv[0], lv[lv.length - 1]], c: C.lvFill, o: 0.08 }));
       for (const f of C.lvFills || []) host.attachPrimitive(new FillPrim(x, f));
     }
@@ -485,6 +485,7 @@ const ICON = {
 function label(x) {
   const C = CAT[x.t], parts = [C.short];
   if (x.t === 'P2V') return 'P2V Percentile ≈ 1T';
+  if (x.t === 'RSISTOCH') return 'RSI + Stoch ' + [x.p.r, x.p.n, x.p.sm, x.p.d].join(' ');
   if (C.liq) return C.short + (x.p.mode === 'four' ? ' ' + [x.p.l1, x.p.l2, x.p.l3, x.p.l4].filter(v => v > 0).join('/') + 'x' : '');
   for (const q of C.p) {
     const v = x.p[q[0]];
@@ -561,11 +562,12 @@ function legend(i) {
   }
   const o = $('ohlc');
   if (o) {
+    o.classList.toggle('cw-inspect', hovering);
     const b = B[i], prev = B[i - 1], ch = prev ? b.close - prev.close : null, chp = prev ? (b.close / prev.close - 1) * 100 : null;
     const cls = b.close >= b.open ? 'up' : 'down';
     o.innerHTML = `<span>E<span class="${cls}"> ${fmt(b.open)}</span></span><span>H<span class="${cls}"> ${fmt(b.high)}</span></span><span>T<span class="${cls}"> ${fmt(b.low)}</span></span><span>S<span class="${cls}"> ${fmt(b.close)}</span></span>${ch == null ? '' : `<span class="${ch >= 0 ? 'up' : 'down'}">${ch >= 0 ? '+' : ''}${fmt(ch)} (${pf.format(chp)} %)</span>`}`;
   }
-  for (const x of S.inds) { const e = document.querySelector(`[data-v="${x.id}"]`); if (e) e.innerHTML = x.hide ? '' : vals(x, i); }
+  for (const x of S.inds) { const e = document.querySelector(`[data-v="${x.id}"]`); if (e) e.innerHTML = x.hide || CAT[x.t].legendValues === false ? '' : vals(x, i); }
 }
 function selectRow(id) {
   selId = selId === id ? null : id;
