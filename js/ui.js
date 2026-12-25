@@ -122,11 +122,11 @@ async function loadWatchPx() {
   } catch (e) {}
 }
 function row(s) {
-  const [b, q] = split(s), t = PX[s], ch = t && t.o ? (t.c / t.o - 1) * 100 : null;
+  const [b, q] = split(s), t = PX[s], {pct:ch,delta} = marketChange(s);
   const d = META[s] && META[s].d != null ? META[s].d : t ? guessDec(t.c) : 2;
-  return `<div class="it${s === S.sym ? ' cur' : ''}" role="button" tabindex="0" data-s="${esc(s)}">
+  return `<div class="it${s === S.sym ? ' cur' : ''}${S.watch.includes(s) ? ' cw-saved' : ''}" role="button" tabindex="0" data-s="${esc(s)}">
     <div class="n">${coinDot(b)}<span>${esc(b)}<small class="cw-watch-quote">${esc(q)}</small><small class="cw-watch-name">${esc(COIN_NAME[b] || b)} · ${esc(q)}</small></span></div>
-    <div class="v num">${t ? fmt(t.c, d) : '–'}</div><div class="c num ${ch == null ? '' : ch >= 0 ? 'up' : 'down'}">${ch == null ? '' : '<span class="cw-watch-delta">' + (t.c > t.o ? '+' : '') + fmt(t.c-t.o,d) + '</span><span>' + (ch>0?'+':'') + pf.format(ch) + ' %</span>'}</div>
+    <div class="v num">${t ? fmt(t.c, d) : '–'}</div><div class="c num ${ch == null ? '' : ch >= 0 ? 'up' : 'down'}">${ch == null ? '–' : '<span class="cw-watch-delta">' + (delta > 0 ? '+' : '') + fmt(delta,d) + '</span><span>' + pf.format(ch) + ' %</span>'}</div>
     <button class="s${S.watch.includes(s) ? ' on' : ''}" data-star="${esc(s)}" aria-label="Watchlist">${ICON.star}</button></div>`;
 }
 function sideVisible() { return CW.sideVisible(); }
@@ -134,6 +134,7 @@ function renderList() {
   listDirty = false;
   const q = $('q').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''), f = S.filter;
   $('quotes').innerHTML = FILTERS.map(x => `<button class="chip" data-f="${x}" aria-pressed="${x === f}">${x}</button>`).join('');
+  $('side').classList.toggle('cw-watch-searching', !!q);
   const okQ = t => f === 'Alle' || t.q === f;
   let h = '';
   if (q) {
@@ -152,22 +153,25 @@ function renderList() {
     } else if (sideVisible()) loadAll().catch(() => {});
   }
   $('list').innerHTML = h;
+  if (sideVisible()) requestDayRefs([...$('list').querySelectorAll('[data-s]')].map(e=>e.dataset.s));
 }
 function renderDetails() {
   detailsDirty = false;
   const s = S.sym, [b, q] = split(s), t = PX[s], last = B.length ? B[B.length - 1].close : t ? t.c : null;
-  const ch = t && t.o && last != null ? last - t.o : null, chp = t && t.o && last != null ? (last / t.o - 1) * 100 : null;
+  const {delta:ch, pct:chp} = marketChange(s, last);
   const pos = t && t.h > t.l && last != null ? Math.max(0, Math.min(100, (last - t.l) / (t.h - t.l) * 100)) : 50;
   $('details').innerHTML = `<div class="dn">${coinDot(b)}${esc(b)} / ${esc(q)}</div><div class="dsub">Binance · Spot · Krypto</div>
     <div class="dpx num">${fmt(last)} <small style="font-size:13px;color:var(--dim);font-weight:400">${esc(q)}</small></div>
-    <div class="dchg num ${ch == null ? '' : ch >= 0 ? 'up' : 'down'}">${ch == null ? '–' : `${ch >= 0 ? '+' : ''}${fmt(ch)} (${pf.format(chp)} %)`}</div>
+    <div class="dchg num ${ch == null ? '' : ch >= 0 ? 'up' : 'down'}">${ch == null ? '–' : `${ch > 0 ? '+' : ''}${fmt(ch)} (${pf.format(chp)} %)`} · ${changeMode==='day'?'heute (UTC)':'24 h'}</div>
     <div class="rng">Spanne 24 Std.</div><div class="bar2"><i style="left:calc(${pos}% - 1px)"></i></div>
     <div class="rl num"><span>${t ? fmt(t.l) : '–'}</span><span>${t ? fmt(t.h) : '–'}</span></div>
     <dl><dt>Volumen 24 Std.</dt><dd class="num">${t && t.v ? cf.format(t.v) + ' ' + esc(b) : '–'}</dd><dt>Umsatz 24 Std.</dt><dd class="num">${t && t.q ? cf.format(t.q) + ' ' + esc(q) : '–'}</dd></dl>`;
 }
 setInterval(() => {
+  if (utcDay() !== lastRefDay) { lastRefDay=utcDay(); dayRetry.clear(); listDirty=true; head(); }
   if (!sideVisible()) return;
-  if (listDirty && !$('q').value) renderList();
+  if (listDirty) renderList();
+  if (changeMode==='day') requestDayRefs([...$('list').querySelectorAll('[data-s]')].map(e=>e.dataset.s));
   if (detailsDirty) renderDetails();
 }, 1200);
 function pick(s) {
@@ -181,13 +185,19 @@ function toggleWatch(s) {
   if (i >= 0) S.watch.splice(i, 1); else S.watch.push(s);
   store.set('watch', S.watch); CW.watchChanged(); head(); renderList(); loadWatchPx(); connect();
 }
-function openSide(prefill) { CW.showWatch(); $('side').classList.add('open'); if (prefill != null) $('q').value = prefill; renderList(); if (prefill != null) $('q').focus(); }
+function openSide(prefill) { CW.showWatch(); $('side').classList.add('open'); if (prefill != null) $('q').value = prefill; renderList(); head(); if (prefill != null) $('q').focus(); }
 function closeSide() { $('side').classList.remove('open'); $('q').value = ''; $('q').blur(); renderList(); }
 $('symBtn').addEventListener('click', () => CW.openSearch('main'));
 $('cwMobileSymbol').addEventListener('click', () => CW.openSearch('main'));
 $('cwWatchReturn').addEventListener('click', closeSide);
 $('cwDetailToggle').addEventListener('click', () => { const show = $('side').classList.toggle('cw-show-details'); $('cwDetailToggle').setAttribute('aria-expanded',show); });
 $('closeSide').addEventListener('click', closeSide);
+$('cwWatchOptions').addEventListener('click', () => { const show=$('side').classList.toggle('cw-watch-options'); $('cwWatchOptions').setAttribute('aria-expanded',show); });
+$('cwChangeMode').value = changeMode;
+$('cwChangeMode').addEventListener('change', () => {
+  changeMode=$('cwChangeMode').value==='24h'?'24h':'day';store.set('changeMode',changeMode);
+  head();renderList();renderDetails();
+});
 $('q').addEventListener('input', renderList);
 $('q').addEventListener('keydown', e => {
   if (e.key === 'Enter') { const f = $('list').querySelector('[data-s]'); if (f) pick(f.dataset.s); }

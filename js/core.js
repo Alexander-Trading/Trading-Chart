@@ -1,6 +1,6 @@
 /* Chartwerk – Kern: Zustand, Daten, Chart, Indikatoren, Legende. Kurse: Binance öffentliche Marktdaten. Charts: TradingView Lightweight Charts (Apache 2.0). */
 const LC = window.LightweightCharts;
-const VERSION = '2026-12-25.5';
+const VERSION = '2026-12-25.6';
 const API = ['https://data-api.binance.vision', 'https://api.binance.com'];
 const WSS = ['wss://data-stream.binance.vision', 'wss://stream.binance.com:9443'];
 // [Binance-Intervall, Kurzname, Langname, Gruppe, Dauer in ms]
@@ -589,6 +589,51 @@ function onLegendClick(e) {
 
 /* ---------- Kopfzeile ---------- */
 const PX = {}; // Symbol -> {c, o, h, l, v, q}
+// Binance daily candles use UTC. Compare against the actual, completed prior
+// candle's close (not the rolling ticker open or today's first trade).
+const UTC_DAY_MS = 86400000;
+let changeMode = store.get('changeMode', 'day') === '24h' ? '24h' : 'day';
+const dayRefs = new Map(), dayQueue = [], dayPending = new Set(), dayRetry = new Map();
+let dayWorkers = 0, lastRefDay = Math.floor(Date.now()/UTC_DAY_MS)*UTC_DAY_MS;
+const utcDay = () => Math.floor(Date.now()/UTC_DAY_MS)*UTC_DAY_MS;
+function marketChange(sym, price = PX[sym]?.c) {
+  const ref = dayRefs.get(sym), base = changeMode === '24h' ? PX[sym]?.o : ref?.day === utcDay() ? ref.close : null;
+  if (!Number.isFinite(price) || !Number.isFinite(base) || base <= 0) return { delta:null, pct:null };
+  return { delta:price-base, pct:(price/base-1)*100 };
+}
+function requestDayRefs(symbols) {
+  if (changeMode !== 'day') return;
+  const day = utcDay();
+  for (const sym of new Set(symbols)) {
+    const key = day + ':' + sym;
+    if (!sym || dayRefs.get(sym)?.day === day || dayPending.has(key) || (dayRetry.get(key)||0)>Date.now()) continue;
+    dayPending.add(key); dayQueue.push({sym,day,key});
+  }
+  pumpDayRefs();
+}
+function pumpDayRefs() {
+  while (dayWorkers < 4 && dayQueue.length) {
+    const {sym,day,key} = dayQueue.shift();
+    if (day !== utcDay() || changeMode !== 'day') { dayPending.delete(key); continue; }
+    dayWorkers++;
+    api('/api/v3/klines?symbol='+encodeURIComponent(sym)+'&interval=1d&limit=1&endTime='+(day-1)).then(rows => {
+      const row = Array.isArray(rows) && rows.find(k => +k[0]===day-UTC_DAY_MS && +k[6]===day-1 && Number.isFinite(+k[4]) && +k[4]>0);
+      if (!row) throw Error('Previous daily close unavailable');
+      if (day === utcDay()) { dayRefs.set(sym,{day,close:+row[4]}); listDirty=true; if(sym===S.sym) head(); }
+    }).catch(()=>dayRetry.set(key,Date.now()+60000)).finally(()=>{dayPending.delete(key);dayWorkers--;pumpDayRefs();});
+  }
+}
+function drawWatchSpark() {
+  const el=$('cwWatchSpark'); if (!el || !sideVisible()) return;
+  const ctx=el.getContext('2d'); if (!ctx) return;
+  ctx.clearRect(0,0,el.width,el.height);
+  const a=B.slice(-24).map(b=>b.close).filter(Number.isFinite);
+  if(a.length<2)return;
+  const lo=Math.min(...a),hi=Math.max(...a),span=hi-lo,w=el.width,h=el.height;
+  ctx.strokeStyle=a.at(-1)>=a[0]?S.cfg.up:S.cfg.dn;ctx.lineWidth=2.8;ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.beginPath();a.forEach((v,i)=>{const x=3+(w-6)*i/(a.length-1),y=span?4+(h-8)*(hi-v)/span:h/2;i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke();
+}
+
 function head() {
   const [base, q] = split(S.sym);
   $('symName').innerHTML = `${esc(base)}<span class="sub">${esc(q)}</span>`;
@@ -598,12 +643,17 @@ function head() {
   $('symPx').textContent = c == null ? '–' : fmt(c);
   $('cwMobileSymbolText').textContent = base + '/' + q;
   $('cwWatchCurrent').textContent = base + '/' + q;
-  $('cwWatchCurrentPrice').textContent = c == null ? '–' : fmt(c);
-  const ch = t && t.o ? (c / t.o - 1) * 100 : null;
+  const quote = t?.c ?? c;
+  $('cwWatchCurrentPrice').textContent = quote == null ? '–' : fmt(quote, META[S.sym]?.d ?? guessDec(quote));
+  const ch = marketChange(S.sym, c).pct, watchPct = marketChange(S.sym, quote).pct;
+  requestDayRefs([S.sym]);
   const watchLogo = $('cwWatchCurrentLogo'), watchChange = $('cwWatchChange');
   watchLogo.textContent = coinGlyph(base,'logo'); watchLogo.style.background = coinColor(base);
-  watchChange.textContent = ch == null ? '24 h –' : (ch > 0 ? '+' : '') + pf.format(ch) + ' % · 24 h';
-  watchChange.className = 'num ' + (ch == null ? '' : ch >= 0 ? 'up' : 'down');
+  const period = changeMode === 'day' ? 'heute' : '24 h';
+  watchChange.textContent = (watchPct == null ? '–' : pf.format(watchPct) + ' %') + ' · ' + period;
+  watchChange.className = 'num ' + (watchPct == null ? '' : watchPct >= 0 ? 'up' : 'down');
+  $('symChg').title = changeMode === 'day' ? 'Seit vorherigem Tagesschluss (UTC)' : 'Letzte 24 Stunden';
+  drawWatchSpark();
   const e = $('symChg'); e.textContent = ch == null ? '' : pf.format(ch) + ' %'; e.className = 'chg num ' + (ch == null ? '' : ch >= 0 ? 'up' : 'down');
   $('star').setAttribute('aria-pressed', S.watch.includes(S.sym));
   document.title = c == null ? 'Chartwerk' : `${base} ${fmt(c)} ${ch == null ? '' : pf.format(ch) + ' %'} · Chartwerk`;

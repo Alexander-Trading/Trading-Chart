@@ -71,7 +71,7 @@ const CW = (() => {
   function watchHtml(renderRow) {
     const w = watch(), groups = new Map();
     for (const sym of S.watch) { const g = String(w.groups[sym] || '').trim(); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(sym); }
-    const metric = (sym, k) => k === 'price' ? PX[sym]?.c : PX[sym]?.o ? (PX[sym].c / PX[sym].o - 1) : null;
+    const metric = (sym, k) => k === 'price' ? PX[sym]?.c : marketChange(sym).pct;
     const sort = arr => arr.slice().sort((a, b) => {
       if (w.sort === 'manual') return 0;
       if (w.sort === 'symbol') return a.localeCompare(b) * (w.desc ? -1 : 1);
