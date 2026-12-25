@@ -466,7 +466,7 @@ class DrawPrim {
     for (const d of list) { try { this.items.push({ d, g: shape(d, W, H) }); } catch (e) {} }
     const lab = (y, text, bg, fg = '#fff') => ({ coordinate: () => y, text: () => text, textColor: () => fg, backColor: () => bg, visible: () => true, tickVisible: () => true });
     for (const { d } of this.items) {
-      if (d.axis !== false) for (const [p, col] of axisPrices(d)) { const y = p == null ? null : Y(p); if (y != null) this.pav.push(lab(y, fmt(p), col)); }
+      if (S.cfg.drawingPriceLabels === true && d.axis !== false) for (const [p, col] of axisPrices(d)) { const y = p == null ? null : Y(p); if (y != null) this.pav.push(lab(y, fmt(p), col)); }
       const selNow = d.id === selDraw || d === tmp || d === measure;
       if ((['vline', 'cross'].includes(d.k) && d.axis !== false) || (selNow && !['hline', 'hray', 'text', 'brush', 'hilite', 'note', 'flag', 'plabel'].includes(d.k))) {
         for (const t of [...new Set(d.pts.map(q => q.t))]) { const x = X(t); if (x != null) this.tav.push(lab(x, dateText(t), d.c && d.c[0] === '#' ? d.c : '#2962ff')); }
@@ -476,7 +476,7 @@ class DrawPrim {
     if (tool && touchMode && cur) {
       const a = anchorAt(cur.x, cur.y, TOOL[tool].np < 0); const x = a ? X(a.t) : cur.x, y = a ? Y(a.p) : cur.y;
       this.cross = { x: x ?? cur.x, y: y ?? cur.y };
-      if (a) { this.pav.push(lab(this.cross.y, fmt(a.p), '#2962ff')); this.tav.push(lab(this.cross.x, dateText(a.t), '#2962ff')); }
+      if (a) { if (S.cfg.drawingPriceLabels === true) this.pav.push(lab(this.cross.y, fmt(a.p), '#2962ff')); this.tav.push(lab(this.cross.x, dateText(a.t), '#2962ff')); }
     }
     this.band = null;
     const sd = tmp || measure || (selDraw != null && curDraws().find(x => x.id === selDraw));
@@ -960,7 +960,7 @@ function renderDSet() {
     }
     if (d.k === 'regch') h += row('Abweichung (Standardabweichungen)', num('dev', d.dev ?? 2, '0.1'));
     if (d.k === 'long' || d.k === 'short') h += row('Kontogröße', num('acc', d.acc ?? 10000)) + row('Risiko in %', num('risk', d.risk ?? 1, '0.1'));
-    if (axisPrices(d).length) h += `<div class="irow"><label class="t" for="sk_axis">Preise an der Preisachse</label><input type="checkbox" class="cb" id="sk_axis" data-sk="axis" data-bool="1" data-def="1" ${d.axis !== false ? 'checked' : ''}></div>`;
+    if (S.cfg.drawingPriceLabels === true && axisPrices(d).length) h += `<div class="irow"><label class="t" for="sk_axis">Preise an der Preisachse</label><input type="checkbox" class="cb" id="sk_axis" data-sk="axis" data-bool="1" data-def="1" ${d.axis !== false ? 'checked' : ''}></div>`;
   } else if (dsTab === 'text') {
     h += `<div class="irow"><textarea data-sk="text" placeholder="${TEXTK.has(d.k) ? 'Text eingeben' : 'Beschriftung (optional)'}">${esc(d.text || '')}</textarea></div>`;
     h += row('Schrift', colI('tc', d.tc || (['callout', 'plabel'].includes(d.k) ? '#ffffff' : d.c)) + selI('fs', [10, 11, 12, 13, 14, 16, 18, 20, 24, 28, 32, 40].map(n => [n, n]), d.fs || (d.k === 'text' ? 14 : 13)));

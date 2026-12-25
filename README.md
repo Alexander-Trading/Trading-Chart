@@ -172,3 +172,9 @@ Kopfbereich und vereinheitlichten Dialogen/Watchlist. Hellmodus und benutzerdefi
 Chartfarben bleiben verfügbar; gespeicherte Zeichnungen und Indikatoren werden nicht
 migriert oder verändert. Der Browser-Test prüft zusätzlich 320, 390 und 1440 Pixel,
 Touch-Ziele, Theme-Wechsel und den Reset der Chart-Hintergrundfarbe.
+
+## Zeichnungspreise auf der Skala (2026-12-25.2)
+Preisetiketten von Zeichnungen sind standardmäßig ausgeblendet, auch bei bereits
+gespeicherten Zeichnungen. Einstellungen → Statuszeile und Skala → Zeichnungspreise
+an der Skala ermöglicht das Wiedereinblenden. Aktueller Kurs, Countdown, Alarme,
+Indikatorwerte und Zeichnungen bleiben unverändert.
