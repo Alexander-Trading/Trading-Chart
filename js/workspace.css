@@ -466,3 +466,10 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
  #cwWatchCurrentPrice{font-size:12px}
  #cwWatchChange{font-size:10px}
 }
+
+#cwDropboxSync{padding:0 0 12px;border-bottom:1px solid var(--line)}
+#cwDropboxSync .cw-input,#cwDropboxSync .cw-select{width:100%;margin:4px 0 8px;min-height:44px}
+#cwDropboxSync code{overflow-wrap:anywhere;user-select:all}
+#cwDropboxSync .cw-form{flex-wrap:wrap}
+#cwDropboxSync .cw-action{min-height:40px}
+#cwDropboxSync .cw-work-row{overflow-wrap:anywhere}
