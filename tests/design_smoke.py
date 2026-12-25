@@ -32,7 +32,32 @@ def run():
                 assert page.locator('#top [data-cmd=cfg]').evaluate('e=>{const r=e.getBoundingClientRect();return r.width>=44&&r.height>=44&&r.right<=innerWidth}')
             if os.environ.get('CW_SCREENSHOTS'):
                 page.screenshot(path=str(ROOT/f"{'mobile' if mobile else 'desktop'}-design-{width}.png"))
+            # Existing drawings (including old explicit axis=true) remain intact,
+            # but no prices from drawings appear on the right scale by default.
+            page.evaluate('''() => {
+                const b=B.at(-1), p=b.close, t=b.t0;
+                S.draw[S.sym]=[
+                    {id:101,k:'hline',pts:[{t,p:p*.98}],c:'#2962ff',axis:true,w:2},
+                    {id:102,k:'trend',pts:[{t:t-tfMs()*4,p:p*.97},{t,p:p*1.01}],c:'#2962ff',w:2},
+                    {id:103,k:'rect',pts:[{t:t-tfMs()*5,p:p*.99},{t,p:p*1.02}],c:'#f23645',w:2}
+                ];
+                saveDraw(); redraw(); prim.updateAllViews();
+            }''')
+            assert page.evaluate("prim.items.length===3 && prim.items.every(x=>x.g.segs.length>0)")
+            assert page.evaluate("prim.priceAxisViews().every(v=>!['#2962ff','#f23645'].includes(v.backColor()) || v.text()===lineCountdown())")
+            assert page.evaluate("cs.options().lastValueVisible && cs.options().priceLineVisible")
+            assert page.evaluate('''() => {
+                const a={sym:S.sym,p:B.at(-1).close*.96,done:false};
+                S.alerts.push(a);prim.updateAllViews();
+                const ok=prim.priceAxisViews().some(v=>v.backColor()==='#ff9800' && v.text()===fmt(a.p));
+                S.alerts.pop();prim.updateAllViews();return ok;
+            }''')
             page.locator('#top [data-cmd=cfg]').click()
+            assert not page.locator('#cf_drawingPriceLabels').is_checked()
+            page.locator('#cf_drawingPriceLabels').check()
+            page.wait_for_function("S.cfg.drawingPriceLabels === true && prim.priceAxisViews().some(v=>v.backColor()==='#2962ff')")
+            page.locator('#cf_drawingPriceLabels').uncheck()
+            page.wait_for_function("S.cfg.drawingPriceLabels === false && prim.priceAxisViews().every(v=>v.backColor()!=='#2962ff')")
             assert page.locator('[data-cfgc=canvasColor]').input_value()=='#11161e'
             page.locator('[data-cfg=theme][data-v=light]').click()
             assert page.locator('[data-cfgc=canvasColor]').input_value()=='#ffffff'
@@ -48,6 +73,8 @@ def run():
                 page.screenshot(path=str(ROOT/f"{'mobile' if mobile else 'desktop'}-design-light-{width}.png"))
             page.reload();page.wait_for_function('!!chart && B.length')
             assert page.evaluate("document.documentElement.dataset.theme")=='light'
+            assert page.evaluate("S.cfg.drawingPriceLabels===false && curDraws().length===3 && curDraws()[0].axis===true")
+            assert page.evaluate("prim.updateAllViews(); prim.priceAxisViews().every(v=>v.backColor()!=='#2962ff')")
             page.close()
         assert not errors,errors
         browser.close()
