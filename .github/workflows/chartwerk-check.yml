@@ -28,6 +28,9 @@ jobs:
         env:
           CW_WEBKIT: '1'
           CW_SCREENSHOTS: '1'
+      - run: python tests/dropbox_sync_smoke.py
+        env:
+          CW_WEBKIT: '1'
       - run: python tests/retired_indicators_smoke.py
       - run: python tests/history_smoke.py
       - run: python tests/workspace_smoke.py

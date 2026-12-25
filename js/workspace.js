@@ -242,12 +242,14 @@ const CW = (() => {
   function openDrawingBackup() {
     pendingDrawings = null;
     dialog('drawingBackup','Zeichnungen übertragen',
-      '<p class="cw-note">Alle Zeichnungen werden auf diesem Gerät automatisch gespeichert. Für den Mac oder ein anderes Gerät: erst als JSON-Datei speichern bzw. teilen, dann dort importieren. Keine automatische Cloud-Synchronisierung.</p>'+
+      '<p class="cw-note">Alle Zeichnungen werden auf diesem Gerät automatisch gespeichert. Optional kannst du Dropbox verbinden oder wie bisher eine JSON-Datei exportieren und auf einem anderen Gerät importieren.</p>'+
       '<div class="cw-work-row"><div class="cw-grow"><strong>'+drawCount(S.draw)+' Zeichnungen</strong><small>Alle Symbole, Farben, Texte und Gruppen</small></div></div>'+
+      '<section id="cwDropboxSync"></section><div class="cw-subhead">Manuelle Dateisicherung</div>'+
       '<div class="cw-form">'+button('Datei speichern','exportDrawings','primary')+(navigator.share&&navigator.canShare?button('Teilen / iCloud','shareDrawings'):'')+'</div>'+
       '<div class="cw-subhead">Vom anderen Gerät übernehmen</div>'+
       '<label class="cw-option" for="cwDrawingFile">JSON-Datei auswählen</label><input id="cwDrawingFile" class="cw-input" type="file" accept=".json,application/json">'+
       '<div id="cwDrawingPreview" aria-live="polite"></div><p class="cw-note">Die Datei enthält deine Zeichnungen, aber keine Layouts, Alarme oder Watchlists. Speichere regelmäßig eine Sicherung.</p>');
+    if(typeof CWD!=='undefined'){CWD.render();CWD.loadBackups();}
   }
   async function readDrawingFile(file) {
     const token = dialogToken;
@@ -286,6 +288,7 @@ const CW = (() => {
       localStorage.setItem('cw.draw',JSON.stringify(next));
     } catch(e) {toast('Import nicht gespeichert',e.message);return;}
     S.draw=next;
+    if(typeof CWD!=='undefined')CWD.changed();
     for (const sym of Object.keys(HIST)) delete HIST[sym];
     resetDrawState(); redraw(); if (!$('dtree').hidden) openTree();
     openDrawingBackup(); toast('Zeichnungen importiert',' '+drawCount(next)+' Zeichnungen auf diesem Gerät.');
@@ -551,5 +554,5 @@ const CW = (() => {
     setInterval(()=>{if(!auto||!active||!chart||!B.length||!$('set').hidden)return;const w=saved.find(x=>x.id===active);if(w){const state=capture();if(JSON.stringify(w.state)!==JSON.stringify(state)){w.state=state;w.updated=Date.now();save();}}},2500);
     window.addEventListener('pagehide',()=>{if(auto&&active&&chart&&B.length){const w=saved.find(x=>x.id===active);if(w){snapshotInto(w);save();}}});
   }
-  return {init,openWorkspace,openDrawingBackup,openCompare,openSearch,openWatchEditor,closeDialog,watchChanged,watchHtml,renderWatchControls,side,showWatch,renderData,mainBuilt,mainData,streams,stream,refresh,syncFrom,hasCompare,forceScale,sideVisible:()=>window.innerWidth>=900?!compact:$('side').classList.contains('open')};
+  return {init,cleanDrawings,openWorkspace,openDrawingBackup,openCompare,openSearch,openWatchEditor,closeDialog,watchChanged,watchHtml,renderWatchControls,side,showWatch,renderData,mainBuilt,mainData,streams,stream,refresh,syncFrom,hasCompare,forceScale,sideVisible:()=>window.innerWidth>=900?!compact:$('side').classList.contains('open')};
 })();

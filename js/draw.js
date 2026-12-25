@@ -105,10 +105,10 @@ S.stayDraw = store.get('stayDraw', false); S.favBar = store.get('favBar', false)
 const glast = store.get('glast', {}), dfav = store.get('dfav', ['trend', 'hline', 'fib', 'rect', 'measure']), DSTY = store.get('dsty', {});
 const HIST = {}; // Rückgängig/Wiederholen je Symbol
 const curDraws = () => S.draw[S.sym] || (S.draw[S.sym] = []);
-const saveDraw = () => { store.set('draw', S.draw); undoState(); };
+const saveDraw = () => { try{localStorage.setItem('cw.draw',JSON.stringify(S.draw));}catch{toast('Zeichnungen nicht gespeichert','Speichere eine externe JSON-Sicherung, bevor du die App schließt.');} undoState(); if(typeof CWD!=='undefined')CWD.changed(); };
 function snap() { const h = HIST[S.sym] || (HIST[S.sym] = { u: [], r: [] }); h.u.push(JSON.stringify(curDraws())); if (h.u.length > 80) h.u.shift(); h.r = []; undoState(); }
-function undo() { const h = HIST[S.sym]; if (!h || !h.u.length) return; h.r.push(JSON.stringify(curDraws())); S.draw[S.sym] = JSON.parse(h.u.pop()); store.set('draw', S.draw); selectDraw(null); undoState(); }
-function redo() { const h = HIST[S.sym]; if (!h || !h.r.length) return; h.u.push(JSON.stringify(curDraws())); S.draw[S.sym] = JSON.parse(h.r.pop()); store.set('draw', S.draw); selectDraw(null); undoState(); }
+function undo() { const h = HIST[S.sym]; if (!h || !h.u.length) return; h.r.push(JSON.stringify(curDraws())); S.draw[S.sym] = JSON.parse(h.u.pop()); saveDraw(); selectDraw(null); undoState(); }
+function redo() { const h = HIST[S.sym]; if (!h || !h.r.length) return; h.u.push(JSON.stringify(curDraws())); S.draw[S.sym] = JSON.parse(h.r.pop()); saveDraw(); selectDraw(null); undoState(); }
 function undoState() {
   const h = HIST[S.sym] || { u: [], r: [] };
   document.querySelectorAll('[data-cmd=undo]').forEach(b => b.disabled = !h.u.length);

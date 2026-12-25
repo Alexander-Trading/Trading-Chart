@@ -552,6 +552,6 @@ $('chart').addEventListener('dblclick', e => { if (chart && panePos(e) && !tool)
 
 /* ---------- Start ---------- */
 $('ver').textContent = 'Chartwerk · Version ' + VERSION + ' · ' + Object.keys(CAT).length + ' Indikatoren';
-applyTheme(); renderBar(); renderTools(); undoState(); clock(); CW.init(); head(); syncTabs();
+applyTheme(); renderBar(); renderTools(); undoState(); clock(); CW.init(); head(); syncTabs(); CWD.init();
 load(); loadWatchPx(); renderList(); renderDetails();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
