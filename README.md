@@ -164,3 +164,11 @@ Kurs-Overlays, Zeichnungen, Einstellungen, Daten und der sichtbare Zeitraum
 bleiben erhalten. Die Ansicht ist temporär, nicht in Arbeitsplätzen gespeichert.
 Wischen, Pinch-Zoom, Achsen, Menü-/Dialogbedienung und Zeichenwerkzeuge haben
 Vorrang. Desktop-Maus-Doppelklick bleibt unverändert.
+
+## Chartwerk Studio (2026-12-25.1)
+Eigenständige, kompakte Chart-Oberfläche mit Schieferblau und Cyan, klaren aktiven
+Werkzeugen, durchgehender Chartfläche auf Mobilgeräten, Settings direkt im mobilen
+Kopfbereich und vereinheitlichten Dialogen/Watchlist. Hellmodus und benutzerdefinierte
+Chartfarben bleiben verfügbar; gespeicherte Zeichnungen und Indikatoren werden nicht
+migriert oder verändert. Der Browser-Test prüft zusätzlich 320, 390 und 1440 Pixel,
+Touch-Ziele, Theme-Wechsel und den Reset der Chart-Hintergrundfarbe.

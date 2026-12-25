@@ -294,7 +294,7 @@ const CW = (() => {
   /* ---------- Zusatzcharts ---------- */
   function auxSymbol(c) { return config.syncSymbol ? S.sym : c.sym; }
   const optionBg = () => S.cfg.canvasColor || tc('--bg');
-  const gridColor = () => document.documentElement.dataset.theme === 'light' ? '#e5e8ed' : 'rgba(255,255,255,.07)';
+  const gridColor = () => tc('--grid');
   function auxOptions(tf) {
     return { autoSize:true, layout:{background:{type:'solid',color:optionBg()},textColor:tc('--ink'),fontSize:+S.cfg.fontSize||11,attributionLogo:true},
       grid:{vertLines:{color:gridColor(),visible:S.cfg.grid && S.cfg.gridVert!==false},horzLines:{color:gridColor(),visible:S.cfg.grid && S.cfg.gridHorz!==false}},
