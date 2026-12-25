@@ -20,6 +20,7 @@ jobs:
       - run: python tests/design_smoke.py
         env:
           CW_SCREENSHOTS: '1'
+          CW_WEBKIT: '1'
       - run: python tests/pane_tap_smoke.py
         env:
           CW_WEBKIT: '1'

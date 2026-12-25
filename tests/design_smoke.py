@@ -11,9 +11,11 @@ def run():
     Thread(target=server.serve_forever,daemon=True).start()
     url=f'http://127.0.0.1:{server.server_port}/'
     with sync_playwright() as pw:
-        browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM'),args=['--no-sandbox'])
         errors=[]
-        for width,height in [(1440,900),(390,844),(320,650)]:
+        cases=[(pw.chromium,1440,900),(pw.chromium,390,844),(pw.chromium,320,650)]
+        if os.environ.get('CW_WEBKIT')=='1':cases.append((pw.webkit,390,844))
+        for engine,width,height in cases:
+            browser=engine.launch(**({'executable_path':os.environ.get('CHROMIUM'),'args':['--no-sandbox']} if engine==pw.chromium else {}))
             mobile=width<900
             page=browser.new_page(viewport={'width':width,'height':height},has_touch=mobile,is_mobile=mobile)
             page.on('pageerror',lambda e: errors.append(str(e)))
@@ -38,10 +40,47 @@ def run():
                 page.wait_for_function("document.querySelector('#side').classList.contains('open') && document.querySelector('#list .it') && Number.isFinite(PX.BTCUSDT?.c)")
                 assert page.locator('#list .it .cw-watch-name').first.is_visible()
                 assert page.locator('#cwWatchCurrentLogo').is_visible()
+                btc=page.locator('#list .it[data-s=BTCUSDT]')
+                page.wait_for_function("dayRefs.get('BTCUSDT')?.day===utcDay() && document.querySelector('#list [data-s=BTCUSDT] .c').textContent.includes('1,60')")
+                assert page.locator('#cwWatchChange').inner_text().endswith('heute')
+                assert '+1,60 %' in btc.locator('.c').inner_text()
+                assert '++' not in btc.locator('.c').inner_text()
+                assert page.locator('#cwWatchChange').inner_text().startswith('+1,60 %')
+                assert page.evaluate("Math.abs(marketChange('BTCUSDT').pct-1.6)<1e-8")
+                page.wait_for_function("dayRefs.has('ETHUSDT')")
+                assert page.evaluate("marketChange('ETHUSDT').pct<0")
+                assert page.locator('#cwWatchSpark').is_visible()
+                assert page.locator('#cwWatchSpark').evaluate("e=>Array.from(e.getContext('2d').getImageData(0,0,e.width,e.height).data).some((v,i)=>i%4===3&&v>0)")
+                assert page.locator('#cwWatchEdit').is_hidden()
+                assert btc.locator('.s').is_hidden()
+                page.locator('#cwWatchOptions').click()
+                assert page.locator('#cwWatchEdit').is_visible() and btc.locator('.s').is_visible()
+                assert page.locator('#cwWatchOptions').get_attribute('aria-expanded')=='true'
+                page.locator('#cwWatchOptions').click()
+                assert page.locator('#cwWatchEdit').is_hidden()
+                page.locator('#cwChangeMode').select_option('24h')
+                assert '+2,04 %' in btc.locator('.c').inner_text()
                 assert page.locator('#cwWatchChange').inner_text().endswith('24 h')
+                assert page.evaluate("store.get('changeMode')")== '24h'
+                if width==390:
+                    page.reload();page.wait_for_function('!!chart && B.length')
+                    page.locator('#tabs [data-tabn=watch]').click()
+                    assert page.locator('#cwChangeMode').input_value()=='24h'
+                    page.wait_for_function("document.querySelector('#list [data-s=BTCUSDT] .c')?.textContent.includes('2,04')")
+                page.locator('#cwChangeMode').select_option('day')
+                page.wait_for_function("document.querySelector('#list [data-s=BTCUSDT] .c')?.textContent.includes('1,60')")
+                assert '+1,60 %' in btc.locator('.c').inner_text()
+                assert page.evaluate("store.get('changeMode')")== 'day'
+                assert page.evaluate("marketChange('UNKNOWN',123).pct===null")
+                assert page.evaluate("(()=>{const old=Date.now;try{Date.now=()=>old()+86400000;return marketChange('BTCUSDT').pct===null}finally{Date.now=old}})()")
+                page.locator('#q').fill('ETH')
+                assert page.locator('#quotes').is_visible()
+                assert page.locator('#list [data-s=ETHUSDT]').is_visible()
+                page.locator('#q').fill('')
+
                 assert page.locator('#list .it').evaluate_all("xs=>xs.every(e=>{const r=e.getBoundingClientRect();return r.width<=innerWidth && r.height>=64 && e.scrollWidth<=e.clientWidth+1})")
                 if os.environ.get('CW_SCREENSHOTS'):
-                    page.screenshot(path=str(ROOT/f"mobile-watchlist-black-{width}.png"))
+                    page.screenshot(path=str(ROOT/f"mobile-watchlist-black-{engine.name}-{width}.png"))
                 page.locator('#cwWatchReturn').click()
 
             # Existing drawings (including old explicit axis=true) remain intact,
@@ -88,8 +127,8 @@ def run():
             assert page.evaluate("S.cfg.drawingPriceLabels===false && curDraws().length===3 && curDraws()[0].axis===true")
             assert page.evaluate("prim.updateAllViews(); prim.priceAxisViews().every(v=>v.backColor()!=='#2962ff')")
             page.close()
+            browser.close()
         assert not errors,errors
-        browser.close()
     server.shutdown()
     print('PASS: responsive design at 320/390/1440px, mobile tap targets, chart theme, canvas override/reset and persisted light mode.')
 if __name__=='__main__':run()

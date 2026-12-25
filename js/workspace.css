@@ -393,3 +393,76 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
  #tabs.cw-mobile-dock #cwMobileSymbolText{font-size:10px}
  #top #symBtn .logo{width:26px;height:26px}
 }
+
+/* Watchlist Studio: a focused market list with an expandable view control.
+   Real quotes and actual chart history, no decorative synthetic market data. */
+#cwWatchControls{flex-wrap:wrap}
+#cwWatchControls #cwChangeMode{flex:0 1 auto;min-width:0;font-size:12px}
+#cwWatchSpark{display:none}
+#side[data-panel=data] #cwWatchOptions{display:none!important}
+@media(max-width:899px){
+ #side[data-panel=watch]{background:var(--bg)}
+ #side[data-panel=watch] .sideHead{display:grid;grid-template-columns:minmax(0,1fr) 44px auto;grid-template-areas:"title opts done" "search search search";gap:5px 8px;padding:3px 14px 8px;background:var(--bg);border-bottom:0}
+ #side[data-panel=watch] #cwSideTitle{grid-area:title;font-size:24px;font-weight:700;letter-spacing:-.04em}
+ #side[data-panel=watch] #q{grid-area:search;width:100%;height:44px;background:var(--panel);border-radius:13px;border:1px solid var(--line);padding:0 12px}
+ #cwWatchOptions{grid-area:opts;display:grid;place-items:center;min-height:44px;width:44px;border:1px solid var(--line);border-radius:14px;background:var(--panel);font-size:23px}
+ #cwWatchOptions[aria-expanded=true]{color:var(--acc);border-color:var(--acc);background:var(--accT)}
+ #side[data-panel=watch] #closeSide{grid-area:done;min-width:52px;padding:0 8px}
+ #side[data-panel=watch] #cwWatchControls{padding:0 14px 8px;gap:6px;border:0;align-items:center}
+ #side[data-panel=watch] #cwWatchSelect{height:44px;min-width:0;border-color:var(--line);border-radius:12px;background:var(--panel);font-size:14px;padding:0 9px}
+ #side[data-panel=watch] #cwChangeMode{height:44px;border-color:var(--line);border-radius:12px;background:var(--panel);padding:0 7px;font-size:12px}
+ #side:not(.cw-watch-options) #cwWatchEdit,#side:not(.cw-watch-options) .lhead,#side:not(.cw-watch-options):not(.cw-watch-searching) #quotes{display:none}
+ #side.cw-watch-options #cwWatchEdit{min-height:44px;order:3;flex:0 0 100%;text-align:left;padding-left:12px}
+ #side #quotes{padding:2px 14px 5px}
+ #side #quotes .chip{min-height:40px;border-radius:10px}
+ #side .lhead{padding:0 14px 5px}
+ #side .lhead button{min-height:44px}
+ #side #list{min-height:0;padding:0 12px;overscroll-behavior:contain}
+ #side .cw-group,#side .sec{padding:10px 2px 5px;color:var(--dim);font-size:11px;font-weight:600;letter-spacing:.025em}
+ #side .it{grid-template-columns:minmax(0,1fr) minmax(0,47%) 44px;gap:0 5px;min-height:67px;padding:8px 0;border-bottom:1px solid var(--line);border-radius:0}
+ #side:not(.cw-watch-options):not(.cw-watch-searching) .it.cw-saved{grid-template-columns:minmax(0,1fr) minmax(0,49%)}
+ #side:not(.cw-watch-options):not(.cw-watch-searching) .it.cw-saved .s{display:none}
+ #side .it .n{gap:10px;color:var(--ink);font-weight:550;font-size:17px}
+ #side .it .n>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+ #side .it .dot{width:39px;height:39px;font-size:17px;box-shadow:inset 0 0 0 1px rgb(255 255 255/.12)}
+ #side .it .n .cw-watch-name{font-size:13px;line-height:1.15;margin-top:3px;color:var(--dim)}
+ #side .it .v{font-size:17px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
+ #side .it .c{font-size:12.5px;gap:5px;justify-content:flex-end;white-space:nowrap;min-width:0}
+ #side .it .c span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+ #side .it .c span:last-child{flex:none;max-width:70%}
+ #side .it .s{width:44px;height:44px}
+ #side .it.cur{background:var(--bg);box-shadow:none}
+ #side .it.cur .n>span:last-child{color:var(--acc)}
+ #side .it.cur .dot{outline:2px solid var(--acc);outline-offset:2px}
+ #cwWatchFooter{background:var(--bg);border-top:0;padding:7px 12px 4px;gap:6px;align-items:stretch}
+ #cwWatchFooter button{min-height:65px;border-radius:16px;border:1px solid var(--line);background:var(--panel)}
+ #cwWatchReturn{order:-1;min-width:0;padding:7px 8px!important;display:grid;grid-template-columns:34px minmax(0,1fr) minmax(58px,auto);grid-template-rows:auto auto;gap:2px 7px;background:var(--panel)!important}
+ #cwWatchCurrentLogo{width:34px;height:34px;font-size:18px}
+ #cwWatchCurrent{grid-column:2;grid-row:1;font-size:14px;font-weight:650;align-self:end}
+ #cwWatchCurrentPrice{grid-column:2;grid-row:2;text-align:left;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #cwWatchSpark{display:block;grid-column:3;grid-row:1;align-self:end;justify-self:end;width:72px;height:24px;max-width:100%}
+ #cwWatchChange{grid-column:3;grid-row:2;justify-self:end;font-size:11px}
+ #cwWatchReturn .cw-open-label{display:none}
+ #cwDetailToggle{padding:6px 9px;min-width:58px;color:var(--dim)}
+ #cwDetailToggle[aria-expanded=true]{color:var(--acc);background:var(--accT)}
+ #side .foot{font-size:9px;padding:3px 14px max(5px,var(--sb));line-height:1.3}
+}
+@media(max-width:350px){
+ #side[data-panel=watch] .sideHead{padding-inline:10px}
+ #side[data-panel=watch] #cwWatchControls{padding-inline:10px}
+ #side #list{padding-inline:10px}
+ #side .it{grid-template-columns:minmax(0,1fr) minmax(0,45%) 44px;gap:0 4px}
+ #side .it .n{font-size:15px;gap:8px}
+ #side .it .dot{width:33px;height:33px;font-size:14px}
+ #side .it .n .cw-watch-name{font-size:11px}
+ #side .it .v{font-size:15px}
+ #side .it .c{font-size:11px;gap:3px}
+ #side:not(.cw-watch-options):not(.cw-watch-searching) .it.cw-saved .c .cw-watch-delta{display:inline!important}
+ #cwWatchFooter{padding-inline:8px;gap:5px}
+ #cwWatchReturn{grid-template-columns:30px minmax(0,1fr) minmax(55px,auto);column-gap:5px;padding-inline:6px!important}
+ #cwWatchCurrentLogo{width:30px;height:30px}
+ #cwWatchSpark{width:59px;height:20px}
+ #cwWatchCurrent{font-size:12px}
+ #cwWatchCurrentPrice{font-size:12px}
+ #cwWatchChange{font-size:10px}
+}

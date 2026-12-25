@@ -24,6 +24,11 @@ def fixture(url):
     if 'klines' in u.path:
         dt=TF[q.get('interval',['1h'])[0]]; end=int(q.get('endTime',[NOW])[0]); end=end//dt*dt
         n=1000; b=BASE[SYMS.index(sym)] if sym in SYMS else 100
+        if q.get('limit')==['1'] and q.get('interval')==['1d']:
+            # Previous UTC close intentionally differs from rolling 24h open.
+            c=b/(1.016 if sym=='BTCUSDT' else .985 if sym=='ETHUSDT' else 1.01)
+            return [[end,str(c*.99),str(c*1.01),str(c*.98),str(c),'100',end+dt-1,0,10,0,0,0]]
+
         out=[]
         for i in range(n):
             t=end-(n-1-i)*dt; x=t/dt; p=b*(1+.06*math.sin(x/12)+.025*math.cos(x/31)); c=p*(1+.003*math.sin(x))

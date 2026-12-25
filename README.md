@@ -202,3 +202,10 @@ und direktem Rücksprung zum Chart. Eigene Chartfarben und Hellmodus bleiben.
 - Der Pfeil im Hauptchart blendet die Beschriftungen und Werte aller Indikatoren gemeinsam ein und aus, einschließlich der unteren Fenster.
 - Chart, Indikatorlinien und Fenster bleiben unverändert. Der separate Doppeltipp für die unteren Fenster bleibt unabhängig.
 - Auch bei ausschließlich unteren Indikatoren ist der Schalter verfügbar, und der Zustand bleibt nach einem Neustart gespeichert.
+
+## Watchlist Studio und Tagesveränderung (2026-12-25.6)
+
+- Mobile Watchlist mit klaren Kurszeilen, größeren Symbolzeichen, eigener schwarzer Studio-Oberfläche und kompaktem ausgewähltem Markt samt Mini-Verlauf aus den letzten 24 vorhandenen Chartkerzen.
+- Suchfeld, Listenauswahl und Zeitraum bleiben direkt erreichbar. Über Ansicht und Sortierung sind Filter, Sortierung und Bearbeitung zugänglich; gespeicherte Symbole können dort weiterhin über den Stern entfernt werden.
+- Standard ist „Heute (UTC)“: Vergleich des aktuellen Kurses mit dem tatsächlichen Schlusskurs der vorherigen abgeschlossenen Binance-Tageskerze. Umschaltung auf rollierende 24 h bleibt möglich; Auswahl wird gespeichert. Fehlende Tagesreferenzen werden als „–“ angezeigt, nicht durch 24-h-Werte ersetzt.
+- Vorige Tagesschlusskurse werden nur für den ausgewählten Markt bzw. angezeigte Watchlist-Symbole mit begrenzter Parallelität geladen und tagesweise zwischengespeichert. Die Sortierung nach Veränderung nutzt denselben Zeitraum. Das Mini-Diagramm zeigt kein synthetisches Kursmaterial.

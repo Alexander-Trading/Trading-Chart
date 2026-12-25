@@ -495,14 +495,14 @@ svg{flex:none}
 
   <aside id="side" aria-label="Watchlist">
     <div class="cw-side-resize" id="cwResize" role="separator" aria-label="Breite der Seitenleiste ändern" aria-orientation="vertical" tabindex="0"></div>
-    <div class="sideHead"><h3 id="cwSideTitle">Watchlist</h3><input id="q" type="search" placeholder="Symbol suchen" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false"><button id="closeSide" class="mb">Fertig</button></div>
-    <div id="cwWatchControls"><select id="cwWatchSelect" aria-label="Watchlist auswählen"></select><button id="cwWatchEdit" title="Watchlists und Gruppen verwalten" aria-label="Watchlists und Gruppen verwalten">Bearbeiten</button></div>
+    <div class="sideHead"><h3 id="cwSideTitle">Watchlist</h3><input id="q" type="search" placeholder="Symbol suchen" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false"><button id="cwWatchOptions" class="mb" aria-label="Ansicht und Sortierung" aria-expanded="false" aria-controls="cwWatchControls quotes"><span aria-hidden="true">☷</span></button><button id="closeSide" class="mb">Fertig</button></div>
+    <div id="cwWatchControls"><select id="cwWatchSelect" aria-label="Watchlist auswählen"></select><button id="cwWatchEdit" title="Watchlists und Gruppen verwalten" aria-label="Watchlists und Gruppen verwalten">Bearbeiten</button><select id="cwChangeMode" aria-label="Zeitraum der Kursveränderung" title="Kursveränderung gegenüber dem vorherigen UTC-Tagesschluss oder den letzten 24 Stunden"><option value="day">Heute (UTC)</option><option value="24h">24 h</option></select></div>
     <div class="tabs" id="quotes"></div>
     <div class="lhead"><button data-cw-sort="symbol">Symbol</button><button data-cw-sort="price">Letzter</button><button data-cw-sort="change">Änd. %</button><button data-cw-sort="manual" title="Eigene Reihenfolge" aria-label="Eigene Reihenfolge">↕</button></div>
     <div id="list"></div>
     <section id="details" aria-label="Details"></section>
     <section id="cwDataWindow" hidden aria-label="Datenfenster"></section>
-    <div id="cwWatchFooter" class="mb"><button id="cwDetailToggle" aria-expanded="false">Details</button><button id="cwWatchReturn"><span id="cwWatchCurrentLogo" aria-hidden="true">₿</span><span id="cwWatchCurrent">BTC/USDT</span><span id="cwWatchCurrentPrice" class="num">–</span><span id="cwWatchChange" class="num">24 h –</span><span class="cw-open-label">Chart öffnen</span></button></div>
+    <div id="cwWatchFooter" class="mb"><button id="cwDetailToggle" aria-expanded="false">Details</button><button id="cwWatchReturn" aria-label="Chart des ausgewählten Marktes öffnen"><span id="cwWatchCurrentLogo" aria-hidden="true">₿</span><span id="cwWatchCurrent">BTC/USDT</span><span id="cwWatchCurrentPrice" class="num">–</span><span id="cwWatchChange" class="num">– · heute</span><canvas id="cwWatchSpark" width="144" height="48" aria-hidden="true" title="Verlauf der letzten 24 Kerzen im aktuellen Chartintervall"></canvas><span class="cw-open-label">Chart öffnen</span></button></div>
     <div class="foot">Kurse: Binance; ältere BTC/USD-Kerzen: Bitstamp (USD-Näherung für BTC/USDT). Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>. Keine Anlageberatung.</div>
   </aside>
   <nav id="cwRail" aria-label="Analysebereiche" class="dt">
@@ -585,7 +585,7 @@ svg{flex:none}
 
 <div id="mk" class="dlg" hidden>
   <div class="sheet wide" role="dialog" aria-label="Märkte" style="height:88vh">
-    <h2>Märkte <button class="x" data-close="mk">Schließen</button></h2>
+    <h2>Märkte · 24 h <button class="x" data-close="mk">Schließen</button></h2>
     <div class="mhead" id="mkTabs"></div>
     <div class="sbody" id="mkList"></div>
   </div>
