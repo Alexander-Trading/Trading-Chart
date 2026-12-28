@@ -34,10 +34,17 @@ def run():
                     if 'exchange-symbol-list/XETRA' in u.path:
                         data=[{'Code':'AIXA','Name':'AIXTRON','Currency':'EUR','Exchange':'XETRA','Type':'Common Stock','Isin':'DE000A0WMPJ6'},
                               {'Code':'EUNL','Name':'World ETF','Currency':'EUR','Exchange':'XETRA','Type':'ETF','Isin':'IE00B4L5Y983'}]
+                    elif 'exchange-symbol-list/US' in u.path:
+                        data=[{'Code':'TEST-A','Name':'Test New York Share','Currency':'USD','Exchange':'NYSE','Type':'Common Stock','Isin':None},
+                              {'Code':'WARRANT','Name':'Ignore this warrant','Currency':'USD','Exchange':'NASDAQ','Type':'Warrant'},
+                              {'Code':'BADVENUE','Name':'Wrong exchange','Currency':'EUR','Exchange':'XETRA','Type':'Common Stock'}]
+                    elif '/api/search/' in u.path:
+                        assert u.path=='/api/search/Nestle',u.path
+                        data=[{'Code':'NESN','Exchange':'SW','Name':'Nestle SA','Type':'Common Stock','Currency':'CHF','ISIN':'CH0038863350','previousClose':80.5,'previousCloseDate':days[-1]}]
                     elif 'exchange-symbol-list/INDX' in u.path:
                         data=[{'Code':'DAXPERF','Name':'DAX Performance','Currency':'EUR','Exchange':'INDX','Type':'Index','Isin':'DE0008469008'}]
                     else:
-                        assert u.path in ('/api/eod/SAP.XETRA','/api/eod/AIXA.XETRA','/api/eod/EUNL.XETRA','/api/eod/DAXPERF.INDX'),u.path
+                        assert u.path in ('/api/eod/SAP.XETRA','/api/eod/AIXA.XETRA','/api/eod/EUNL.XETRA','/api/eod/DAXPERF.INDX','/api/eod/BTI.US','/api/eod/BATS.LSE','/api/eod/TEST-A.US','/api/eod/NESN.SW'),u.path
                         data=[dict(prices[0],high=0)] if bad[0] else prices
                     return r.fulfill(json=data,headers={'Access-Control-Allow-Origin':'*'})
                 assert not any(s in r.request.url for s in (sap,aix,etf,'INDEXDAX')),r.request.url
@@ -88,6 +95,44 @@ def run():
             page.locator('[data-cw-pick=INDEXDAX]').click()
             page.wait_for_function("S.sym==='INDEXDAX' && B.length>0 && !!chart")
             assert 'Index' in page.locator('#chartSource').inner_text()
+            # Preserve the selected interval on symbol switch; use daily for daily-candle assertions.
+            page.evaluate("setTf('1d')")
+            page.wait_for_function("S.tf==='1d' && B.length===24 && !!chart")
+            # Same company across NYSE, London, Xetra: keep prices, units and drawings distinct.
+            page.evaluate("CW.openSearch('main',null,'USA')")
+            page.locator('#cwSymbolQuery').fill('British American Tobacco')
+            page.locator('[data-cw-pick=EQUS_BTI]').click()
+            page.wait_for_function("S.sym==='EQUS_BTI' && B.length===24 && !!chart")
+            assert page.evaluate('CWE.unit(S.sym)')=='USD'
+            assert 'NYSE' in page.locator('#chartSource').inner_text()
+            page.evaluate("CW.openSearch('main',null,'International')")
+            page.locator('#cwSymbolQuery').fill('British American Tobacco')
+            assert page.locator('[data-cw-pick=XETRAGB0002875804]').count()==1
+            page.locator('[data-cw-pick=EQLSE_BATS]').click()
+            page.wait_for_function("S.sym==='EQLSE_BATS' && B.length===24 && !!chart")
+            assert page.evaluate('CWE.unit(S.sym)')=='GBX'
+            page.evaluate("CW.openSearch('main',null,'USA')")
+            page.locator('[data-equity-action=catalog]').click()
+            page.wait_for_function("!!CWE.get('EQUS_TEST-A')")
+            assert page.evaluate("!CWE.get('EQUS_WARRANT') && !CWE.get('EQUS_BADVENUE')")
+            page.locator('#cwSymbolQuery').fill('TEST-A')
+            page.locator('[data-equity-star="EQUS_TEST-A"]').click()
+            assert page.evaluate("S.watch.includes('EQUS_TEST-A') && store.get('equityMeta',[]).some(m=>m.id==='EQUS_TEST-A')")
+            page.locator('[data-cw-pick="EQUS_TEST-A"]').click()
+            page.wait_for_function("S.sym==='EQUS_TEST-A' && B.length===24 && !!chart")
+            page.evaluate("CW.openSearch('main',null,'International')")
+            page.locator('#cwMarketExchange').select_option('SW')
+            page.locator('#cwSymbolQuery').fill('Nestle')
+            page.locator('[data-equity-action=remote]').click()
+            page.wait_for_function("!!CWE.get('EQSW_NESN')")
+            assert page.evaluate("PX.EQSW_NESN.c===80.5 && CWE.change('EQSW_NESN',80.5).pct===null")
+            page.locator('[data-cw-pick=EQSW_NESN]').click()
+            page.wait_for_function("S.sym==='EQSW_NESN' && B.length===24 && !!chart")
+            assert page.evaluate("CWE.unit(S.sym)==='CHF'")
+            # Official reference CSV accepts active EUR stocks and ETFs only.
+            sample='\n'.join(['Market: XETR','Date Last Update: 28.12.2026','Product Status;Instrument Status;Instrument;ISIN;WKN;Mnemonic;MIC Code;Instrument Type;Currency','Active;Active;"British American Tobacco; plc";GB0002875804;916018;BMT;XETR;CS;EUR','Active;Active;Example ETF;IE00B4L5Y983;A0RPWH;EUNL;XETR;ETF;EUR','Active;Active;Foreign Currency;US1234567890;123456;BAD;XETR;CS;USD','Active;Pending deletion;Inactive;US1234567891;123457;BAD2;XETR;CS;EUR'])
+            assert page.evaluate("s=>CWE.importXetraCatalog(s)",sample)==2
+            assert page.evaluate("CWE.search('International','916018').some(m=>m.id==='XETRAGB0002875804') && !CWE.get('XETRAUS1234567890') && !CWE.get('XETRAUS1234567891')")
             page.evaluate("store.set('equityBudget',{date:new Date().toISOString().slice(0,10),used:20})")
             n=len(requests);msg=page.evaluate("CWE.refresh(S.sym).then(()=>'',e=>e.message)")
             assert 'Tageslimit' in msg and len(requests)==n

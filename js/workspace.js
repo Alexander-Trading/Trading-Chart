@@ -3,7 +3,7 @@
 const CW = (() => {
   const layouts = [1, 2, 4, 6], palette = ['#e7b45b', '#64b5f6', '#d98ce8'];
   const defaultAux = ['15m', '4h', '1d', '1w', '5m'].map(tf => ({ sym: S.sym, tf, ind: 'none' }));
-  const validSym = s => typeof s === 'string' && /^[A-Z0-9]{2,30}$/.test(s);
+  const validSym = s => typeof s === 'string' && (/^[A-Z0-9]{2,30}$/.test(s)||isEquity(s));
   const validTf = tf => TFS.some(t => t[0] === tf);
   const auxInds = [['none', 'Ohne Ind.'], ['ema', 'EMA 20'], ['sma', 'SMA 50'], ['rsi', 'RSI 14'], ['vol', 'Volumen']];
   const sanitizeCfg = v => ({
@@ -468,7 +468,7 @@ const CW = (() => {
     const token=dialogToken, query=$('cwSymbolQuery'), results=$('cwSymbolResults');
     const active=()=>dialogToken===token;
     const cryptoTab=()=>tab==='Krypto'||tab==='Alle';
-    let edit=false;
+    let edit=false, marketExchange='LSE';
     function updateEdit(){
       results.classList.toggle('cw-show-stars',edit||!cryptoTab());
       const b=$('cwMarketEdit');if(b){b.setAttribute('aria-pressed',String(edit));b.textContent=edit?'Fertig':'Merken';b.hidden=!cryptoTab();}
@@ -482,10 +482,10 @@ const CW = (() => {
       if(el.hidden)return;
       const xetra=tab==='Indizes'?'':'<div class="cw-equity-source"><div><strong>Xetra · ohne API-Key</strong><small>Mind. 15 Min verzögert · lokale Historie</small></div></div><p class="cw-note">Privat, nicht kommerziell. <a href="'+CWX.terms+'" target="_blank" rel="noopener noreferrer">Nutzungsbedingungen &amp; Originaldateien</a>. Tagesdateien bilden das Archiv; Minutenstichproben sind unvollständig.</p>'+
         (CWX.opted()?'<div class="cw-form"><button class="cw-action primary" data-equity-action="xsync">Xetra abrufen</button><label class="cw-action">Dateien importieren<input id="cwXetraFile" type="file" accept=".gz,.json" multiple aria-label="Xetra-Dateien importieren" style="max-width:100%"></label></div>':'<button class="cw-action primary" data-equity-action="xenable">Bedingungen gelesen · Xetra aktivieren</button>')+
-        '<p class="cw-note">Nur auf diesem Gerät. Bei Browser-Downloadproblemen Originaldatei importieren. Kein Indexfeed.</p>';
+        '<div class="cw-form"><button class="cw-action" data-equity-action="xcatalog">Alle Xetra-Aktien &amp; ETFs laden</button><label class="cw-action">Stammdaten-CSV importieren<input id="cwXetraCatalog" type="file" accept=".csv,text/csv" aria-label="Xetra-Stammdaten importieren" style="max-width:100%"></label></div><p class="cw-note">Bei Browser-Downloadproblemen <a href="'+CWE.xetraCatalogUrl+'" target="_blank" rel="noopener noreferrer">offizielle Stammdaten-CSV herunterladen</a>. Preise aus Xetra-Dateien nur auf diesem Gerät. Kein Indexfeed.</p>';
       el.innerHTML=xetra+'<div class="cw-equity-source"><div><strong>Schlusskurse · EODHD</strong><small>1 Jahr · 1T / 1W / 1M · '+CWE.budget()+'/20 Abrufe heute auf diesem Gerät</small></div>'+
         (CWE.enabled()?'<button class="cw-action" data-equity-action="disconnect">Key entfernen</button>':'')+'</div>'+
-        (CWE.enabled()?'<div class="cw-form"><button class="cw-action" data-equity-action="catalog">Weitere '+(tab==='Indizes'?'Indizes':'Xetra-Symbole')+' laden</button>'+(isEquity(S.sym)?'<button class="cw-action" data-equity-action="refresh">Aktuellen Kurs laden</button>':'')+'</div>':
+        (CWE.enabled()?'<div class="cw-form">'+(tab==='International'?'<select id="cwMarketExchange" aria-label="Internationale Börse">'+Object.entries(CWE.exchanges).filter(([k])=>k!=='US').sort((a,b)=>a[1].localeCompare(b[1],'de')).map(([k,v])=>'<option value="'+esc(k)+'"'+(k===marketExchange?' selected':'')+'>'+esc(v)+' ('+esc(k)+')</option>').join('')+'</select>':'')+'<button class="cw-action" data-equity-action="catalog">'+(tab==='Indizes'?'Indexkatalog':tab==='USA'?'US-Börsenkatalog':tab==='International'?'Börsenkatalog':'Xetra-Katalog')+' laden</button>'+(tab!=='Indizes'?'<button class="cw-action" data-equity-action="remote">Online nach Symbol suchen</button>':'')+'<button class="cw-action" data-equity-action="watchrefresh">Watchlist-Kurse laden (max. 8)</button>'+(isEquity(S.sym)?'<button class="cw-action" data-equity-action="refresh">Aktuellen Kurs laden</button>':'')+'</div>':
         '<p class="cw-note">Eigener kostenloser API-Key für persönliche Nutzung. Keine Datenweitergabe, keine Echtzeitkurse. <a href="https://eodhd.com/register" target="_blank" rel="noopener noreferrer">Kostenlos registrieren</a>.</p><div class="cw-form"><input id="cwEquityKey" type="password" aria-label="Persönlicher EODHD API-Key" autocomplete="off" placeholder="API-Key"><button class="cw-action primary" data-equity-action="connect">Verbinden</button></div>')+
         '<p id="cwEquityMessage" class="cw-note" role="status">'+esc(message)+'</p>';
     }
@@ -499,7 +499,7 @@ const CW = (() => {
       return '<div class="cw-market-result'+(id===S.sym?' cw-market-current':'')+'"><button class="cw-search-row" data-cw-pick="'+esc(id)+'">'+coinDot(base)+'<span class="cw-market-title"><strong>'+esc(label)+'</strong><small>'+esc(name)+'<span class="cw-market-venue-inline"> · '+esc(venue)+'</span></small></span><span class="cw-market-quote"><strong data-cw-market-price>'+esc(price)+'</strong><small data-cw-market-change class="'+color+'">'+esc(change)+'</small><small class="cw-market-venue">'+esc(venue)+'</small></span></button>'+
         (allowStocks?'<button class="cw-market-star" data-equity-star="'+esc(id)+'" aria-label="Watchlist '+esc(label)+'" aria-pressed="'+S.watch.includes(id)+'">'+ICON.star+'</button>':'')+'</div>';
     }
-    const equityRow=m=>marketRow(m.id,m.code||m.name,m.code||m.name,m.name,m.exchange==='INDX'?'Index · Pkt.':'XETRA · EUR');
+    const equityRow=m=>marketRow(m.id,m.code||m.name,m.code||m.name,m.name,m.exchange==='INDX'?'Index · Pkt.':CWE.venue(m.id)+' · '+m.currency);
     const cryptoRow=x=>marketRow(x.s,x.b,x.b+' / '+x.q,COIN_NAME[x.b]||x.b,'Binance · '+x.q);
     const requested=new Set();
     function updateQuotes(){
@@ -523,7 +523,7 @@ const CW = (() => {
       if(!cryptoTab()){
         const rows=CWE.search(tab,query.value);
         results.innerHTML=(['DAX','MDAX','SDAX'].includes(tab)?'<p class="cw-note">Indexmitglieder · Stand 21.12.2026 · '+rows.length+' Treffer</p>':'')+
-          (rows.length?rows.map(equityRow).join(''):'<p class="cw-note">Keine Treffer. Lade den vollständigen Xetra-Katalog oder suche nach Name, Kürzel oder ISIN.</p>');
+          (rows.length?rows.map(equityRow).join(''):'<p class="cw-note">Keine Treffer. Lade einen Börsenkatalog oder suche online nach Name, Kürzel oder ISIN.</p>');
         return;
       }
       const q=norm(query.value), ids=[...new Set(S.watch.concat(S.sym))];
@@ -559,13 +559,20 @@ const CW = (() => {
         else if(a==='connect'){CWE.setKey($('cwEquityKey').value.trim());control('Key für diese Browser-Sitzung gespeichert. Wähle ein Wertpapier.');if(isEquity(S.sym))load();}
         else if(a==='disconnect'){CWE.clearKey();if(isEquity(S.sym)){disposeMainChart();B=[];head();status('EODHD-Verbindung getrennt.');}control('Verbindung getrennt.');}
         else {b.disabled=true;const m=$('cwEquityMessage');if(m)m.textContent='Lade Daten …';
-          if(a==='catalog')await CWE.catalog(tab==='Indizes'?'INDX':'XETRA');
+          if(a==='catalog')await CWE.catalog(tab==='Indizes'?'INDX':tab==='USA'?'US':tab==='International'?marketExchange:'XETRA');
+          else if(a==='xcatalog'){if(!CWX.opted())throw Error('Bitte Xetra-Bedingungen zuerst lesen und aktivieren.');const n=await CWE.loadXetraCatalog();await CWE.archiveQuotes();if(active()){control(n+' aktive Xetra-Wertpapiere geladen.');render();}return;}
+          else if(a==='remote'){const n=await CWE.remoteSearch(query.value,tab==='USA'?'US':tab==='International'?marketExchange:'');if(active()){if(!['USA','International','Aktien','ETFs'].includes(tab))tab='Aktien';control(n+' passende Instrumente gefunden.');render();}return;}
+          else if(a==='watchrefresh'){const r=await CWE.refreshWatch();if(active()){control(r.loaded+' Watchlist-Kurse geladen, '+r.failed+' Fehler.'+(r.lastError?' '+r.lastError:''));render();}return;}
           else if(a==='refresh')await CWE.refresh(S.sym);
           if(active())control('Daten geladen.');}
         if(active())render();
       }catch(err){if(active())control(err.message);}
     });
     $('cwEquityControls')?.addEventListener('change',async e=>{
+      if(e.target.id==='cwMarketExchange'){marketExchange=e.target.value;return;}
+      if(e.target.id==='cwXetraCatalog'){
+        try{if(!CWX.opted())throw Error('Bitte Xetra-Bedingungen zuerst lesen und aktivieren.');const f=e.target.files[0];if(!f)return;if(f.size>25000000)throw Error('Xetra: Stammdatendatei zu groß.');const n=CWE.importXetraCatalog(await f.text());await CWE.archiveQuotes();if(active()){control(n+' aktive Xetra-Wertpapiere geladen.');render();}}catch(e){if(active())control(e.message);}return;
+      }
       if(e.target.id!=='cwXetraFile')return;
       try{const files=[...e.target.files];if(!files.length)return;
         $('cwEquityMessage').textContent='Importiere Xetra-Dateien …';
@@ -576,7 +583,7 @@ const CW = (() => {
     results.addEventListener('click',e=>{
       const star=e.target.closest('[data-equity-star]');if(star){toggleWatch(star.dataset.equityStar);render();return;}
       const b=e.target.closest('[data-cw-pick]');if(!b)return;const s=b.dataset.cwPick;
-      if(isEquity(s)&&!CWE.canPick(s)){if(cryptoTab()){tab=CWE.get(s)?.group||'Aktien';render();}control('Xetra aktivieren oder für Indizes den persönlichen API-Key einrichten.');return;}
+      if(isEquity(s)&&!CWE.canPick(s)){if(cryptoTab()){tab=CWE.get(s)?.group||'Aktien';render();}control(CWE.get(s)?.exchange==='XETRA'?'Xetra aktivieren oder EODHD-Key einrichten.':'Für diese Originalbörse bitte den persönlichen EODHD-Key einrichten.');return;}
       if(kind==='compare'){if(!hasCompare())config.priorScale=S.scale;config.comparisons.push(s);forceScale();save();rebuildCompare();connect();openCompare();}
       else if(kind==='aux'){if(config.syncSymbol){config.syncSymbol=false;}auxChange(index,{sym:s});closeDialog();}
       else {closeDialog();if(s===S.sym&&isEquity(s))load();else pick(s);}
