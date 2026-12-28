@@ -33,8 +33,15 @@ def run():
                 assert page.locator('#top').evaluate('e=>getComputedStyle(e).position==="absolute" && getComputedStyle(e).pointerEvents==="none"')
                 assert page.locator('#legend').evaluate("e=>e.getBoundingClientRect().top>=document.querySelector('#top').getBoundingClientRect().bottom")
                 if width==390:
-                    # Simulate the iOS standalone safe area: system blur is outside
-                    # browser rendering, so assert the physical clearance and geometry.
+                    # Simulate both iOS standalone shells. System blur is native,
+                    # so assert the fixed opaque colour edge and viewport geometry.
+                    assert page.locator('meta[name=apple-mobile-web-app-status-bar-style]').count()==0
+                    page.evaluate("""()=>{const r=document.documentElement;r.classList.add('sa');r.style.setProperty('--st','0px');r.style.setProperty('--appH',innerHeight+'px')}""")
+                    assert page.locator('#iosEdge').evaluate("""e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.top===0 && r.width===innerWidth && r.height>=11 && s.position==='fixed' && s.backgroundColor===tc('--bg') && s.backdropFilter==='none'}""")
+                    assert page.locator('#chartStage').evaluate('e=>Math.abs(e.getBoundingClientRect().top-12)<1 && e.getBoundingClientRect().height>innerHeight*.85')
+                    assert page.locator('#top').evaluate('e=>Math.abs(e.getBoundingClientRect().top-12)<1')
+                    assert page.locator('#tabs').evaluate('e=>e.getBoundingClientRect().bottom<=innerHeight+1')
+                    # Old translucent shell retains the prior protection until reinstalled.
                     page.evaluate("""()=>{const r=document.documentElement;r.classList.add('sa');r.style.setProperty('--st','62px');r.style.setProperty('--appH',innerHeight+'px')}""")
                     assert page.locator('#chartStage').evaluate('e=>Math.abs(e.getBoundingClientRect().top-90)<1')
                     assert page.locator('#top').evaluate('e=>Math.abs(e.getBoundingClientRect().top-90)<1')
@@ -195,6 +202,15 @@ def run():
             assert page.evaluate("document.documentElement.dataset.theme")=='light'
             assert page.evaluate("S.cfg.drawingPriceLabels===false && curDraws().length===3 && curDraws()[0].axis===true")
             assert page.evaluate("prim.updateAllViews(); prim.priceAxisViews().every(v=>v.backColor()!=='#2962ff')")
+            if width==390:
+                # Run the real startup path for a fresh iOS PWA with a 62px
+                # system-owned status bar outside the layout viewport.
+                page.add_init_script("""Object.defineProperty(navigator,'standalone',{value:true});Object.defineProperty(navigator,'userAgent',{value:'iPhone'});Object.defineProperty(screen,'height',{value:906});Object.defineProperty(screen,'width',{value:390});""")
+                page.reload();page.wait_for_function('!!chart && B.length')
+                assert page.evaluate("document.documentElement.classList.contains('sa') && parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--appH'))===innerHeight")
+                assert page.locator('#top').evaluate('e=>Math.abs(e.getBoundingClientRect().top-12)<1')
+                assert page.locator('#tabs').evaluate('e=>e.getBoundingClientRect().bottom<=innerHeight+1')
+                assert page.locator('#iosEdge').evaluate("e=>getComputedStyle(e).backgroundColor===tc('--bg')")
             page.close()
             browser.close()
         assert not errors,errors

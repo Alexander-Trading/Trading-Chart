@@ -668,12 +668,11 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
    chart and reclaim the entire former header row. The status bar remains safe.
    Multi-chart layouts retain their dedicated header; desktop is unchanged. */
 @media(max-width:899px){
- /* iOS Home Screen mode adds a system blur below the status bar. Keep all
-    prices and controls below it, but retain the floating header on the chart. */
- :root.sa #app{padding-top:calc(var(--st) + 14px)}
- :root.sa #app:has(#chartStage[data-layout="1"]){--cw-top-clearance:28px;padding-top:calc(var(--st) + var(--cw-top-clearance))}
+ /* Compact opaque-status-bar mode: only the 12px colour edge on a fresh
+    iOS install. Protect old transparent installs, which have a top inset. */
+ :root.sa #app:has(#chartStage[data-layout="1"]){--cw-safe-top:max(12px,calc(var(--st) + min(var(--st),28px)));padding-top:var(--cw-safe-top)}
  #app:has(#chartStage[data-layout="1"]){grid-template-rows:minmax(0,1fr) auto;grid-template-areas:"chart" "tabs"}
- #app:has(#chartStage[data-layout="1"]) #top{position:absolute;top:calc(var(--st) + var(--cw-top-clearance,0px));left:var(--sl);right:calc(var(--sr) + 82px);height:44px;z-index:6;grid-area:auto;padding:0 6px;gap:3px;background:none;pointer-events:none}
+ #app:has(#chartStage[data-layout="1"]) #top{position:absolute;top:var(--cw-safe-top,var(--st));left:var(--sl);right:calc(var(--sr) + 82px);height:44px;z-index:6;grid-area:auto;padding:0 6px;gap:3px;background:none;pointer-events:none}
  #app:has(#chartStage[data-layout="1"]) #top #symBtn{height:44px;flex:0 1 auto;padding:0 6px;background:color-mix(in srgb,var(--bg) 88%,transparent);pointer-events:auto;border-radius:12px}
  #app:has(#chartStage[data-layout="1"]) #top #symBtn .px{font-size:19px}
  #app:has(#chartStage[data-layout="1"]) #top #symBtn .chg{font-size:12px}
@@ -682,7 +681,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
  #app:has(#chartStage[data-layout="1"]) #top #symBtn .row2{gap:6px}
 }
 @media(max-width:899px) and (orientation:landscape){
- :root.sa #app:has(#chartStage[data-layout="1"]){--cw-top-clearance:14px}
+ :root.sa #app:has(#chartStage[data-layout="1"]){--cw-safe-top:max(12px,calc(var(--st) + min(var(--st),14px)))}
 }
 @media(max-width:375px){
  #app:has(#chartStage[data-layout="1"]) #top{right:calc(var(--sr) + 66px);padding-inline:3px;gap:2px}
