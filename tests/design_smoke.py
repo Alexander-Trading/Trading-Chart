@@ -32,6 +32,15 @@ def run():
                 assert page.locator('#chartStage').evaluate('e=>e.getBoundingClientRect().top<=1')
                 assert page.locator('#top').evaluate('e=>getComputedStyle(e).position==="absolute" && getComputedStyle(e).pointerEvents==="none"')
                 assert page.locator('#legend').evaluate("e=>e.getBoundingClientRect().top>=document.querySelector('#top').getBoundingClientRect().bottom")
+                if width==390:
+                    # Simulate the iOS standalone safe area: system blur is outside
+                    # browser rendering, so assert the physical clearance and geometry.
+                    page.evaluate("""()=>{const r=document.documentElement;r.classList.add('sa');r.style.setProperty('--st','62px');r.style.setProperty('--appH',innerHeight+'px')}""")
+                    assert page.locator('#chartStage').evaluate('e=>Math.abs(e.getBoundingClientRect().top-90)<1')
+                    assert page.locator('#top').evaluate('e=>Math.abs(e.getBoundingClientRect().top-90)<1')
+                    assert page.locator('#legend').evaluate("e=>e.getBoundingClientRect().top>=document.querySelector('#top').getBoundingClientRect().bottom")
+                    assert page.locator('#chartStage').evaluate('e=>e.getBoundingClientRect().height>innerHeight*.75')
+                    page.evaluate("""()=>{const r=document.documentElement;r.classList.remove('sa');r.style.removeProperty('--st');r.style.removeProperty('--appH')}""")
                 assert page.locator('#tabs').evaluate("""e=>Array.from(e.querySelectorAll('button')).every(b=>{
                     const r=b.getBoundingClientRect();return r.width>=44&&r.height>=44&&r.right<=innerWidth&&r.left>=0
                 })""")
