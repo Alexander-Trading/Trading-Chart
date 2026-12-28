@@ -7,14 +7,14 @@
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chartwerk">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <script>
-/* Als App vom Home-Bildschirm meldet iOS teils eine zu kleine Fensterhöhe (Lücke unten).
-   Dort füllt die App immer den ganzen Bildschirm – also die echte Bildschirmhöhe nehmen. */
+/* iOS reserves the status bar outside the viewport with the default style.
+   Use the actual viewport, not screen.height (which would cut off the bottom dock).
+   Legacy full-screen installs may still report a small height discrepancy. */
 (function () {
   var sa = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
   var ios = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -23,9 +23,13 @@
   function fit() {
     var land = window.matchMedia('(orientation: landscape)').matches;
     var h = land ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
-    r.style.setProperty('--appH', Math.max(h, window.innerHeight) + 'px');
+    var vh = window.innerHeight;
+    var inset = parseFloat(getComputedStyle(r).getPropertyValue('--st')) || 0;
+    var legacyFull = inset > 0 && h >= vh && h - vh <= 12;
+    r.style.setProperty('--appH', (legacyFull ? h : vh) + 'px');
   }
   fit();
+  document.addEventListener('DOMContentLoaded', fit, {once:true});
   window.addEventListener('resize', fit);
   window.addEventListener('orientationchange', function () { setTimeout(fit, 300); });
 })();
@@ -59,9 +63,13 @@ svg{flex:none}
 #app{display:grid;position:fixed;inset:0;padding:var(--st) var(--sr) 0 var(--sl);
   grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-areas:"top" "chart" "bar" "tabs"}
 #tabs{grid-area:tabs}
-/* Home-Bildschirm-App auf dem iPhone: echte Bildschirmhöhe, Kopfzeile unter den Unschärfe-Streifen der Statusleiste */
+/* iOS: opaque, fixed full-width colour edge removes the system scroll pocket
+   in installs using the default status-bar mode; old icons retain safe padding. */
 :root.sa,:root.sa body{height:var(--appH,100%)}
-:root.sa #app{bottom:auto;height:var(--appH,100%);padding-top:calc(var(--st) + 14px)}
+:root.sa{--cw-safe-top:max(12px,calc(var(--st) + min(var(--st),14px)))}
+:root.sa #app{bottom:auto;height:var(--appH,100%);padding-top:var(--cw-safe-top)}
+#iosEdge{display:none}
+:root.sa #iosEdge{display:block;position:fixed;top:0;left:0;right:0;height:max(12px,var(--st));z-index:7;background-color:var(--bg);pointer-events:none;opacity:1;backdrop-filter:none;-webkit-backdrop-filter:none}
 #top{grid-area:top}#chartWrap{grid-area:chart}#bar{grid-area:bar}
 @media(min-width:900px){
   #app{grid-template-columns:46px minmax(0,1fr) 310px;grid-template-rows:42px minmax(0,1fr) 34px;
@@ -426,6 +434,7 @@ svg{flex:none}
 <link rel="stylesheet" href="js/workspace.css">
 </head>
 <body>
+<div id="iosEdge" aria-hidden="true"></div>
 <div id="app">
   <header id="top">
     <button class="tb" id="symBtn" aria-label="Symbol suchen">
