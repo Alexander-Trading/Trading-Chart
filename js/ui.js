@@ -14,13 +14,14 @@ function renderBar() {
   const ct = CTYPES.find(t => t[0] === S.ctype);
   document.querySelectorAll('.tfLbl').forEach(e => e.textContent = TF(S.tf)[1]);
   document.querySelectorAll('.typeBtn').forEach(e => { e.innerHTML = ct[2]; e.title = 'Chartart: ' + ct[1]; });
-  const favH = TFS.filter(t => S.favs.includes(t[0])).map(t => `<button class="tb" data-tf="${t[0]}" aria-pressed="${t[0] === S.tf}" title="${t[2]}">${t[1]}</button>`).join('');
+  const favH = TFS.filter(t => isEquity(S.sym)?CWE.allowed(t[0]):S.favs.includes(t[0])).map(t => `<button class="tb" data-tf="${t[0]}" aria-pressed="${t[0] === S.tf}" title="${t[2]}">${t[1]}</button>`).join('');
   document.querySelectorAll('.favs:not(#ranges)').forEach(e => e.innerHTML = favH);
   $('ranges').innerHTML = RANGES.map(([l, n, tf]) => `<button class="tb" data-range="${l}" title="Zeitraum: ${n} (${TF(tf)[1]}-Kerzen)">${l}</button>`).join('');
   document.querySelectorAll('[data-cmd=pct]').forEach(b => b.classList.toggle('on', S.scale === 'pct'));
   document.querySelectorAll('[data-cmd=log]').forEach(b => b.classList.toggle('on', S.scale === 'log'));
 }
 function setTf(tf, range) {
+  if(isEquity(S.sym)&&!CWE.allowed(tf)){toast('Tagesdaten',' Für Aktien stehen 1T, 1W und 1M zur Verfügung.');return;}
   if (tf === S.tf && range == null) return;
   S.tf = tf; store.set('tf', S.tf); pendingRange = range == null ? null : range; renderBar();
   disposeMainChart();
@@ -28,6 +29,7 @@ function setTf(tf, range) {
 }
 function goRange(k) {
   const r = RANGES.find(x => x[0] === k); if (!r) return;
+  if(isEquity(S.sym)){const tf=CWE.safeTf(r[2]);if(tf===S.tf&&chart&&B.length)applyRange(r[3]);else setTf(tf,r[3]);return;}
   if (r[2] === S.tf && chart && B.length) applyRange(r[3]); else setTf(r[2], r[3]);
   toast('Zeitraum: ' + r[1], ` ${TF(r[2])[1]}-Kerzen`);
 }
@@ -45,8 +47,9 @@ function openPop(btn, html, key) {
 }
 function closePop() { $('pop').hidden = true; }
 function tfMenu() {
-  let h = '<div class="cw-fast-tf"><span>Favoriten</span>' + TFS.filter(t=>S.favs.includes(t[0])).map(t=>`<button data-tf="${t[0]}" aria-pressed="${t[0]===S.tf}">${t[1]}</button>`).join('') + '</div>', g = '';
+  let h = '<div class="cw-fast-tf"><span>Favoriten</span>' + TFS.filter(t=>isEquity(S.sym)?CWE.allowed(t[0]):S.favs.includes(t[0])).map(t=>`<button data-tf="${t[0]}" aria-pressed="${t[0]===S.tf}">${t[1]}</button>`).join('') + '</div>', g = '';
   for (const t of TFS) {
+    if(isEquity(S.sym)&&!CWE.allowed(t[0]))continue;
     if (t[3] !== g) { g = t[3]; h += `<div class="ph">${g}</div>`; }
     h += `<div class="pi" role="button" tabindex="0" data-tf="${t[0]}" aria-current="${t[0] === S.tf}"><span>${t[2]}</span><button class="fav${S.favs.includes(t[0]) ? ' on' : ''}" data-fav="${t[0]}" aria-label="Als Favorit in die Leiste" title="Favorit">${ICON.star}</button></div>`;
   }
@@ -75,6 +78,8 @@ function cmd(c, btn) {
     case 'workspace': CW.openWorkspace(); break;
     case 'transfer': CW.openDrawingBackup(); break;
     case 'compare': CW.openCompare(); break;
+    case 'equities': CW.openSearch('main',null,'DAX'); break;
+    case 'equityrefresh': if(isEquity(S.sym))CWE.refresh(S.sym).catch(e=>toast('Aktienkurse',e.message));else CW.openSearch('main',null,'DAX'); break;
     case 'data': CW.side('data'); break;
     case 'tf': openPop(btn, tfMenu(), 'tf'); break;
     case 'range': openPop(btn, rangeMenu(), 'range'); break;
@@ -113,7 +118,7 @@ async function loadAll() {
   return allLoading;
 }
 async function loadWatchPx() {
-  const miss = [...new Set(S.watch.concat(S.sym))].filter(s => !PX[s]);
+  const miss = [...new Set(S.watch.concat(S.sym))].filter(s => !isEquity(s)&&!PX[s]);
   if (!miss.length) return;
   try {
     const d = await api(`/api/v3/ticker/24hr?type=MINI&symbols=${encodeURIComponent(JSON.stringify(miss))}`);
@@ -123,9 +128,9 @@ async function loadWatchPx() {
 }
 function row(s) {
   const [b, q] = split(s), t = PX[s], {pct:ch,delta} = marketChange(s);
-  const d = META[s] && META[s].d != null ? META[s].d : t ? guessDec(t.c) : 2;
+  const d = isEquity(s)?2:META[s] && META[s].d != null ? META[s].d : t ? guessDec(t.c) : 2;
   return `<div class="it${s === S.sym ? ' cur' : ''}${S.watch.includes(s) ? ' cw-saved' : ''}" role="button" tabindex="0" data-s="${esc(s)}">
-    <div class="n">${coinDot(b)}<span>${esc(b)}<small class="cw-watch-quote">${esc(q)}</small><small class="cw-watch-name">${esc(COIN_NAME[b] || b)} · ${esc(q)}</small></span></div>
+    <div class="n">${coinDot(b)}<span>${esc(b)}<small class="cw-watch-quote">${esc(q)}</small><small class="cw-watch-name">${esc(isEquity(s)?CWE.displayName(s):COIN_NAME[b] || b)} · ${esc(isEquity(s)?CWE.dateFor(s)||'EOD · '+q:q)}</small></span></div>
     <div class="v num">${t ? fmt(t.c, d) : '–'}</div><div class="c num ${ch == null ? '' : ch >= 0 ? 'up' : 'down'}">${ch == null ? '–' : '<span class="cw-watch-delta">' + (delta > 0 ? '+' : '') + fmt(delta,d) + '</span><span>' + pf.format(ch) + ' %</span>'}</div>
     <button class="s${S.watch.includes(s) ? ' on' : ''}" data-star="${esc(s)}" aria-label="Watchlist">${ICON.star}</button></div>`;
 }
@@ -133,17 +138,22 @@ function sideVisible() { return CW.sideVisible(); }
 function renderList() {
   listDirty = false;
   const q = $('q').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''), f = S.filter;
-  $('quotes').innerHTML = FILTERS.map(x => `<button class="chip" data-f="${x}" aria-pressed="${x === f}">${x}</button>`).join('');
+  $('quotes').innerHTML = [...FILTERS,'Aktien','ETFs','Indizes'].map(x => `<button class="chip" data-f="${x}" aria-pressed="${x === f}">${x}</button>`).join('');
   $('side').classList.toggle('cw-watch-searching', !!q);
   const okQ = t => f === 'Alle' || t.q === f;
   let h = '';
-  if (q) {
+  if(['Aktien','ETFs','Indizes'].includes(f)){
+    const stocks=CWE.search(f,q);
+    h='<div class="sec">Xetra · Schlusskurse</div>'+stocks.map(m=>row(m.id)).join('')+'<button class="cw-action" data-cmd="equities">Weitere Wertpapiere suchen / Kursquelle</button>';
+  } else if (q) {
+    const stockResults=['Aktien','ETFs','Indizes'].flatMap(k=>CWE.search(k,q)).slice(0,20);
+    const stockHtml=stockResults.length?'<div class="sec">Aktien & ETFs · EOD</div>'+stockResults.map(m=>row(m.id)).join(''):'';
     if (!ALL) { h = '<div class="empty">Lade Symbolliste …</div>'; loadAll().catch(() => { $('list').innerHTML = '<div class="empty">Symbolliste gerade nicht abrufbar.</div>'; }); }
     else {
       const res = ALL.filter(t => okQ(t) && (t.b.startsWith(q) || t.s.startsWith(q)))
         .concat(ALL.filter(t => okQ(t) && !t.b.startsWith(q) && !t.s.startsWith(q) && t.b.includes(q)))
         .sort((a, b) => (b.b === q) - (a.b === q) || (b.b.startsWith(q)) - (a.b.startsWith(q)) || b.v - a.v).slice(0, 80);
-      h = res.length ? res.map(t => row(t.s)).join('') : '<div class="empty">Kein Treffer.</div>';
+      h = stockHtml+(res.length ? res.map(t => row(t.s)).join('') : stockHtml?'':'<div class="empty">Kein Treffer.</div>');
     }
   } else {
     h = CW.watchHtml(row);
@@ -157,15 +167,15 @@ function renderList() {
 }
 function renderDetails() {
   detailsDirty = false;
-  const s = S.sym, [b, q] = split(s), t = PX[s], last = B.length ? B[B.length - 1].close : t ? t.c : null;
+  const s = S.sym, [b, q] = split(s), t = PX[s], last = isEquity(s)?t?.c??null:B.length ? B[B.length - 1].close : t ? t.c : null;
   const {delta:ch, pct:chp} = marketChange(s, last);
   const pos = t && t.h > t.l && last != null ? Math.max(0, Math.min(100, (last - t.l) / (t.h - t.l) * 100)) : 50;
-  $('details').innerHTML = `<div class="dn">${coinDot(b)}${esc(b)} / ${esc(q)}</div><div class="dsub">Binance · Spot · Krypto</div>
+  $('details').innerHTML = `<div class="dn">${coinDot(b)}${esc(b)} / ${esc(q)}</div><div class="dsub">${isEquity(s)?esc(CWE.source(s))+' · '+esc(CWE.dateFor(s)||'–'):'Binance · Spot · Krypto'}</div>
     <div class="dpx num">${fmt(last)} <small style="font-size:13px;color:var(--dim);font-weight:400">${esc(q)}</small></div>
-    <div class="dchg num ${ch == null ? '' : ch >= 0 ? 'up' : 'down'}">${ch == null ? '–' : `${ch > 0 ? '+' : ''}${fmt(ch)} (${pf.format(chp)} %)`} · ${changeMode==='day'?'heute (UTC)':'24 h'}</div>
-    <div class="rng">Spanne 24 Std.</div><div class="bar2"><i style="left:calc(${pos}% - 1px)"></i></div>
+    <div class="dchg num ${ch == null ? '' : ch >= 0 ? 'up' : 'down'}">${ch == null ? '–' : `${ch > 0 ? '+' : ''}${fmt(ch)} (${pf.format(chp)} %)`} · ${isEquity(s)?'letzter Handelstag':changeMode==='day'?'heute (UTC)':'24 h'}</div>
+    <div class="rng">${isEquity(s)?'Spanne letzter Handelstag':'Spanne 24 Std.'}</div><div class="bar2"><i style="left:calc(${pos}% - 1px)"></i></div>
     <div class="rl num"><span>${t ? fmt(t.l) : '–'}</span><span>${t ? fmt(t.h) : '–'}</span></div>
-    <dl><dt>Volumen 24 Std.</dt><dd class="num">${t && t.v ? cf.format(t.v) + ' ' + esc(b) : '–'}</dd><dt>Umsatz 24 Std.</dt><dd class="num">${t && t.q ? cf.format(t.q) + ' ' + esc(q) : '–'}</dd></dl>`;
+    <dl><dt>${isEquity(s)?'Handelsvolumen':'Volumen 24 Std.'}</dt><dd class="num">${t && t.v ? cf.format(t.v) + ' ' + esc(b) : '–'}</dd><dt>${isEquity(s)?'Umsatz':'Umsatz 24 Std.'}</dt><dd class="num">${t && t.q ? cf.format(t.q) + ' ' + esc(q) : '–'}</dd></dl>`;
 }
 setInterval(() => {
   if (utcDay() !== lastRefDay) { lastRefDay=utcDay(); dayRetry.clear(); listDirty=true; head(); }
@@ -175,9 +185,11 @@ setInterval(() => {
   if (detailsDirty) renderDetails();
 }, 1200);
 function pick(s) {
+  if(isEquity(s)&&!CWE.enabled()){CW.openSearch('main',null,CWE.get(s)?.group||'Aktien');return;}
   closeSide();
   if (s === S.sym) return;
-  S.sym = s; store.set('sym', s);
+  if(isEquity(s)||isEquity(S.sym))disposeMainChart();
+  S.sym = s; if(isEquity(s))S.tf=CWE.safeTf(S.tf);store.set('tf',S.tf);store.set('sym', s);renderBar();
   load(); listDirty = true; detailsDirty = true; renderList(); loadWatchPx();
 }
 function toggleWatch(s) {
@@ -433,6 +445,8 @@ function openMenu() {
       + it('alert','Alarme',I('<circle cx="12" cy="13" r="7"/><path d="M12 9.5V13l2.5 1.5"/>'),S.alerts.filter(a=>!a.done).length+' aktiv')
       + it('cycle','Bitcoin-Zyklus',I('<path d="M4 16a8 8 0 0 1 16 0M12 16l4-5"/>'))
       + it('data','Datenfenster',I('<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M11 4v16"/>'))
+      + it('equities','Aktien & ETFs',I('<path d="M3 19V5M3 19h18M6 14l5-4 4 2 5-6"/>'),'Xetra · Tagesschluss')
+      + it('equityrefresh','Aktienkurs aktualisieren',I('<path d="M20 11a8 8 0 1 0-3 6M20 4v7h-7"/>'),'Persönliches Abruflimit')
       + it('markets','Märkte',I('<path d="M3 20h18M5 16v-5M10 16V7M15 16v-8M20 16V4"/>')))
     + section('Ansicht',
       it('type','Chartart',CTYPES.find(t=>t[0]===S.ctype)[2])
@@ -441,7 +455,7 @@ function openMenu() {
       + it('pct','Prozent-Skala',I('<path d="M5 19 19 5"/><circle cx="7" cy="7" r="2"/><circle cx="17" cy="17" r="2"/>'),S.scale==='pct'?'Aktiv':'Aus')
       + it('auto','Skala anpassen',I('<path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/>'))
       + it('theme',document.documentElement.dataset.theme==='light'?'Dunkles Design':'Helles Design',I('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>')))
-    + `<div class="ver">Chartwerk · Version ${VERSION} · Binance Spot</div>`;
+    + `<div class="ver">Chartwerk · Version ${VERSION} · Krypto & Wertpapiere</div>`;
   $('menu').hidden = false;
 }
 $('tabs').addEventListener('click', e => {
@@ -469,7 +483,7 @@ async function screenshot() {
     const g = c.getContext('2d'), [b, q] = split(S.sym), last = B[B.length - 1];
     g.fillStyle = tc('--bg'); g.fillRect(0, 0, c.width, c.height); g.drawImage(shot, 0, hd);
     g.fillStyle = tc('--ink'); g.font = `600 ${Math.round(hd * 0.36)}px -apple-system,sans-serif`; g.textBaseline = 'middle';
-    g.fillText(`${b}/${q} · ${TF(S.tf)[1]} · ${B[0]?.historySource ? "Binance + Bitstamp USD-Historie" : "Binance"} · ${fmt(last.close)} · ${new Date().toLocaleString('de-DE')} · Chartwerk`, hd * 0.3, hd / 2);
+    g.fillText(`${b}/${q} · ${TF(S.tf)[1]} · ${isEquity(S.sym)?CWE.source(S.sym):B[0]?.historySource ? "Binance + Bitstamp USD-Historie" : "Binance"} · ${fmt(last.close)} · ${new Date().toLocaleString('de-DE')} · Chartwerk`, hd * 0.3, hd / 2);
     const blob = await new Promise(r => c.toBlob(r, 'image/png')), name = `${b}${q}_${S.tf}_${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.png`;
     const file = new File([blob], name, { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; }

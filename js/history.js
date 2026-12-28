@@ -54,6 +54,7 @@ function histAggregate(rows, tf, cutoff) {
 // monthly and 3-day bins align to the earliest Binance candle boundary.
 async function mainKlines(sym, tf, endTime) {
   const bars = await klines(sym,tf,endTime);
+  if(isEquity(sym))return {bars,done:true};
   if(bars.length>=1000 || !histEligible(sym,tf)) return {bars,done:bars.length<1000};
   const cutoff=bars[0]?.t0 ?? (endTime == null ? null : endTime+1);
   if(cutoff==null || cutoff<=HIST_START) return {bars,done:true};
