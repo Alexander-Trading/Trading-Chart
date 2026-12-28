@@ -130,23 +130,23 @@ function row(s) {
   const [b, q] = split(s), t = PX[s], {pct:ch,delta} = marketChange(s);
   const d = isEquity(s)?2:META[s] && META[s].d != null ? META[s].d : t ? guessDec(t.c) : 2;
   return `<div class="it${s === S.sym ? ' cur' : ''}${S.watch.includes(s) ? ' cw-saved' : ''}" role="button" tabindex="0" data-s="${esc(s)}">
-    <div class="n">${coinDot(b)}<span>${esc(b)}<small class="cw-watch-quote">${esc(q)}</small><small class="cw-watch-name">${esc(isEquity(s)?CWE.displayName(s):COIN_NAME[b] || b)} · ${esc(isEquity(s)?CWE.dateFor(s)||'EOD · '+q:q)}</small></span></div>
+    <div class="n">${coinDot(b)}<span>${esc(b)}<small class="cw-watch-quote">${esc(q)}</small><small class="cw-watch-name">${esc(isEquity(s)?CWE.displayName(s):COIN_NAME[b] || b)} · ${esc(isEquity(s)?CWE.dateFor(s)||CWE.source(s):q)}</small></span></div>
     <div class="v num">${t ? fmt(t.c, d) : '–'}</div><div class="c num ${ch == null ? '' : ch >= 0 ? 'up' : 'down'}">${ch == null ? '–' : '<span class="cw-watch-delta">' + (delta > 0 ? '+' : '') + fmt(delta,d) + '</span><span>' + pf.format(ch) + ' %</span>'}</div>
     <button class="s${S.watch.includes(s) ? ' on' : ''}" data-star="${esc(s)}" aria-label="Watchlist">${ICON.star}</button></div>`;
 }
 function sideVisible() { return CW.sideVisible(); }
 function renderList() {
   listDirty = false;
-  const q = $('q').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''), f = S.filter;
-  $('quotes').innerHTML = [...FILTERS,'Aktien','USA','International','ETFs','Indizes'].map(x => `<button class="chip" data-f="${x}" aria-pressed="${x === f}">${x}</button>`).join('');
+  const q = $('q').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''), f = S.filter==='Indizes'?'Alle':S.filter;
+  $('quotes').innerHTML = [...FILTERS,'Aktien','USA','International','ETFs'].map(x => `<button class="chip" data-f="${x}" aria-pressed="${x === f}">${x}</button>`).join('');
   $('side').classList.toggle('cw-watch-searching', !!q);
   const okQ = t => f === 'Alle' || t.q === f;
   let h = '';
-  if(['Aktien','USA','International','ETFs','Indizes'].includes(f)){
+  if(['Aktien','USA','International','ETFs'].includes(f)){
     const stocks=CWE.search(f,q);
     h='<div class="sec">Aktien · verfügbare Kurse</div>'+stocks.map(m=>row(m.id)).join('')+'<button class="cw-action" data-cmd="equities">Weitere Wertpapiere suchen / Kursquelle</button>';
   } else if (q) {
-    const stockResults=['Aktien','ETFs','Indizes'].flatMap(k=>CWE.search(k,q)).slice(0,20);
+    const stockResults=['Aktien','ETFs'].flatMap(k=>CWE.search(k,q)).slice(0,20);
     const stockHtml=stockResults.length?'<div class="sec">Aktien & ETFs · EOD</div>'+stockResults.map(m=>row(m.id)).join(''):'';
     if (!ALL) { h = '<div class="empty">Lade Symbolliste …</div>'; loadAll().catch(() => { $('list').innerHTML = '<div class="empty">Symbolliste gerade nicht abrufbar.</div>'; }); }
     else {
@@ -234,7 +234,7 @@ function renderAdd() {
     .sort((a, b) => q || addCat === 'all' ? a[1].name.localeCompare(b[1].name, 'de') : 0);
   $('addList').innerHTML = items.length ? items.map(([k, C]) => {
     const n = S.inds.filter(x => x.t === k).length;
-    return `<div class="addIt" role="button" tabindex="0" data-add="${k}"><button class="fav${S.ifav.includes(k) ? ' on' : ''}" data-ifav="${k}" aria-label="Favorit">${ICON.star}</button><span class="t"><b>${esc(C.name)}</b><small>${esc(C.desc)}</small></span>${n ? `<span class="cnt">${n}× aktiv</span>` : ''}</div>`;
+    return `<div class="addIt"><button class="add-main" data-add="${k}"><span class="t"><b>${esc(C.name)}</b><small>${esc(C.desc)}</small></span>${n ? `<span class="cnt">${n}× aktiv</span>` : ''}<span class="add-plus" aria-hidden="true">+</span></button><button class="fav${S.ifav.includes(k) ? ' on' : ''}" data-ifav="${k}" aria-label="${esc(C.name)} als Favorit" aria-pressed="${S.ifav.includes(k)}">${ICON.star}</button></div>`;
   }).join('') : `<div class="empty">${addCat === 'fav' && !q ? 'Noch keine Favoriten – tippe auf den Stern bei einem Indikator.' : 'Kein Indikator gefunden.'}</div>`;
 }
 function openAdd() { $('iq').value = ''; renderAdd(); $('add').hidden = false; if (window.innerWidth >= 900) $('iq').focus(); }
@@ -249,7 +249,7 @@ $('addList').addEventListener('click', e => {
   toast(CAT[b.dataset.add].name + ' hinzugefügt');
   if (window.innerWidth < 900) $('add').hidden = true;
 });
-$('addList').addEventListener('keydown', e => { if (e.key === 'Enter') { const b = e.target.closest('[data-add]'); if (b) b.click(); } });
+
 
 /* ---------- Dialog: Einstellungen eines Indikators ---------- */
 let setX = null, setOrig = null, setTab = 'in';
@@ -446,7 +446,7 @@ function openMenu() {
       + it('cycle','Bitcoin-Zyklus',I('<path d="M4 16a8 8 0 0 1 16 0M12 16l4-5"/>'))
       + it('data','Datenfenster',I('<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M11 4v16"/>'))
       + it('equities','Aktien & ETFs',I('<path d="M3 19V5M3 19h18M6 14l5-4 4 2 5-6"/>'),'Xetra · Tagesschluss')
-      + it('equityrefresh','Aktienkurs aktualisieren',I('<path d="M20 11a8 8 0 1 0-3 6M20 4v7h-7"/>'),'Persönliches Abruflimit')
+      + it('equityrefresh','Aktienkurs aktualisieren',I('<path d="M20 11a8 8 0 1 0-3 6M20 4v7h-7"/>'),'Xetra · verzögerte Kurse')
       + it('markets','Märkte',I('<path d="M3 20h18M5 16v-5M10 16V7M15 16v-8M20 16V4"/>')))
     + section('Ansicht',
       it('type','Chartart',CTYPES.find(t=>t[0]===S.ctype)[2])
@@ -568,8 +568,9 @@ $('chart').addEventListener('dblclick', e => { if (chart && panePos(e) && !tool)
 $('ver').textContent = 'Chartwerk · Version ' + VERSION + ' · ' + Object.keys(CAT).length + ' Indikatoren';
 applyTheme(); renderBar(); renderTools(); undoState(); clock(); CW.init(); head(); syncTabs();
 load(); loadWatchPx(); renderList(); renderDetails(); CWE.archiveQuotes().catch(()=>{});
+if(CWX.opted()&&S.watch.some(CWE.useXetra))CWE.syncCatalogueAndQuotes().catch(()=>{});
 async function updateXetraArchive(){
-  if(document.hidden||!CWX.opted()||CWE.enabled())return;
+  if(document.hidden||!CWX.opted())return;
   try{const n=await CWX.sync();if(n){await CWE.archiveQuotes();if(CWE.useXetra(S.sym))load();}}catch{} // keep last stored quotes, explicit refresh reports errors
 }
 setInterval(updateXetraArchive,15*60e3);

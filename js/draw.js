@@ -714,7 +714,7 @@ function closeFly() { $('fly').hidden = true; closeDPop(); }
 function toggleFav(k) { const i = dfav.indexOf(k); if (i >= 0) dfav.splice(i, 1); else dfav.push(k); store.set('dfav', dfav); renderFavBar(); }
 document.addEventListener('click', e => {
   const fv = e.target.closest('[data-dfav]');
-  if (fv) { e.stopPropagation(); e.preventDefault(); toggleFav(fv.dataset.dfav); fv.classList.toggle('on', dfav.includes(fv.dataset.dfav)); return; }
+  if (fv) { e.stopPropagation(); e.preventDefault(); toggleFav(fv.dataset.dfav); fv.classList.toggle('on', dfav.includes(fv.dataset.dfav));fv.setAttribute('aria-pressed',String(dfav.includes(fv.dataset.dfav))); return; }
 }, true);
 function onToolbarClick(e) {
   const gb = e.target.closest('[data-group]');
@@ -755,20 +755,30 @@ $('hint').addEventListener('click', e => {
 
 /* ---------- Zeichnen-Blatt (Werkzeugauswahl mit Kacheln, Favoriten, Reitern) ---------- */
 let sheetTab = 'fav';
-function openSheet(tab) {
-  if (tab) sheetTab = tab; else if (!dfav.length && sheetTab === 'fav') sheetTab = 'lines';
+function renderDrawSheet(){
+  const q=$('dq').value.trim().toLocaleLowerCase('de');
   const tabs = [['fav', 'Favoriten'], ...GROUPS.map(g => [g[0], g[1]])];
-  const tile = k => `<button class="dtile" data-tool="${k}" aria-pressed="${tool === k}">${TOOL[k].ic}<span>${esc(TOOL[k].n)}</span><i class="fav${dfav.includes(k) ? ' on' : ''}" data-dfav="${k}" aria-label="Favorit">${ICX.star}</i></button>`;
-  let body = '';
-  if (sheetTab === 'fav') {
-    const favs = dfav.filter(k => TOOL[k]);
-    body = favs.length ? GROUPS.map(([, gn, list]) => { const f = list.filter(k => favs.includes(k)); return f.length ? `<div class="dsec">${esc(gn)}</div><div class="dgrid">${f.map(tile).join('')}</div>` : ''; }).join('')
-      : '<div class="empty">Noch keine Favoriten. Tippe bei einem Werkzeug auf den Stern.</div>';
-  } else { const g = GROUPS.find(x => x[0] === sheetTab); body = `<div class="dgrid">${g[2].map(tile).join('')}</div>`; }
-  $('dsheetBody').innerHTML = `<div class="dchips">${tabs.map(([k, n]) => `<button data-stab="${k}" aria-pressed="${k === sheetTab}">${esc(n)}</button>`).join('')}</div><div class="dscroll">${body}</div>`;
-  $('favTog').checked = S.favBar; $('dsheet').hidden = false; syncPen();
-  const act = $('dsheetBody').querySelector('.dchips [aria-pressed=true]'); if (act) act.scrollIntoView({ inline: 'center', block: 'nearest' });
+  const tile=k=>'<div class="dtile'+(tool===k?' active':'')+'"><button class="dt-main" data-tool="'+esc(k)+'" aria-pressed="'+(tool===k)+'">'+TOOL[k].ic+'<span>'+esc(TOOL[k].n)+'</span></button><button class="fav'+(dfav.includes(k)?' on':'')+'" data-dfav="'+esc(k)+'" aria-label="'+esc(TOOL[k].n)+' als Favorit" aria-pressed="'+dfav.includes(k)+'">'+ICX.star+'</button></div>';
+  let body='';
+  if(q){
+    const hits=GROUPS.flatMap(([,gn,list])=>list.filter(k=>(TOOL[k].n+' '+gn).toLocaleLowerCase('de').includes(q)));
+    body=hits.length?'<div class="dgrid">'+hits.map(tile).join('')+'</div>':'<div class="empty">Kein Zeichenwerkzeug gefunden.</div>';
+  }else if(sheetTab==='fav'){
+    const favs=dfav.filter(k=>TOOL[k]);
+    body=favs.length?GROUPS.map(([,gn,list])=>{const f=list.filter(k=>favs.includes(k));return f.length?'<div class="dsec">'+esc(gn)+'</div><div class="dgrid">'+f.map(tile).join('')+'</div>':'';}).join(''):'<div class="empty">Noch keine Favoriten. Tippe auf den Stern eines Werkzeugs.</div>';
+  }else{
+    const g=GROUPS.find(x=>x[0]===sheetTab);body='<div class="dgrid">'+g[2].map(tile).join('')+'</div>';
+  }
+  $('dsheetBody').innerHTML='<div class="dchips">'+tabs.map(([k,n])=>'<button data-stab="'+k+'" aria-pressed="'+(!q&&k===sheetTab)+'">'+esc(n)+'</button>').join('')+'</div><div class="dscroll">'+body+'</div>';
 }
+function openSheet(tab) {
+  if(tab){sheetTab=tab;$('dq').value='';}
+  else if($('dsheet').hidden){$('dq').value='';if(!dfav.length&&sheetTab==='fav')sheetTab='lines';}
+  renderDrawSheet();
+  $('favTog').checked=S.favBar;$('dsheet').hidden=false;syncPen();
+  const act=$('dsheetBody').querySelector('.dchips [aria-pressed=true]');if(act)act.scrollIntoView({inline:'center',block:'nearest'});
+}
+$('dq').addEventListener('input',renderDrawSheet);
 function closeSheet() { $('dsheet').hidden = true; syncPen(); }
 
 /* ---------- Auswahl und schwebende Bearbeitungsleiste ---------- */
