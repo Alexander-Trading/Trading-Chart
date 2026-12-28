@@ -28,7 +28,10 @@ def run():
             if mobile:
                 assert page.locator('#tabs').evaluate("e=>parseFloat(getComputedStyle(e).borderTopLeftRadius)>=20")
                 assert page.locator('#chartStage').evaluate('e=>e.getBoundingClientRect().width===innerWidth')
-                assert page.locator('#chartStage').evaluate('e=>e.getBoundingClientRect().height>innerHeight*.72')
+                assert page.locator('#chartStage').evaluate('e=>e.getBoundingClientRect().height>innerHeight*.85')
+                assert page.locator('#chartStage').evaluate('e=>e.getBoundingClientRect().top<=1')
+                assert page.locator('#top').evaluate('e=>getComputedStyle(e).position==="absolute" && getComputedStyle(e).pointerEvents==="none"')
+                assert page.locator('#legend').evaluate("e=>e.getBoundingClientRect().top>=document.querySelector('#top').getBoundingClientRect().bottom")
                 assert page.locator('#tabs').evaluate("""e=>Array.from(e.querySelectorAll('button')).every(b=>{
                     const r=b.getBoundingClientRect();return r.width>=44&&r.height>=44&&r.right<=innerWidth&&r.left>=0
                 })""")
@@ -45,6 +48,22 @@ def run():
             if os.environ.get('CW_SCREENSHOTS'):
                 page.screenshot(path=str(ROOT/f"{'mobile' if mobile else 'desktop'}-design-{width}.png"))
             if mobile:
+                # Fresh drawing and indicator libraries: searchable cards, independent favorites,
+                # selection and close controls remain functional.
+                page.locator('#penBtn').click()
+                assert page.locator('#dsheet').is_visible()
+                page.locator('#dq').fill('Trendlinie')
+                assert page.locator('#dsheet [data-tool=trend]').count()==1
+                assert page.locator('#dsheet .dt-main').first.evaluate('e=>e.getBoundingClientRect().height>=44')
+                fav=page.locator('#dsheet [data-dfav=trend]')
+                before=fav.get_attribute('aria-pressed');fav.click();assert fav.get_attribute('aria-pressed')!=before
+                assert page.locator('#dsheet').is_visible()
+                page.locator('#dsheet [data-close-sheet]').click()
+                page.evaluate('openAdd()')
+                page.locator('#iq').fill('P2V')
+                assert page.locator('#add [data-add=P2V]').count()==1
+                assert page.locator('#add [data-add=P2V]').evaluate('e=>e.getBoundingClientRect().height>=44')
+                page.locator('#add [data-close=add]').click()
                 page.locator('#tabs [data-tabn=watch]').click()
                 page.wait_for_function("document.querySelector('#side').classList.contains('open') && document.querySelector('#list .it') && Number.isFinite(PX.BTCUSDT?.c)")
                 assert page.locator('#list .it .cw-watch-name').first.is_visible()

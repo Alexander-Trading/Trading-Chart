@@ -468,7 +468,8 @@ const CW = (() => {
     const token=dialogToken, query=$('cwSymbolQuery'), results=$('cwSymbolResults');
     const active=()=>dialogToken===token;
     const cryptoTab=()=>tab==='Krypto'||tab==='Alle';
-    let edit=false, marketExchange='LSE';
+    if(!marketTabs.includes(tab))tab='Aktien';
+    let edit=false, autoStarted=false;
     function updateEdit(){
       results.classList.toggle('cw-show-stars',edit||!cryptoTab());
       const b=$('cwMarketEdit');if(b){b.setAttribute('aria-pressed',String(edit));b.textContent=edit?'Fertig':'Merken';b.hidden=!cryptoTab();}
@@ -480,14 +481,22 @@ const CW = (() => {
       document.querySelectorAll('[data-market-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.marketTab===tab)));
       const el=$('cwEquityControls');el.hidden=cryptoTab();
       if(el.hidden)return;
-      const xetra=tab==='Indizes'?'':'<div class="cw-equity-source"><div><strong>Xetra · ohne API-Key</strong><small>Mind. 15 Min verzögert · lokale Historie</small></div></div><p class="cw-note">Privat, nicht kommerziell. <a href="'+CWX.terms+'" target="_blank" rel="noopener noreferrer">Nutzungsbedingungen &amp; Originaldateien</a>. Tagesdateien bilden das Archiv; Minutenstichproben sind unvollständig.</p>'+
-        (CWX.opted()?'<div class="cw-form"><button class="cw-action primary" data-equity-action="xsync">Xetra abrufen</button><label class="cw-action">Dateien importieren<input id="cwXetraFile" type="file" accept=".gz,.json" multiple aria-label="Xetra-Dateien importieren" style="max-width:100%"></label></div>':'<button class="cw-action primary" data-equity-action="xenable">Bedingungen gelesen · Xetra aktivieren</button>')+
-        '<div class="cw-form"><button class="cw-action" data-equity-action="xcatalog">Alle Xetra-Aktien &amp; ETFs laden</button><label class="cw-action">Stammdaten-CSV importieren<input id="cwXetraCatalog" type="file" accept=".csv,text/csv" aria-label="Xetra-Stammdaten importieren" style="max-width:100%"></label></div><p class="cw-note">Bei Browser-Downloadproblemen <a href="'+CWE.xetraCatalogUrl+'" target="_blank" rel="noopener noreferrer">offizielle Stammdaten-CSV herunterladen</a>. Preise aus Xetra-Dateien nur auf diesem Gerät. Kein Indexfeed.</p>';
-      el.innerHTML=xetra+'<div class="cw-equity-source"><div><strong>Schlusskurse · EODHD</strong><small>1 Jahr · 1T / 1W / 1M · '+CWE.budget()+'/20 Abrufe heute auf diesem Gerät</small></div>'+
-        (CWE.enabled()?'<button class="cw-action" data-equity-action="disconnect">Key entfernen</button>':'')+'</div>'+
-        (CWE.enabled()?'<div class="cw-form">'+(tab==='International'?'<select id="cwMarketExchange" aria-label="Internationale Börse">'+Object.entries(CWE.exchanges).filter(([k])=>k!=='US').sort((a,b)=>a[1].localeCompare(b[1],'de')).map(([k,v])=>'<option value="'+esc(k)+'"'+(k===marketExchange?' selected':'')+'>'+esc(v)+' ('+esc(k)+')</option>').join('')+'</select>':'')+'<button class="cw-action" data-equity-action="catalog">'+(tab==='Indizes'?'Indexkatalog':tab==='USA'?'US-Börsenkatalog':tab==='International'?'Börsenkatalog':'Xetra-Katalog')+' laden</button>'+(tab!=='Indizes'?'<button class="cw-action" data-equity-action="remote">Online nach Symbol suchen</button>':'')+'<button class="cw-action" data-equity-action="watchrefresh">Watchlist-Kurse laden (max. 8)</button>'+(isEquity(S.sym)?'<button class="cw-action" data-equity-action="refresh">Aktuellen Kurs laden</button>':'')+'</div>':
-        '<p class="cw-note">Eigener kostenloser API-Key für persönliche Nutzung. Keine Datenweitergabe, keine Echtzeitkurse. <a href="https://eodhd.com/register" target="_blank" rel="noopener noreferrer">Kostenlos registrieren</a>.</p><div class="cw-form"><input id="cwEquityKey" type="password" aria-label="Persönlicher EODHD API-Key" autocomplete="off" placeholder="API-Key"><button class="cw-action primary" data-equity-action="connect">Verbinden</button></div>')+
-        '<p id="cwEquityMessage" class="cw-note" role="status">'+esc(message)+'</p>';
+      el.innerHTML='<div class="cw-equity-source"><div><strong>Xetra · EUR</strong><small>Direkt · mindestens 15 Min verzögert · kein API-Key</small></div></div>'+
+        (CWX.opted()?'<div class="cw-form"><button class="cw-action primary" data-equity-action="xsync">Katalog &amp; Kurse aktualisieren</button></div><details class="cw-data-fallback"><summary>Originaldateien importieren (falls Browser-Abruf blockiert)</summary><div class="cw-form"><label class="cw-action">Handelsdaten<input id="cwXetraFile" type="file" accept=".gz,.json" multiple aria-label="Xetra-Dateien importieren" style="max-width:100%"></label><label class="cw-action">Stammdaten-CSV<input id="cwXetraCatalog" type="file" accept=".csv,text/csv" aria-label="Xetra-Stammdaten importieren" style="max-width:100%"></label></div><p class="cw-note"><a href="'+CWE.xetraCatalogUrl+'" target="_blank" rel="noopener noreferrer">Offizielle Stammdaten herunterladen</a> · <a href="'+CWX.terms+'" target="_blank" rel="noopener noreferrer">Offizielle Handelsdateien</a></p></details>':
+        '<p class="cw-note">Nur privat, nicht kommerziell. <a href="'+CWX.terms+'" target="_blank" rel="noopener noreferrer">Nutzungsbedingungen</a>. Die Kurse werden direkt auf diesem Gerät geladen.</p><button class="cw-action primary" data-equity-action="xenable">Bedingungen gelesen · Kurse laden</button>')+
+        '<p class="cw-note">US- und internationale Aktien über Xetra in Euro. Keine Originalbörsen- oder Indexstände. Historie wächst lokal.</p><p id="cwEquityMessage" class="cw-note" role="status">'+esc(message)+'</p>';
+    }
+    async function directLoad(force=false){
+      if(!active()||!allowStocks||!CWX.opted()||cryptoTab()&&!force)return;
+      if(!force&&autoStarted)return;
+      autoStarted=true;
+      control('Xetra-Stammdaten und Kurse werden geladen …');
+      const button=$('cwEquityControls')?.querySelector('[data-equity-action=xsync]');if(button)button.disabled=true;
+      try{
+        const r=await CWE.syncCatalogueAndQuotes(force);
+        if(active()){control((r.count?r.count+' Wertpapiere · ':'')+r.n+' Dateien übernommen.'+(r.errors.length?' '+r.errors.join(' · '):''));render();}
+        if(CWE.useXetra(S.sym)&&r.n)load();
+      }catch(e){if(active())control(e.message);}
     }
     const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'');
     function priceParts(id){
@@ -523,7 +532,7 @@ const CW = (() => {
       if(!cryptoTab()){
         const rows=CWE.search(tab,query.value);
         results.innerHTML=(['DAX','MDAX','SDAX'].includes(tab)?'<p class="cw-note">Indexmitglieder · Stand 21.12.2026 · '+rows.length+' Treffer</p>':'')+
-          (rows.length?rows.map(equityRow).join(''):'<p class="cw-note">Keine Treffer. Lade einen Börsenkatalog oder suche online nach Name, Kürzel oder ISIN.</p>');
+          (rows.length?rows.map(equityRow).join(''):'<p class="cw-note">Keine Treffer im lokalen Xetra-Katalog. Katalog & Kurse aktualisieren oder nach Name, Kürzel, ISIN oder WKN suchen.</p>');
         return;
       }
       const q=norm(query.value), ids=[...new Set(S.watch.concat(S.sym))];
@@ -533,13 +542,13 @@ const CW = (() => {
       let h='';
       if(tab==='Alle'){
         if(!q){
-          const saved=ids.map(id=>isEquity(id)?CWE.get(id):list.find(x=>x.s===id)).filter(Boolean);
+          const saved=ids.map(id=>isEquity(id)?(CWE.useXetra(id)?CWE.get(id):null):list.find(x=>x.s===id)).filter(Boolean);
           if(saved.length)h='<p class="cw-market-section">Meine Watchlist</p>'+saved.map(m=>m.id?equityRow(m):cryptoRow(m)).join('');
           const more=filtered.filter(x=>!ids.includes(x.s));
           if(more.length)h+='<p class="cw-market-section">Weitere Kryptomärkte</p>'+more.map(cryptoRow).join('');
         }else{
-          const equities=['Aktien','ETFs','Indizes'].flatMap(k=>CWE.search(k,query.value)).slice(0,20);
-          if(equities.length)h='<p class="cw-market-section">Aktien &amp; ETFs / Indizes</p>'+equities.map(equityRow).join('');
+          const equities=['Aktien','ETFs'].flatMap(k=>CWE.search(k,query.value)).slice(0,20);
+          if(equities.length)h='<p class="cw-market-section">Aktien &amp; ETFs · Xetra</p>'+equities.map(equityRow).join('');
           if(filtered.length)h+='<p class="cw-market-section">Kryptomärkte</p>'+filtered.map(cryptoRow).join('');
         }
       }else h=filtered.map(cryptoRow).join('');
@@ -549,27 +558,16 @@ const CW = (() => {
     // Update prices without replacing focused rows or interrupting scrolling.
     const quoteTimer=setInterval(()=>{if(!active()){clearInterval(quoteTimer);return;}updateQuotes();},500);
     query.addEventListener('input',render);query.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();results.querySelector('[data-cw-pick]')?.click();}});
-    $('cwMarketTabs')?.addEventListener('click',e=>{const b=e.target.closest('[data-market-tab]');if(!b)return;tab=b.dataset.marketTab;control();render();if(cryptoTab())loadAll().then(render).catch(()=>{});});
+    $('cwMarketTabs')?.addEventListener('click',e=>{const b=e.target.closest('[data-market-tab]');if(!b)return;tab=b.dataset.marketTab;control();render();if(cryptoTab())loadAll().then(render).catch(()=>{});else directLoad();});
     $('cwEquityControls')?.addEventListener('click',async e=>{
       const b=e.target.closest('[data-equity-action]');if(!b)return;
       try{
         const a=b.dataset.equityAction;
-        if(a==='xenable'){CWX.enable();control('Xetra aktiviert. Abrufen oder Originaldateien importieren.');}
-        else if(a==='xsync'){b.disabled=true;$('cwEquityMessage').textContent='Xetra-Dateien laden …';const n=await CWX.sync(true);await CWE.archiveQuotes();if(active())control(n+' Dateien übernommen.');if(CWE.useXetra(S.sym))load();}
-        else if(a==='connect'){CWE.setKey($('cwEquityKey').value.trim());control('Key für diese Browser-Sitzung gespeichert. Wähle ein Wertpapier.');if(isEquity(S.sym))load();}
-        else if(a==='disconnect'){CWE.clearKey();if(isEquity(S.sym)){disposeMainChart();B=[];head();status('EODHD-Verbindung getrennt.');}control('Verbindung getrennt.');}
-        else {b.disabled=true;const m=$('cwEquityMessage');if(m)m.textContent='Lade Daten …';
-          if(a==='catalog')await CWE.catalog(tab==='Indizes'?'INDX':tab==='USA'?'US':tab==='International'?marketExchange:'XETRA');
-          else if(a==='xcatalog'){if(!CWX.opted())throw Error('Bitte Xetra-Bedingungen zuerst lesen und aktivieren.');const n=await CWE.loadXetraCatalog();await CWE.archiveQuotes();if(active()){control(n+' aktive Xetra-Wertpapiere geladen.');render();}return;}
-          else if(a==='remote'){const n=await CWE.remoteSearch(query.value,tab==='USA'?'US':tab==='International'?marketExchange:'');if(active()){if(!['USA','International','Aktien','ETFs'].includes(tab))tab='Aktien';control(n+' passende Instrumente gefunden.');render();}return;}
-          else if(a==='watchrefresh'){const r=await CWE.refreshWatch();if(active()){control(r.loaded+' Watchlist-Kurse geladen, '+r.failed+' Fehler.'+(r.lastError?' '+r.lastError:''));render();}return;}
-          else if(a==='refresh')await CWE.refresh(S.sym);
-          if(active())control('Daten geladen.');}
-        if(active())render();
+        if(a==='xenable'){CWX.enable();await directLoad(true);}
+        else if(a==='xsync')await directLoad(true);
       }catch(err){if(active())control(err.message);}
     });
     $('cwEquityControls')?.addEventListener('change',async e=>{
-      if(e.target.id==='cwMarketExchange'){marketExchange=e.target.value;return;}
       if(e.target.id==='cwXetraCatalog'){
         try{if(!CWX.opted())throw Error('Bitte Xetra-Bedingungen zuerst lesen und aktivieren.');const f=e.target.files[0];if(!f)return;if(f.size>25000000)throw Error('Xetra: Stammdatendatei zu groß.');const n=CWE.importXetraCatalog(await f.text());await CWE.archiveQuotes();if(active()){control(n+' aktive Xetra-Wertpapiere geladen.');render();}}catch(e){if(active())control(e.message);}return;
       }
@@ -583,12 +581,12 @@ const CW = (() => {
     results.addEventListener('click',e=>{
       const star=e.target.closest('[data-equity-star]');if(star){toggleWatch(star.dataset.equityStar);render();return;}
       const b=e.target.closest('[data-cw-pick]');if(!b)return;const s=b.dataset.cwPick;
-      if(isEquity(s)&&!CWE.canPick(s)){if(cryptoTab()){tab=CWE.get(s)?.group||'Aktien';render();}control(CWE.get(s)?.exchange==='XETRA'?'Xetra aktivieren oder EODHD-Key einrichten.':'Für diese Originalbörse bitte den persönlichen EODHD-Key einrichten.');return;}
+      if(isEquity(s)&&!CWE.canPick(s)){if(cryptoTab()){tab=CWE.get(s)?.group||'Aktien';if(!marketTabs.includes(tab))tab='Aktien';render();}control('Bitte die Xetra-Bedingungen bestätigen.');return;}
       if(kind==='compare'){if(!hasCompare())config.priorScale=S.scale;config.comparisons.push(s);forceScale();save();rebuildCompare();connect();openCompare();}
       else if(kind==='aux'){if(config.syncSymbol){config.syncSymbol=false;}auxChange(index,{sym:s});closeDialog();}
       else {closeDialog();if(s===S.sym&&isEquity(s))load();else pick(s);}
     });
-    control();render();if(cryptoTab())loadAll().then(render).catch(()=>{if(active()&&!ALL)results.insertAdjacentHTML('beforeend','<p class="cw-note">Weitere Symbole momentan nicht erreichbar.</p>');});if(!mobile)query.focus();
+    control();render();if(cryptoTab())loadAll().then(render).catch(()=>{if(active()&&!ALL)results.insertAdjacentHTML('beforeend','<p class="cw-note">Weitere Symbole momentan nicht erreichbar.</p>');});else directLoad();if(!mobile)query.focus();
   }
 
   /* ---------- Hooks in den Hauptchart und die Datenverbindung ---------- */

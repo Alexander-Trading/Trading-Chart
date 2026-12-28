@@ -40,6 +40,8 @@ def run():
                     if blocked[0]:return r.abort()
                     if u.path=='/api/DETR-posttrade':return r.fulfill(json={'CurrentFiles':[first,second,minute]},headers={'Access-Control-Allow-Origin':'*'})
                     return r.fulfill(body=data[u.path.split('/')[-1]],headers={'Access-Control-Allow-Origin':'*','Content-Type':'application/gzip'})
+                if u.hostname=='www.cashmarket.deutsche-boerse.com':
+                    return r.fulfill(body='Market: XETR\nDate Last Update: fixture\nProduct Status;Instrument Status;Instrument;ISIN;WKN;Mnemonic;MIC Code;Instrument Type;Currency\nActive;Active;British American Tobacco;GB0002875804;916018;BMT;XETR;CS;EUR',headers={'Access-Control-Allow-Origin':'*','Content-Type':'text/csv'})
                 assert u.hostname!='eodhd.com'
                 return r.fulfill(json=fixture(r.request.url),headers={'Access-Control-Allow-Origin':'*'})
             page.route('https://**/*',route);page.route_web_socket('wss://**/*',lambda ws:None)
@@ -48,7 +50,6 @@ def run():
             page.locator('#cwSymbolQuery').fill('SAP')
             page.locator('[data-cw-pick='+sym+']').click();assert not calls
             page.locator('[data-equity-action=xenable]').click()
-            page.locator('[data-equity-action=xsync]').click()
             page.wait_for_function("document.querySelector('#cwEquityMessage').textContent.includes('Dateien übernommen')")
             page.locator('[data-cw-pick='+sym+']').click()
             page.wait_for_function(f"S.sym==='{sym}' && B.length===2 && !!chart")
@@ -67,6 +68,9 @@ def run():
             page.wait_for_function(f"S.sym==='{sym}' && B.length===2 && !!chart")
             # Same file replaces rather than adds, minutes do not double count daily.
             page.evaluate("CW.openSearch('main',null,'DAX')")
+            page.locator('[data-equity-action=xsync]').wait_for(state='visible')
+            page.wait_for_function("!document.querySelector('[data-equity-action=xsync]').disabled")
+            page.locator('.cw-data-fallback summary').click()
             page.locator('#cwXetraFile').set_input_files({'name':second,'mimeType':'application/gzip','buffer':data[second]})
             page.wait_for_function("document.querySelector('#cwEquityMessage').textContent.includes('importiert')")
             page.wait_for_function('B.length===2 && !!chart')
