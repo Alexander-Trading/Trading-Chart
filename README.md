@@ -233,3 +233,9 @@ und direktem Rücksprung zum Chart. Eigene Chartfarben und Hellmodus bleiben.
 - Symbolkacheln, Name, vorhandener Kurs, absolute und prozentuale Veränderung sowie Quelle. Tagesreferenzen werden begrenzt geladen; fehlende Werte bleiben „–“. Keine neuen Datenprovider und keine erfundenen Indexkurse; Xetra-/EODHD-Verbindung weiterhin separat.
 - Chart-Kopfzeile, dezente Achsenränder und untere Chartwerk-Leiste platzsparend gestaltet. Keine Änderung an gespeicherten Zeichnungen, Indikatoren, Preisformaten oder Zeitintervallen. Desktop-Chartlayout bleibt unverändert.
 - Stabilitätskorrektur für schnelle Layoutwechsel: nach dem Entfernen eines Lightweight-Charts-Widgets dürfen keine bereits eingereihten Canvas-Paints mehr ausgeführt werden. Lokaler, dokumentierter Patch an v5.2.1.
+
+## Mobil: Chartwerk Flow (2026-12-28.4)
+
+- Eigene mobile Chartoberfläche mit deutlich sichtbar umgestaltetem Markt-/Intervallblock und separatem Werkzeugblock in Mineralglas-Optik. Die Marktidentität sitzt im unteren Deck, oben stehen der aktuelle Kurs und die ausgewählte Vergleichsänderung. Die redundante Symbol-/Intervallbeschriftung in der Chart-Legende ist bei Einzelcharts mobil verborgen; Kursquelle und Crosshair-OHLC bleiben sichtbar. Kein Kopieren einer fremden App-Oberfläche.
+- Vollflächige Marktsuche mit größeren runden Symbolen, klareren zweizeiligen Kurszeilen, Quellen im Untertitel und eigener Kategorienleiste. Die Favoritensterne im allgemeinen/Krypto-Finder lassen sich über „Merken“ einblenden; Aktienkategorien behalten die direkten Sterne. Keine Änderung der Börsendatenquellen.
+- Wiedererkennbare schwarze Dialoge und Zeichen-/Indikator-Werkzeuge, sichere Touchflächen und Glasmaterial auch bei Hellmodus. Desktop-Chartlayout, vorhandene Speicherformate, Chartbibliothek und Zeichenobjekte unverändert.
