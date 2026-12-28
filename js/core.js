@@ -1,6 +1,6 @@
 /* Chartwerk – Kern: Zustand, Daten, Chart, Indikatoren, Legende. Kurse: Binance öffentliche Marktdaten. Charts: TradingView Lightweight Charts (Apache 2.0). */
 const LC = window.LightweightCharts;
-const VERSION = '2026-12-28.2';
+const VERSION = '2026-12-28.3';
 const isEquity = s => typeof s === 'string' && /^(XETRA[A-Z]{2}[A-Z0-9]{10}|INDEX(?:DAX|MDAX|SDAX))$/.test(s);
 const API = ['https://data-api.binance.vision', 'https://api.binance.com'];
 const WSS = ['wss://data-stream.binance.vision', 'wss://stream.binance.com:9443'];
@@ -247,8 +247,8 @@ function build() {
       panes: { separatorColor: line, separatorHoverColor: tc('--accT'), enableResize: true }, attributionLogo: true },
     grid: { vertLines: { color: grid, visible: S.cfg.grid && S.cfg.gridVert !== false }, horzLines: { color: grid, visible: S.cfg.grid && S.cfg.gridHorz !== false } },
     crosshair: { mode: S.cfg.cross, vertLine: { color: tc('--dim'), labelBackgroundColor: tc('--raise') }, horzLine: { color: tc('--dim'), labelBackgroundColor: tc('--raise') } },
-    rightPriceScale: { borderColor: line, mode: scaleMode(), scaleMargins: { top: 0.08, bottom: volOn ? 0.18 : 0.08 } },
-    timeScale: { borderColor: line, timeVisible: intraday(), secondsVisible: false, rightOffset: +S.cfg.rightOffset || 0, minBarSpacing: 0.5 },
+    rightPriceScale: { borderColor: line, borderVisible: !matchMedia('(max-width:899px)').matches, mode: scaleMode(), scaleMargins: { top: 0.08, bottom: volOn ? 0.18 : 0.08 } },
+    timeScale: { borderColor: line, borderVisible: !matchMedia('(max-width:899px)').matches, timeVisible: intraday(), secondsVisible: false, rightOffset: +S.cfg.rightOffset || 0, minBarSpacing: 0.5 },
     localization: { locale: 'de-DE', dateFormat: 'dd MMM \'yy' },
     handleScale: { axisPressedMouseMove: { time: true, price: true } }
   });
@@ -646,6 +646,7 @@ function head() {
   const c = isEquity(S.sym) ? t?.c ?? null : last ? last.close : t ? t.c : null;
   $('symPx').textContent = c == null ? '–' : fmt(c);
   $('cwMobileSymbolText').textContent = isEquity(S.sym)?CWE.display(S.sym):base + '/' + q;
+  const dockLogo=$('cwDockLogo');dockLogo.textContent=coinGlyph(base,'logo');dockLogo.style.background=coinColor(base);
   $('cwWatchCurrent').textContent = isEquity(S.sym)?CWE.display(S.sym):base + '/' + q;
   const quote = t?.c ?? c;
   $('cwWatchCurrentPrice').textContent = quote == null ? '–' : fmt(quote, META[S.sym]?.d ?? guessDec(quote));

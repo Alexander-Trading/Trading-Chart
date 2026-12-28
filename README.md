@@ -226,3 +226,9 @@ und direktem Rücksprung zum Chart. Eigene Chartfarben und Hellmodus bleiben.
 - Lokales IndexedDB-Archiv pro Browserprofil; gleiche Datei ersetzt bestehende, Tagesdatei ersetzt Minutenstichproben desselben Tages. XETR / EUR / ISIN, tatsächliche Trades, UTC-Zeit und Berliner Handelstag. Fehlende Daten werden nicht ergänzt; Teilkurse sind unvollständig, Tagesvergleich nur mit vorhandener konsolidierter Referenz. Rohdaten ohne Split-/Dividendenanpassung und keine Garantie für amtlichen Schlusskurs, lückenlose Handelsabdeckung oder nachträgliche Trade-Korrekturen. 1T/1W/1M.
 - Anbieter hält Dateien nur bis zum folgenden Geschäftstag vor. Keine historische Rückfüllung über Jahre, kein Sammeln bei geschlossener App, keine geräteübergreifende Synchronisierung; Browserdaten löschen entfernt das Archiv. Kein Datenmaterial in GitHub.
 - Dateiliste und Schema anhand der veröffentlichten Dokumentation https://signal-lab.qdt.ai/datasets/deutsche-boerse-mifid-delayed; echter Browser-CORS-/Downloadpfad nicht live verifiziert. Browser-Tests verwenden ausschließlich synthetische Testdateien (keine echten Börsendaten).
+
+## Mobil: Market Explorer (2026-12-28.3)
+
+- Vollflächige mobile Symbolsuche mit leichtem Suchfeld, festem Kategorienband und eigenständig scrollender Liste. Standard „Alle“ zeigt zunächst die persönliche Watchlist, danach weitere Kryptomärkte. Suche nach Namen, Symbol, ISIN oder WKN; Kategorie- und Favoritenaktionen bleiben verfügbar.
+- Symbolkacheln, Name, vorhandener Kurs, absolute und prozentuale Veränderung sowie Quelle. Tagesreferenzen werden begrenzt geladen; fehlende Werte bleiben „–“. Keine neuen Datenprovider und keine erfundenen Indexkurse; Xetra-/EODHD-Verbindung weiterhin separat.
+- Chart-Kopfzeile, dezente Achsenränder und untere Chartwerk-Leiste platzsparend gestaltet. Keine Änderung an gespeicherten Zeichnungen, Indikatoren, Preisformaten oder Zeitintervallen. Desktop-Chartlayout bleibt unverändert.

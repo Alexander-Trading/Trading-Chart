@@ -82,6 +82,31 @@ def run():
                 if os.environ.get('CW_SCREENSHOTS'):
                     page.screenshot(path=str(ROOT/f"mobile-watchlist-black-{engine.name}-{width}.png"))
                 page.locator('#cwWatchReturn').click()
+                page.locator('#cwMobileSymbol').click()
+                assert page.locator('[data-market-tab=Alle]').get_attribute('aria-pressed')=='true'
+                assert page.locator('#cwSymbolQuery').evaluate("e=>document.activeElement!==e")
+                page.wait_for_function("document.querySelector('#cwSymbolResults [data-cw-pick=BTCUSDT] [data-cw-market-change]')?.textContent.includes('1,60')")
+                btc=page.locator('#cwSymbolResults [data-cw-pick=BTCUSDT]')
+                assert 'Bitcoin' in btc.inner_text()
+                assert '63.000' in btc.locator('[data-cw-market-price]').inner_text()
+                assert page.locator('#cwSymbolResults [data-cw-pick]').first.get_attribute('data-cw-pick')==page.evaluate('S.watch[0]')
+                assert page.locator('#cwDialog .cw-sheet').evaluate('e=>e.getBoundingClientRect().height>innerHeight*.9')
+                assert page.locator('#cwSymbolResults').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+                assert page.locator('#cwSymbolResults .dot').first.evaluate('e=>{const r=e.getBoundingClientRect();return r.width===r.height&&parseFloat(getComputedStyle(e).borderRadius)>4}')
+                if os.environ.get('CW_SCREENSHOTS'):
+                    page.screenshot(path=str(ROOT/f"mobile-market-explorer-{engine.name}-{width}.png"))
+                page.locator('#cwSymbolQuery').fill('Ethereum')
+                assert page.locator('#cwSymbolResults [data-cw-pick=ETHUSDT]').is_visible()
+                assert page.locator('#cwSymbolResults [data-cw-pick=BTCUSDT]').count()==0
+                page.locator('#cwSymbolQuery').fill('SAP')
+                assert page.locator('#cwSymbolResults [data-cw-pick=XETRADE0007164600]').is_visible()
+                assert page.locator('#cwSymbolResults [data-cw-pick=XETRADE0007164600] [data-cw-market-price]').inner_text()=='–'
+                page.locator('#cwSymbolResults [data-cw-pick=XETRADE0007164600]').click()
+                assert page.locator('[data-market-tab=DAX]').get_attribute('aria-pressed')=='true'
+                assert page.locator('#cwEquityControls').is_visible()
+                page.locator('#cwDialogClose').click()
+                assert page.evaluate("S.sym==='BTCUSDT' && !!chart && !chart.options().rightPriceScale.borderVisible")
+
 
             # Existing drawings (including old explicit axis=true) remain intact,
             # but no prices from drawings appear on the right scale by default.
