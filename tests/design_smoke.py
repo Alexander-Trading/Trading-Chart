@@ -41,10 +41,10 @@ def run():
                     assert page.locator('#chartStage').evaluate('e=>Math.abs(e.getBoundingClientRect().top-12)<1 && e.getBoundingClientRect().height>innerHeight*.85')
                     assert page.locator('#top').evaluate('e=>Math.abs(e.getBoundingClientRect().top-12)<1')
                     assert page.locator('#tabs').evaluate('e=>e.getBoundingClientRect().bottom<=innerHeight+1')
-                    # Old translucent shell retains the prior protection until reinstalled.
+                    # Old translucent shell uses a smaller safety gap.
                     page.evaluate("""()=>{const r=document.documentElement;r.classList.add('sa');r.style.setProperty('--st','62px');r.style.setProperty('--appH',innerHeight+'px')}""")
-                    assert page.locator('#chartStage').evaluate('e=>Math.abs(e.getBoundingClientRect().top-90)<1')
-                    assert page.locator('#top').evaluate('e=>Math.abs(e.getBoundingClientRect().top-90)<1')
+                    assert page.locator('#chartStage').evaluate('e=>Math.abs(e.getBoundingClientRect().top-72)<1')
+                    assert page.locator('#top').evaluate('e=>Math.abs(e.getBoundingClientRect().top-72)<1')
                     assert page.locator('#legend').evaluate("e=>e.getBoundingClientRect().top>=document.querySelector('#top').getBoundingClientRect().bottom")
                     assert page.locator('#chartStage').evaluate('e=>e.getBoundingClientRect().height>innerHeight*.75')
                     page.evaluate("""()=>{const r=document.documentElement;r.classList.remove('sa');r.style.removeProperty('--st');r.style.removeProperty('--appH')}""")
@@ -211,6 +211,23 @@ def run():
                 assert page.locator('#top').evaluate('e=>Math.abs(e.getBoundingClientRect().top-12)<1')
                 assert page.locator('#tabs').evaluate('e=>e.getBoundingClientRect().bottom<=innerHeight+1')
                 assert page.locator('#iosEdge').evaluate("e=>getComputedStyle(e).backgroundColor===tc('--bg')")
+                # Reproduce the user's 402×874 physical display: legacy PWA
+                # reports 812px innerHeight, despite rendering into all 874px.
+                legacy=browser.new_page(viewport={'width':402,'height':874},has_touch=True,is_mobile=True)
+                legacy.on('pageerror',lambda e: errors.append(str(e)))
+                legacy.route('https://**/*',lambda r:r.fulfill(json=fixture(r.request.url),headers={'Access-Control-Allow-Origin':'*'}))
+                legacy.route_web_socket('wss://**/*',lambda ws:None)
+                legacy.add_init_script("""Object.defineProperty(navigator,'standalone',{value:true});Object.defineProperty(navigator,'userAgent',{value:'iPhone'});Object.defineProperty(screen,'height',{value:874});Object.defineProperty(screen,'width',{value:402});Object.defineProperty(window,'innerHeight',{value:812,configurable:true});document.addEventListener('DOMContentLoaded',()=>{document.documentElement.style.setProperty('--st','62px');document.documentElement.style.setProperty('--sb','34px')},{once:true});""")
+                legacy.goto(url);legacy.wait_for_function('!!chart && B.length')
+                assert legacy.evaluate("document.documentElement.classList.contains('sa-legacy') && parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--appH'))===874")
+                assert legacy.locator('#chartStage').evaluate('e=>Math.abs(e.getBoundingClientRect().top-72)<1')
+                assert legacy.locator('#top').evaluate('e=>Math.abs(e.getBoundingClientRect().top-72)<1')
+                assert legacy.locator('#app').evaluate('e=>Math.abs(e.getBoundingClientRect().bottom-874)<1')
+                assert legacy.locator('#tabs').evaluate('e=>Math.abs(e.getBoundingClientRect().bottom-840)<1')
+                # Keyboard-sized viewport reduction must not stretch to full screen.
+                legacy.evaluate("Object.defineProperty(window,'innerHeight',{value:500,configurable:true});dispatchEvent(new Event('resize'))")
+                assert legacy.evaluate("!document.documentElement.classList.contains('sa-legacy') && parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--appH'))===500")
+                legacy.close()
             page.close()
             browser.close()
         assert not errors,errors
