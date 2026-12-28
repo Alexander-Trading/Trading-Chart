@@ -28,6 +28,9 @@ jobs:
         env:
           CW_WEBKIT: '1'
           CW_SCREENSHOTS: '1'
+      - run: python tests/xetra_smoke.py
+        env:
+          CW_WEBKIT: '1'
       - run: python tests/equities_smoke.py
         env:
           CW_WEBKIT: '1'

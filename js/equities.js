@@ -32,7 +32,9 @@ const CWE = (() => {
   const display=id=>get(id)?.exchange==='INDX'?get(id).name:label(id)+' · EUR';
   const displayName=id=>get(id)?.name||id;
   const unit=id=>get(id)?.currency||'EUR';
-  const source=id=>get(id)?.exchange==='INDX'?'EODHD · Index · Tagesschluss':'EODHD · Xetra · Tagesschluss';
+  const useXetra=id=>get(id)?.exchange==='XETRA'&&!enabled();
+  const canPick=id=>enabled()||useXetra(id)&&CWX.opted();
+  const source=id=>useXetra(id)?'Xetra · verzögert'+(quotes.get(id)?.partial?' · Teilkurse':''):get(id)?.exchange==='INDX'?'EODHD · Index · Tagesschluss':'EODHD · Xetra · Tagesschluss';
   let token='';try{token=sessionStorage.getItem('cw.equity.key')||''}catch{}
   let keyEpoch=0;
   const enabled=()=>!!token;
@@ -116,7 +118,7 @@ const CWE = (() => {
   function quote(id,rows){
     const last=rows.at(-1),prev=rows.at(-2);
     if(!last)return;
-    const q={c:last.close,o:last.open,h:last.high,l:last.low,v:last.missingVolume?null:last.volume,q:null,base:prev?.close??null,date:date(last.t0)};
+    const q={c:last.close,o:last.open,h:last.high,l:last.low,v:last.missingVolume?null:last.volume,q:null,base:prev&&!prev.partial?prev.close:null,date:date(last.t0)+(last.last? ' · '+new Date(last.last).toLocaleTimeString('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit'})+' MEZ/MESZ':'')+(last.partial?' · unvollständig':''),partial:!!last.partial};
     quotes.set(id,q);PX[id]=q;listDirty=true;detailsDirty=true;
   }
   async function daily(id,force=false){
@@ -133,9 +135,24 @@ const CWE = (() => {
     })().finally(()=>pending.delete(id));
     pending.set(id,task);return task;
   }
-  async function bars(id,tf,endTime){if(endTime!=null)return [];return aggregate(await daily(id),tf);}
+  async function xetraRows(id,force=false){
+    if(!CWX.opted())throw Error('Xetra in der Symbolsuche aktivieren.');
+    let error;try{await CWX.sync(force);}catch(e){error=e;}
+    const rows=await CWX.history(get(id).isin);
+    if(!rows.length)throw error||Error('Noch keine Xetra-Daten für dieses Symbol. Offizielle Datei in der Symbolsuche importieren.');
+    quote(id,rows);if(error&&force)toast('Xetra · lokales Archiv',error.message);
+    return rows;
+  }
+  async function archiveQuotes(){
+    if(!CWX.opted()||enabled())return;
+    for(const id of new Set(S.watch.concat(S.sym).filter(useXetra))){
+      const rows=await CWX.history(get(id).isin);if(rows.length)quote(id,rows);
+    }
+    renderList();head();
+  }
+  async function bars(id,tf,endTime){if(endTime!=null)return [];return aggregate(await (useXetra(id)?xetraRows(id):daily(id)),tf);}
   const change=(id,price)=>{const b=quotes.get(id)?.base;return Number.isFinite(price)&&Number.isFinite(b)&&b>0?{delta:price-b,pct:(price/b-1)*100}:{delta:null,pct:null};};
   const dateFor=id=>quotes.get(id)?.date||'';
-  async function refresh(id){await daily(id,true);if(S.sym===id)await load();else renderList();}
-  return {tabs,get,label,display,displayName,unit,source,enabled,setKey,clearKey,budget,catalog,search,validate,aggregate,allowed,safeTf,bars,change,dateFor,refresh};
+  async function refresh(id){await (useXetra(id)?xetraRows(id,true):daily(id,true));if(S.sym===id)await load();else renderList();}
+  return {tabs,get,label,display,displayName,unit,source,enabled,canPick,useXetra,archiveQuotes,setKey,clearKey,budget,catalog,search,validate,aggregate,allowed,safeTf,bars,change,dateFor,refresh};
 })();
