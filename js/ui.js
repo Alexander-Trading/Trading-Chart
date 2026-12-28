@@ -185,7 +185,7 @@ setInterval(() => {
   if (detailsDirty) renderDetails();
 }, 1200);
 function pick(s) {
-  if(isEquity(s)&&!CWE.enabled()){CW.openSearch('main',null,CWE.get(s)?.group||'Aktien');return;}
+  if(isEquity(s)&&!CWE.canPick(s)){CW.openSearch('main',null,CWE.get(s)?.group||'Aktien');return;}
   closeSide();
   if (s === S.sym) return;
   if(isEquity(s)||isEquity(S.sym))disposeMainChart();
@@ -567,5 +567,11 @@ $('chart').addEventListener('dblclick', e => { if (chart && panePos(e) && !tool)
 /* ---------- Start ---------- */
 $('ver').textContent = 'Chartwerk · Version ' + VERSION + ' · ' + Object.keys(CAT).length + ' Indikatoren';
 applyTheme(); renderBar(); renderTools(); undoState(); clock(); CW.init(); head(); syncTabs();
-load(); loadWatchPx(); renderList(); renderDetails();
+load(); loadWatchPx(); renderList(); renderDetails(); CWE.archiveQuotes().catch(()=>{});
+async function updateXetraArchive(){
+  if(document.hidden||!CWX.opted()||CWE.enabled())return;
+  try{const n=await CWX.sync();if(n){await CWE.archiveQuotes();if(CWE.useXetra(S.sym))load();}}catch{} // keep last stored quotes, explicit refresh reports errors
+}
+setInterval(updateXetraArchive,15*60e3);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateXetraArchive();});
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

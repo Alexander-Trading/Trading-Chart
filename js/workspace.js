@@ -471,7 +471,10 @@ const CW = (() => {
       document.querySelectorAll('[data-market-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.marketTab===tab)));
       const el=$('cwEquityControls');el.hidden=tab==='Krypto';
       if(el.hidden)return;
-      el.innerHTML='<div class="cw-equity-source"><div><strong>Schlusskurse · EODHD</strong><small>1 Jahr · 1T / 1W / 1M · '+CWE.budget()+'/20 Abrufe heute auf diesem Gerät</small></div>'+
+      const xetra=tab==='Indizes'?'':'<div class="cw-equity-source"><div><strong>Xetra · ohne API-Key</strong><small>Mind. 15 Min verzögert · lokale Historie</small></div></div><p class="cw-note">Privat, nicht kommerziell. <a href="'+CWX.terms+'" target="_blank" rel="noopener noreferrer">Nutzungsbedingungen &amp; Originaldateien</a>. Tagesdateien bilden das Archiv; Minutenstichproben sind unvollständig.</p>'+
+        (CWX.opted()?'<div class="cw-form"><button class="cw-action primary" data-equity-action="xsync">Xetra abrufen</button><label class="cw-action">Dateien importieren<input id="cwXetraFile" type="file" accept=".gz,.json" multiple aria-label="Xetra-Dateien importieren" style="max-width:100%"></label></div>':'<button class="cw-action primary" data-equity-action="xenable">Bedingungen gelesen · Xetra aktivieren</button>')+
+        '<p class="cw-note">Nur auf diesem Gerät. Bei Browser-Downloadproblemen Originaldatei importieren. Kein Indexfeed.</p>';
+      el.innerHTML=xetra+'<div class="cw-equity-source"><div><strong>Schlusskurse · EODHD</strong><small>1 Jahr · 1T / 1W / 1M · '+CWE.budget()+'/20 Abrufe heute auf diesem Gerät</small></div>'+
         (CWE.enabled()?'<button class="cw-action" data-equity-action="disconnect">Key entfernen</button>':'')+'</div>'+
         (CWE.enabled()?'<div class="cw-form"><button class="cw-action" data-equity-action="catalog">Weitere '+(tab==='Indizes'?'Indizes':'Xetra-Symbole')+' laden</button>'+(isEquity(S.sym)?'<button class="cw-action" data-equity-action="refresh">Aktuellen Kurs laden</button>':'')+'</div>':
         '<p class="cw-note">Eigener kostenloser API-Key für persönliche Nutzung. Keine Datenweitergabe, keine Echtzeitkurse. <a href="https://eodhd.com/register" target="_blank" rel="noopener noreferrer">Kostenlos registrieren</a>.</p><div class="cw-form"><input id="cwEquityKey" type="password" aria-label="Persönlicher EODHD API-Key" autocomplete="off" placeholder="API-Key"><button class="cw-action primary" data-equity-action="connect">Verbinden</button></div>')+
@@ -496,7 +499,9 @@ const CW = (() => {
       const b=e.target.closest('[data-equity-action]');if(!b)return;
       try{
         const a=b.dataset.equityAction;
-        if(a==='connect'){CWE.setKey($('cwEquityKey').value.trim());control('Key für diese Browser-Sitzung gespeichert. Wähle ein Wertpapier.');if(isEquity(S.sym))load();}
+        if(a==='xenable'){CWX.enable();control('Xetra aktiviert. Abrufen oder Originaldateien importieren.');}
+        else if(a==='xsync'){b.disabled=true;$('cwEquityMessage').textContent='Xetra-Dateien laden …';const n=await CWX.sync(true);await CWE.archiveQuotes();if(active())control(n+' Dateien übernommen.');if(CWE.useXetra(S.sym))load();}
+        else if(a==='connect'){CWE.setKey($('cwEquityKey').value.trim());control('Key für diese Browser-Sitzung gespeichert. Wähle ein Wertpapier.');if(isEquity(S.sym))load();}
         else if(a==='disconnect'){CWE.clearKey();if(isEquity(S.sym)){disposeMainChart();B=[];head();status('EODHD-Verbindung getrennt.');}control('Verbindung getrennt.');}
         else {b.disabled=true;const m=$('cwEquityMessage');if(m)m.textContent='Lade Daten …';
           if(a==='catalog')await CWE.catalog(tab==='Indizes'?'INDX':'XETRA');
@@ -505,10 +510,18 @@ const CW = (() => {
         if(active())render();
       }catch(err){if(active())control(err.message);}
     });
+    $('cwEquityControls')?.addEventListener('change',async e=>{
+      if(e.target.id!=='cwXetraFile')return;
+      try{const files=[...e.target.files];if(!files.length)return;
+        $('cwEquityMessage').textContent='Importiere Xetra-Dateien …';
+        const n=await CWX.importFiles(files);await CWE.archiveQuotes();if(active()){control(n+' Handelsdatensätze importiert.');render();}
+        if(CWE.useXetra(S.sym))load();
+      }catch(err){if(active())control(err.message);}
+    });
     results.addEventListener('click',e=>{
       const star=e.target.closest('[data-equity-star]');if(star){toggleWatch(star.dataset.equityStar);render();return;}
       const b=e.target.closest('[data-cw-pick]');if(!b)return;const s=b.dataset.cwPick;
-      if(isEquity(s)&&!CWE.enabled()){control('Bitte zuerst den persönlichen API-Key einrichten.');return;}
+      if(isEquity(s)&&!CWE.canPick(s)){control('Xetra aktivieren oder für Indizes den persönlichen API-Key einrichten.');return;}
       if(kind==='compare'){if(!hasCompare())config.priorScale=S.scale;config.comparisons.push(s);forceScale();save();rebuildCompare();connect();openCompare();}
       else if(kind==='aux'){if(config.syncSymbol){config.syncSymbol=false;}auxChange(index,{sym:s});closeDialog();}
       else {closeDialog();if(s===S.sym&&isEquity(s))load();else pick(s);}
