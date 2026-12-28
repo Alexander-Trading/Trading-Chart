@@ -95,6 +95,9 @@ def run():
             page.locator('[data-cw-pick=INDEXDAX]').click()
             page.wait_for_function("S.sym==='INDEXDAX' && B.length>0 && !!chart")
             assert 'Index' in page.locator('#chartSource').inner_text()
+            # Preserve the selected interval on symbol switch; use daily for daily-candle assertions.
+            page.evaluate("setTf('1d')")
+            page.wait_for_function("S.tf==='1d' && B.length===24 && !!chart")
             # Same company across NYSE, London, Xetra: keep prices, units and drawings distinct.
             page.evaluate("CW.openSearch('main',null,'USA')")
             page.locator('#cwSymbolQuery').fill('British American Tobacco')
