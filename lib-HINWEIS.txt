@@ -1,0 +1,5 @@
+Lightweight Charts v5.2.1 (Apache 2.0) hierher legen: https://unpkg.com/lightweight-charts@5.2.1/dist/lightweight-charts.standalone.production.js
+Lokaler Chartwerk-Patch 2026-12-28.3: ChartWidget markiert sich vor der
+Destruktion als disposed; ignoriert danach Invalidierungen und bereits
+eingereihte Canvas-RAF-Callbacks. Verhindert „Object is disposed“ bei schnellen
+Layoutwechseln. Sonstige Inhalte und Lizenzhinweise unverändert.
