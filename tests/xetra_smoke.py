@@ -23,8 +23,8 @@ def run():
     first,second=[f'DETR-posttrade-daily-{d}.json.gz' for d in days]
     minute=f'DETR-posttrade-{days[1]}T10_00.json.gz'
     def pack(rows):return gzip.compress(('\n'.join(map(json.dumps,rows))).encode())
-    data={first:pack([trade(days[0],'10',100),trade(days[0],'15',105)]),
-          second:pack([trade(days[1],'15',110),trade(days[1],'09',104),trade(days[1],'11',112),dict(trade(days[1],'12',1),venueOfExecution='XFRA'),dict(trade(days[1],'12',1),priceCurrency='USD')]),
+    data={first:pack([trade(days[0],'10',100),trade(days[0],'15',105),dict(trade(days[0],'15',50),instrumentIdentificationCode='GB0002875804')]),
+          second:pack([trade(days[1],'15',110),trade(days[1],'09',104),trade(days[1],'11',112),dict(trade(days[1],'12',1),venueOfExecution='XFRA'),dict(trade(days[1],'12',1),priceCurrency='USD'),dict(trade(days[1],'15',51),instrumentIdentificationCode='GB0002875804')]),
           minute:pack([trade(days[1],'10',999)])}
     with sync_playwright() as pw:
         engines=[pw.chromium.launch(executable_path=os.environ.get('CHROMIUM'),args=['--no-sandbox'])]
@@ -55,6 +55,16 @@ def run():
             assert page.evaluate('B.map(x=>[x.open,x.high,x.low,x.close,x.volume])')==[[100,105,100,105,20],[104,112,104,110,30]]
             assert page.evaluate('marketChange(S.sym).delta')==5
             assert 'Xetra' in page.locator('#chartSource').inner_text()
+            # Keyless foreign Xetra listing is priced from the same local official archive.
+            page.evaluate("CW.openSearch('main',null,'International')")
+            page.locator('#cwSymbolQuery').fill('British American Tobacco')
+            assert page.locator('[data-cw-pick=XETRAGB0002875804] [data-cw-market-price]').inner_text()=='51,00'
+            page.locator('[data-cw-pick=XETRAGB0002875804]').click()
+            page.wait_for_function("S.sym==='XETRAGB0002875804' && B.length===2 && !!chart")
+            assert page.evaluate("CWE.unit(S.sym)==='EUR' && B[1].close===51 && marketChange(S.sym).delta===1")
+            page.evaluate("CW.openSearch('main',null,'DAX')")
+            page.locator('[data-cw-pick='+sym+']').click()
+            page.wait_for_function(f"S.sym==='{sym}' && B.length===2 && !!chart")
             # Same file replaces rather than adds, minutes do not double count daily.
             page.evaluate("CW.openSearch('main',null,'DAX')")
             page.locator('#cwXetraFile').set_input_files({'name':second,'mimeType':'application/gzip','buffer':data[second]})

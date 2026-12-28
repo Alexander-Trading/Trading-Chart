@@ -138,13 +138,13 @@ function sideVisible() { return CW.sideVisible(); }
 function renderList() {
   listDirty = false;
   const q = $('q').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''), f = S.filter;
-  $('quotes').innerHTML = [...FILTERS,'Aktien','ETFs','Indizes'].map(x => `<button class="chip" data-f="${x}" aria-pressed="${x === f}">${x}</button>`).join('');
+  $('quotes').innerHTML = [...FILTERS,'Aktien','USA','International','ETFs','Indizes'].map(x => `<button class="chip" data-f="${x}" aria-pressed="${x === f}">${x}</button>`).join('');
   $('side').classList.toggle('cw-watch-searching', !!q);
   const okQ = t => f === 'Alle' || t.q === f;
   let h = '';
-  if(['Aktien','ETFs','Indizes'].includes(f)){
+  if(['Aktien','USA','International','ETFs','Indizes'].includes(f)){
     const stocks=CWE.search(f,q);
-    h='<div class="sec">Xetra · Schlusskurse</div>'+stocks.map(m=>row(m.id)).join('')+'<button class="cw-action" data-cmd="equities">Weitere Wertpapiere suchen / Kursquelle</button>';
+    h='<div class="sec">Aktien · verfügbare Kurse</div>'+stocks.map(m=>row(m.id)).join('')+'<button class="cw-action" data-cmd="equities">Weitere Wertpapiere suchen / Kursquelle</button>';
   } else if (q) {
     const stockResults=['Aktien','ETFs','Indizes'].flatMap(k=>CWE.search(k,q)).slice(0,20);
     const stockHtml=stockResults.length?'<div class="sec">Aktien & ETFs · EOD</div>'+stockResults.map(m=>row(m.id)).join(''):'';
@@ -189,13 +189,13 @@ function pick(s) {
   closeSide();
   if (s === S.sym) return;
   if(isEquity(s)||isEquity(S.sym))disposeMainChart();
-  S.sym = s; if(isEquity(s))S.tf=CWE.safeTf(S.tf);store.set('tf',S.tf);store.set('sym', s);renderBar();
+  S.sym = s; if(isEquity(s)){CWE.remember(s);S.tf=CWE.safeTf(S.tf);}store.set('tf',S.tf);store.set('sym', s);renderBar();
   load(); listDirty = true; detailsDirty = true; renderList(); loadWatchPx();
 }
 function toggleWatch(s) {
   const i = S.watch.indexOf(s);
   if (i >= 0) S.watch.splice(i, 1); else S.watch.push(s);
-  store.set('watch', S.watch); CW.watchChanged(); head(); renderList(); loadWatchPx(); connect();
+  if(isEquity(s)&&S.watch.includes(s))CWE.remember(s);store.set('watch', S.watch); CW.watchChanged(); head(); renderList(); loadWatchPx(); connect();
 }
 function openSide(prefill) { CW.showWatch(); $('side').classList.add('open'); if (prefill != null) $('q').value = prefill; renderList(); head(); if (prefill != null) $('q').focus(); }
 function closeSide() { $('side').classList.remove('open'); $('q').value = ''; $('q').blur(); renderList(); }

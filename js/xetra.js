@@ -96,6 +96,11 @@ const CWX = (() => {
     return out;
   }
   async function history(isin){return combine(await all(),isin);}
+  async function histories(isins){
+    const files=await all(), available=new Set();
+    for(const f of files)for(const isin of Object.keys(f.bars))available.add(isin);
+    return new Map(isins.filter(isin=>available.has(isin)).map(isin=>[isin,combine(files,isin).slice(-2)]));
+  }
   async function fetchFile(name){
     const r=await fetch(API+'download/'+encodeURIComponent(name),{credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(60000)});
     if(!r.ok)throw Error('Xetra: Download HTTP '+r.status);
@@ -123,5 +128,5 @@ const CWX = (() => {
     return busy;
   }
   async function importFiles(files){let count=0;for(const f of files)count+=await ingest(f.name,f);return count;}
-  return {terms,opted,enable,history,sync,importFiles,parse,combine};
+  return {terms,opted,enable,history,histories,sync,importFiles,parse,combine};
 })();
