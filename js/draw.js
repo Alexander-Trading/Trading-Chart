@@ -589,7 +589,7 @@ function dateText(t) {
   return intraday() ? `${ds} ${p2(d.getHours())}:${p2(d.getMinutes())}` : ds;
 }
 function lineCountdown() {
-  if (!B.length) return '';
+  if (isEquity(S.sym)||!B.length) return '';
   const end = B[B.length - 1].t0 + tfMs(), ms = end - Date.now(); if (ms <= 0 || ms > 40 * 864e5) return '';
   const s = Math.floor(ms / 1000), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60, p2 = n => String(n).padStart(2, '0');
   return d ? `${d}T ${h}h` : h ? `${p2(h)}:${p2(m)}:${p2(ss)}` : `${p2(m)}:${p2(ss)}`;

@@ -1,6 +1,7 @@
 /* Chartwerk – Kern: Zustand, Daten, Chart, Indikatoren, Legende. Kurse: Binance öffentliche Marktdaten. Charts: TradingView Lightweight Charts (Apache 2.0). */
 const LC = window.LightweightCharts;
-const VERSION = '2026-12-25.6';
+const VERSION = '2026-12-28.1';
+const isEquity = s => typeof s === 'string' && /^(XETRA[A-Z]{2}[A-Z0-9]{10}|INDEX(?:DAX|MDAX|SDAX))$/.test(s);
 const API = ['https://data-api.binance.vision', 'https://api.binance.com'];
 const WSS = ['wss://data-stream.binance.vision', 'wss://stream.binance.com:9443'];
 // [Binance-Intervall, Kurzname, Langname, Gruppe, Dauer in ms]
@@ -115,6 +116,7 @@ function fmtBy(kind, v) { return kind === 'pct3' ? fmt(v, 3) : kind === 'pct' ? 
 function guessDec(p) { return p >= 10 ? 2 : p >= 1 ? 4 : p >= 0.01 ? 5 : p >= 0.0001 ? 7 : 8; }
 const META = store.get('meta', {});
 function split(sym) {
+  if(isEquity(sym))return [CWE.label(sym),CWE.unit(sym)];
   const m = META[sym]; if (m) return [m.b, m.q];
   for (const q of QUOTES) if (sym.endsWith(q) && sym.length > q.length) return [sym.slice(0, -q.length), q];
   return [sym, ''];
@@ -149,6 +151,7 @@ function fixTimes(arr, tf = S.tf) {
   return arr;
 }
 async function klines(sym, tf, endTime) {
+  if(isEquity(sym))return CWE.bars(sym,tf,endTime);
   const d = await api(`/api/v3/klines?symbol=${sym}&interval=${tf}&limit=1000${endTime ? '&endTime=' + endTime : ''}`);
   return fixTimes(d.map(k => mkBar(k[0], k[1], k[2], k[3], k[4], k[5], tf)), tf);
 }
@@ -503,7 +506,7 @@ function lrow(x) {
 function buildLegend() {
   const [base, q] = split(S.sym), tf = TF(S.tf)[1], ov = S.inds.filter(x => CAT[x.t].overlay);
   const chev = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${S.coll ? 'M4 6l4 4 4-4' : 'M4 10l4-4 4 4'}"/></svg>`;
-  $('legend').innerHTML = `<div class="row ttl"><b>${esc(base)} / ${esc(q)} · ${esc(tf)} · <span id="chartSource">Binance</span></b></div>${S.cfg.ohlc ? '<div class="row num" id="ohlc"></div>' : ''}`
+  $('legend').innerHTML = `<div class="row ttl"><b>${esc(base)} / ${esc(q)} · ${esc(tf)} · <span id="chartSource">${isEquity(S.sym)?esc(CWE.source(S.sym)):"Binance"}</span></b></div>${S.cfg.ohlc ? '<div class="row num" id="ohlc"></div>' : ''}`
     + (S.coll ? '' : ov.map(lrow).join(''))
     + (S.inds.length ? `<button class="lcoll" data-act="coll" aria-expanded="${!S.coll}" aria-label="${S.coll ? 'Indikator-Beschriftungen einblenden' : 'Indikator-Beschriftungen ausblenden'}" title="${S.coll ? 'Indikator-Beschriftungen einblenden' : 'Indikator-Beschriftungen ausblenden'}">${chev}${S.coll ? S.inds.length : ''}</button>` : '');
   const lowerCount = S.inds.filter(x => !CAT[x.t].overlay).length;
@@ -555,7 +558,7 @@ function legend(i) {
   if (source) {
     const mixed = !!B[0]?.historySource;
     const name = B[i]?.historySource || 'Binance';
-    const label = mixed ? name + (B[i]?.historySource ? ' (Historie)' : ' + USD-Historie') :
+    const label = isEquity(S.sym) ? CWE.source(S.sym) + (CWE.dateFor(S.sym) ? ' · '+CWE.dateFor(S.sym) : '') : mixed ? name + (B[i]?.historySource ? ' (Historie)' : ' + USD-Historie') :
       (historyError ? 'Binance · ältere Daten nicht erreichbar' : 'Binance');
     if (source.textContent !== label) source.textContent = label;
     source.title = mixed ? 'Historische Kerzen: Bitstamp BTC/USD als Näherung für BTC/USDT; ab Binance-Start echte Binance-Kurse. Handelsvolumen stammt jeweils vom angezeigten Anbieter.' : label;
@@ -597,6 +600,7 @@ const dayRefs = new Map(), dayQueue = [], dayPending = new Set(), dayRetry = new
 let dayWorkers = 0, lastRefDay = Math.floor(Date.now()/UTC_DAY_MS)*UTC_DAY_MS;
 const utcDay = () => Math.floor(Date.now()/UTC_DAY_MS)*UTC_DAY_MS;
 function marketChange(sym, price = PX[sym]?.c) {
+  if(isEquity(sym))return CWE.change(sym,price);
   const ref = dayRefs.get(sym), base = changeMode === '24h' ? PX[sym]?.o : ref?.day === utcDay() ? ref.close : null;
   if (!Number.isFinite(price) || !Number.isFinite(base) || base <= 0) return { delta:null, pct:null };
   return { delta:price-base, pct:(price/base-1)*100 };
@@ -606,7 +610,7 @@ function requestDayRefs(symbols) {
   const day = utcDay();
   for (const sym of new Set(symbols)) {
     const key = day + ':' + sym;
-    if (!sym || dayRefs.get(sym)?.day === day || dayPending.has(key) || (dayRetry.get(key)||0)>Date.now()) continue;
+    if (!sym || isEquity(sym) || dayRefs.get(sym)?.day === day || dayPending.has(key) || (dayRetry.get(key)||0)>Date.now()) continue;
     dayPending.add(key); dayQueue.push({sym,day,key});
   }
   pumpDayRefs();
@@ -639,20 +643,20 @@ function head() {
   $('symName').innerHTML = `${esc(base)}<span class="sub">${esc(q)}</span>`;
   $('symLogo').textContent = coinGlyph(base,'logo'); $('symLogo').style.background = coinColor(base);
   const last = B[B.length - 1], t = PX[S.sym];
-  const c = last ? last.close : t ? t.c : null;
+  const c = isEquity(S.sym) ? t?.c ?? null : last ? last.close : t ? t.c : null;
   $('symPx').textContent = c == null ? '–' : fmt(c);
-  $('cwMobileSymbolText').textContent = base + '/' + q;
-  $('cwWatchCurrent').textContent = base + '/' + q;
+  $('cwMobileSymbolText').textContent = isEquity(S.sym)?CWE.display(S.sym):base + '/' + q;
+  $('cwWatchCurrent').textContent = isEquity(S.sym)?CWE.display(S.sym):base + '/' + q;
   const quote = t?.c ?? c;
   $('cwWatchCurrentPrice').textContent = quote == null ? '–' : fmt(quote, META[S.sym]?.d ?? guessDec(quote));
   const ch = marketChange(S.sym, c).pct, watchPct = marketChange(S.sym, quote).pct;
   requestDayRefs([S.sym]);
   const watchLogo = $('cwWatchCurrentLogo'), watchChange = $('cwWatchChange');
   watchLogo.textContent = coinGlyph(base,'logo'); watchLogo.style.background = coinColor(base);
-  const period = changeMode === 'day' ? 'heute' : '24 h';
+  const period = isEquity(S.sym) ? (CWE.dateFor(S.sym)||'Tagesschluss') : changeMode === 'day' ? 'heute' : '24 h';
   watchChange.textContent = (watchPct == null ? '–' : pf.format(watchPct) + ' %') + ' · ' + period;
   watchChange.className = 'num ' + (watchPct == null ? '' : watchPct >= 0 ? 'up' : 'down');
-  $('symChg').title = changeMode === 'day' ? 'Seit vorherigem Tagesschluss (UTC)' : 'Letzte 24 Stunden';
+  $('symChg').title = isEquity(S.sym)?'Letzter Handelsschluss gegenüber dem vorherigen Handelsschluss':changeMode === 'day' ? 'Seit vorherigem Tagesschluss (UTC)' : 'Letzte 24 Stunden';
   drawWatchSpark();
   const e = $('symChg'); e.textContent = ch == null ? '' : pf.format(ch) + ' %'; e.className = 'chg num ' + (ch == null ? '' : ch >= 0 ? 'up' : 'down');
   $('star').setAttribute('aria-pressed', S.watch.includes(S.sym));
@@ -663,18 +667,20 @@ function head() {
 /* ---------- Laden ---------- */
 function status(t) { const s = $('status'); s.hidden = !t; s.textContent = t || ''; }
 async function load() {
+  if(isEquity(S.sym)&&!CWE.allowed(S.tf)){S.tf=CWE.safeTf(S.tf);store.set('tf',S.tf);renderBar();}
   const seq = ++loadSeq, sym = S.sym, tf = S.tf;
   noMore = false; historyError = false; loadingMore = false; B = []; resetDrawState();
+  if(isEquity(sym))disposeMainChart();
   status('Lade Kursdaten …'); head();
   try {
-    const [result, info] = await Promise.all([mainKlines(sym, tf), META[sym] ? Promise.resolve(null) : api(`/api/v3/exchangeInfo?symbol=${sym}`).catch(() => null)]);
+    const [result, info] = await Promise.all([mainKlines(sym, tf), isEquity(sym)||META[sym] ? Promise.resolve(null) : api(`/api/v3/exchangeInfo?symbol=${sym}`).catch(() => null)]);
     if (seq !== loadSeq) return;
     const bars = result.bars;
     if (info && info.symbols && info.symbols[0]) {
       const s = info.symbols[0], f = (s.filters || []).find(x => x.filterType === 'PRICE_FILTER'), tk = f ? f.tickSize.replace(/0+$/, '') : '';
       META[sym] = { b: s.baseAsset, q: s.quoteAsset, d: tk.includes('.') ? tk.split('.')[1].length : 0 }; store.set('meta', META);
     }
-    P = META[sym] && META[sym].d != null ? META[sym].d : (bars.length ? guessDec(bars[bars.length - 1].close) : 2);
+    P = isEquity(sym)?2:META[sym] && META[sym].d != null ? META[sym].d : (bars.length ? guessDec(bars[bars.length - 1].close) : 2);
     noMore = result.done; historyError = !!result.historyError;
     B = bars;
     disposeMainChart();
@@ -683,12 +689,14 @@ async function load() {
     head();
   } catch (e) {
     if (seq !== loadSeq) return;
+    if(isEquity(sym)){status(e.message||'Keine Aktienkursdaten verfügbar.');head();connect();return;}
     status('Keine Verbindung zu den Kursdaten. Prüfe deine Internetverbindung – die App versucht es automatisch erneut.');
     setTimeout(() => { if (seq === loadSeq) load(); }, 8000);
   }
   connect();
 }
 async function refreshRecent() {
+  if(isEquity(S.sym))return; // manual EOD refresh prevents consuming free quota on every focus
   if (!B.length) return load();
   const seq = loadSeq;
   try {
@@ -704,11 +712,12 @@ async function refreshRecent() {
 let ws = null, wsIdx = 0, wsTimer = null, wsBack = 1000, wsKey = '';
 function connect() {
   clearTimeout(wsTimer);
-  const syms = new Set(S.watch.concat(S.sym, S.alerts.filter(a => !a.done).map(a => a.sym)));
-  const key = [...new Set([`${S.sym.toLowerCase()}@kline_${S.tf}`, ...[...syms].map(s => s.toLowerCase() + '@miniTicker'), ...(typeof CW !== 'undefined' ? CW.streams() : [])])].join('/');
+  const syms = new Set(S.watch.concat(S.sym, S.alerts.filter(a => !a.done).map(a => a.sym)).filter(s=>!isEquity(s)));
+  const key = [...new Set([...(isEquity(S.sym)?[]:[`${S.sym.toLowerCase()}@kline_${S.tf}`]), ...[...syms].map(s => s.toLowerCase() + '@miniTicker'), ...(typeof CW !== 'undefined' ? CW.streams() : [])])].join('/');
   if (ws && ws.readyState <= 1 && key === wsKey) return;
   if (ws) { ws.onclose = null; try { ws.close(); } catch (e) {} ws = null; }
   wsKey = key;
+  if(!key)return;
   let sock;
   try { sock = new WebSocket(`${WSS[wsIdx]}/stream?streams=${key}`); } catch (e) { return retry(); }
   ws = sock;

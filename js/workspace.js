@@ -315,7 +315,7 @@ const CW = (() => {
   }
   const mkParams = k => Object.fromEntries(CAT[k].p.map(p=>[p[0],p[2]]));
   function newAux(i, c) {
-    const sym=auxSymbol(c), node=document.createElement('section'); node.className='cw-mini'; node.setAttribute('aria-label','Zusatzchart '+(i+2));
+    const sym=auxSymbol(c);if(isEquity(sym))c={...c,tf:CWE.safeTf(c.tf)};const node=document.createElement('section'); node.className='cw-mini'; node.setAttribute('aria-label','Zusatzchart '+(i+2));
     node.innerHTML='<header class="cw-mini-head"><button class="cw-mini-symbol" data-cw-auxsymbol="'+i+'" title="Symbol wechseln">'+esc(sym)+'</button><select data-cw-tf="'+i+'" aria-label="Zeiteinheit Zusatzchart '+(i+2)+'">'+opts(TFS.map(t=>[t[0],t[1]]),c.tf)+'</select><select data-cw-ind="'+i+'" aria-label="Indikator Zusatzchart '+(i+2)+'">'+opts(auxInds,c.ind)+'</select><button class="cw-open-main" data-cw-main="'+i+'" title="Im Hauptchart weiter analysieren" aria-label="Zusatzchart '+(i+2)+' in Hauptchart übernehmen">↗</button></header><div class="cw-mini-host"></div><div class="cw-mini-status">Lade Kurse …</div>';
     $('cwAuxGrid').appendChild(node);
     const a={i,cfg:{...c},sym,node,chart:LC.createChart(node.querySelector('.cw-mini-host'),auxOptions(c.tf)),bars:[],gen:0,more:false,noMore:false};
@@ -400,7 +400,7 @@ const CW = (() => {
   }
 
   /* ---------- Symbolvergleich (native Prozent-Skala) ---------- */
-  function hasCompare(){return config.comparisons.some(s=>s!==S.sym);}
+  function hasCompare(){return !isEquity(S.sym)&&config.comparisons.some(s=>s!==S.sym);}
   function forceScale(){
     if(hasCompare()&&S.scale!=='pct'){config.priorScale=S.scale;S.scale='pct';store.set('scale','pct');}
     if(chart)chart.priceScale('right').applyOptions({mode:scaleMode(),autoScale:true});renderBar();
@@ -438,7 +438,7 @@ const CW = (() => {
     if(!chart)return;
     if(mainChart===chart) for(const r of compareRows) { try{chart.removeSeries(r.series);}catch{} }
     mainChart=chart;compareRows=[];
-    const symbols=config.comparisons.filter(s=>s!==S.sym);
+    const symbols=isEquity(S.sym)?[]:config.comparisons.filter(s=>s!==S.sym&&!isEquity(s));
     if(symbols.length)forceScale(); else if(config.comparisons.length && S.scale==='pct'){S.scale=config.priorScale;store.set('scale',S.scale);chart.priceScale('right').applyOptions({mode:scaleMode(),autoScale:true});renderBar();}
     symbols.forEach((sym,i)=>{
       const r={sym,tf:S.tf,bars:[],color:palette[config.comparisons.indexOf(sym)%palette.length],loading:false,noMore:false};
@@ -452,29 +452,68 @@ const CW = (() => {
     save();renderBar();rebuildCompare();connect();if(dialogType==='compare')openCompare();
   }
   function openCompare(){
+    if(isEquity(S.sym)){toast('Kursvergleich',' Aktienvergleiche sind im kostenlosen Tagesdatenmodus noch nicht verfügbar.');return;}
     dialog('compare','Kurse vergleichen','<p class="cw-note">Vergleiche bis zu drei Binance-Spot-Paare auf dem Hauptchart. Jeder Kurs wird in Prozent relativ zu seinem ersten sichtbaren Wert dargestellt.</p>'+
       config.comparisons.map((s,i)=>'<div class="cw-work-row"><span style="color:'+palette[i]+'">●</span><strong class="cw-grow">'+esc(s)+(s===S.sym?' · Hauptsymbol':'')+'</strong><button class="cw-action danger" data-cw-removecompare="'+esc(s)+'">Entfernen</button></div>').join('')+
       (config.comparisons.length<3?'<button class="cw-action primary" data-cw-action="addCompare">+ Vergleichssymbol</button>':'<p class="cw-note">Maximal drei Vergleichssymbole aktiv.</p>'));
   }
-  function openSearch(kind,index){
+  function openSearch(kind,index,initialTab){
     const title=kind==='compare'?'Vergleichssymbol wählen':kind==='aux'?'Zusatzchart-Symbol wählen':'Symbol suchen';
-    dialog('search',title,'<input class="cw-input" type="search" id="cwSymbolQuery" aria-label="Symbol suchen" placeholder="BTC, ETH, SOL …" autocomplete="off" autocapitalize="characters"><div id="cwSymbolResults" role="list"></div>');
-    const token=dialogToken;
-    const render=()=>{
-      if(dialogToken!==token)return;
-      const q=$('cwSymbolQuery').value.toUpperCase().replace(/[^A-Z0-9]/g,'');
-      const list=ALL||[...new Set(S.watch.concat(S.sym))].map(s=>{const [b,q]=split(s);return{s,b,q,v:0};});
-      const filtered=list.filter(x=>(!q||x.s.includes(q)||x.b.includes(q))&&(kind!=='compare'||x.s!==S.sym&&!config.comparisons.includes(x.s))).sort((a,b)=>(b.b===q)-(a.b===q)||(b.s.startsWith(q))-(a.s.startsWith(q))||b.v-a.v).slice(0,60);
-      $('cwSymbolResults').innerHTML=filtered.length?filtered.map(x=>'<button class="cw-search-row" data-cw-pick="'+esc(x.s)+'">'+coinDot(x.b)+'<strong>'+esc(x.b)+' / '+esc(x.q)+'</strong><small>Binance Spot</small></button>').join(''):'<p class="cw-note">'+(ALL?'Keine Treffer':'Symbolliste wird geladen …')+'</p>';
-    };
-    $('cwSymbolQuery').addEventListener('input',render);$('cwSymbolQuery').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('cwSymbolResults').querySelector('[data-cw-pick]')?.click();}});
-    $('cwSymbolResults').addEventListener('click',e=>{
+    const marketTabs=['Krypto',...CWE.tabs], allowStocks=kind==='main';
+    let tab=allowStocks?(initialTab||(isEquity(S.sym)?CWE.get(S.sym)?.group:'Krypto')||'Krypto'):'Krypto';
+    dialog('search',title,'<div class="cw-market-search"><input class="cw-input" type="search" id="cwSymbolQuery" aria-label="Symbol suchen" placeholder="Name, Symbol, ISIN oder WKN" autocomplete="off" autocapitalize="characters">'+
+      (allowStocks?'<div id="cwMarketTabs" class="cw-market-tabs" role="group" aria-label="Anlageklasse">'+marketTabs.map(k=>'<button class="chip" data-market-tab="'+esc(k)+'">'+esc(k)+'</button>').join('')+'</div><div id="cwEquityControls"></div>':'')+
+      '<div id="cwSymbolResults" role="list"></div></div>');
+    const token=dialogToken, query=$('cwSymbolQuery'), results=$('cwSymbolResults');
+    const active=()=>dialogToken===token;
+    function control(message=''){
+      if(!allowStocks||!active())return;
+      document.querySelectorAll('[data-market-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.marketTab===tab)));
+      const el=$('cwEquityControls');el.hidden=tab==='Krypto';
+      if(el.hidden)return;
+      el.innerHTML='<div class="cw-equity-source"><div><strong>Schlusskurse · EODHD</strong><small>1 Jahr · 1T / 1W / 1M · '+CWE.budget()+'/20 Abrufe heute auf diesem Gerät</small></div>'+
+        (CWE.enabled()?'<button class="cw-action" data-equity-action="disconnect">Key entfernen</button>':'')+'</div>'+
+        (CWE.enabled()?'<div class="cw-form"><button class="cw-action" data-equity-action="catalog">Weitere '+(tab==='Indizes'?'Indizes':'Xetra-Symbole')+' laden</button>'+(isEquity(S.sym)?'<button class="cw-action" data-equity-action="refresh">Aktuellen Kurs laden</button>':'')+'</div>':
+        '<p class="cw-note">Eigener kostenloser API-Key für persönliche Nutzung. Keine Datenweitergabe, keine Echtzeitkurse. <a href="https://eodhd.com/register" target="_blank" rel="noopener noreferrer">Kostenlos registrieren</a>.</p><div class="cw-form"><input id="cwEquityKey" type="password" aria-label="Persönlicher EODHD API-Key" autocomplete="off" placeholder="API-Key"><button class="cw-action primary" data-equity-action="connect">Verbinden</button></div>')+
+        '<p id="cwEquityMessage" class="cw-note" role="status">'+esc(message)+'</p>';
+    }
+    function render(){
+      if(!active())return;
+      if(tab!=='Krypto'){
+        const rows=CWE.search(tab,query.value);
+        results.innerHTML=(['DAX','MDAX','SDAX'].includes(tab)?'<p class="cw-note">Indexmitglieder · Stand 21.12.2026 · '+rows.length+' Treffer</p>':'')+
+          (rows.length?rows.map(m=>'<div class="cw-market-result"><button class="cw-search-row" data-cw-pick="'+esc(m.id)+'">'+coinDot(m.code||m.name)+'<span class="cw-market-title"><strong>'+esc(m.code||m.name)+'</strong><small>'+esc(m.name)+'</small></span><span class="cw-market-quote"><strong>'+ (PX[m.id]?fmt(PX[m.id].c,2):'–') +'</strong><small>'+esc(m.exchange==='INDX'?'Index · Pkt.':'XETRA · EUR')+'</small></span></button><button class="cw-market-star" data-equity-star="'+esc(m.id)+'" aria-label="Watchlist '+esc(m.name)+'" aria-pressed="'+S.watch.includes(m.id)+'">'+ICON.star+'</button></div>').join(''):'<p class="cw-note">Keine Treffer. Lade den vollständigen Xetra-Katalog oder suche nach Name, Kürzel oder ISIN.</p>');
+        return;
+      }
+      const q=query.value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+      const list=ALL||[...new Set(S.watch.concat(S.sym))].filter(s=>!isEquity(s)).map(s=>{const [b,q]=split(s);return{s,b,q,v:0};});
+      const filtered=list.filter(x=>!isEquity(x.s)&&(!q||x.s.includes(q)||x.b.includes(q))&&(kind!=='compare'||x.s!==S.sym&&!config.comparisons.includes(x.s))).sort((a,b)=>(b.b===q)-(a.b===q)||(b.s.startsWith(q))-(a.s.startsWith(q))||b.v-a.v).slice(0,60);
+      results.innerHTML=filtered.length?filtered.map(x=>'<button class="cw-search-row" data-cw-pick="'+esc(x.s)+'">'+coinDot(x.b)+'<strong>'+esc(x.b)+' / '+esc(x.q)+'</strong><small>Binance Spot</small></button>').join(''):'<p class="cw-note">'+(ALL?'Keine Treffer':'Symbolliste wird geladen …')+'</p>';
+    }
+    query.addEventListener('input',render);query.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();results.querySelector('[data-cw-pick]')?.click();}});
+    $('cwMarketTabs')?.addEventListener('click',e=>{const b=e.target.closest('[data-market-tab]');if(!b)return;tab=b.dataset.marketTab;control();render();if(tab==='Krypto')loadAll().then(render).catch(()=>{});});
+    $('cwEquityControls')?.addEventListener('click',async e=>{
+      const b=e.target.closest('[data-equity-action]');if(!b)return;
+      try{
+        const a=b.dataset.equityAction;
+        if(a==='connect'){CWE.setKey($('cwEquityKey').value.trim());control('Key für diese Browser-Sitzung gespeichert. Wähle ein Wertpapier.');if(isEquity(S.sym))load();}
+        else if(a==='disconnect'){CWE.clearKey();if(isEquity(S.sym)){disposeMainChart();B=[];head();status('EODHD-Verbindung getrennt.');}control('Verbindung getrennt.');}
+        else {b.disabled=true;const m=$('cwEquityMessage');if(m)m.textContent='Lade Daten …';
+          if(a==='catalog')await CWE.catalog(tab==='Indizes'?'INDX':'XETRA');
+          else if(a==='refresh')await CWE.refresh(S.sym);
+          if(active())control('Daten geladen.');}
+        if(active())render();
+      }catch(err){if(active())control(err.message);}
+    });
+    results.addEventListener('click',e=>{
+      const star=e.target.closest('[data-equity-star]');if(star){toggleWatch(star.dataset.equityStar);render();return;}
       const b=e.target.closest('[data-cw-pick]');if(!b)return;const s=b.dataset.cwPick;
+      if(isEquity(s)&&!CWE.enabled()){control('Bitte zuerst den persönlichen API-Key einrichten.');return;}
       if(kind==='compare'){if(!hasCompare())config.priorScale=S.scale;config.comparisons.push(s);forceScale();save();rebuildCompare();connect();openCompare();}
       else if(kind==='aux'){if(config.syncSymbol){config.syncSymbol=false;}auxChange(index,{sym:s});closeDialog();}
-      else {closeDialog();pick(s);}
+      else {closeDialog();if(s===S.sym&&isEquity(s))load();else pick(s);}
     });
-    render();loadAll().then(render).catch(()=>{if(dialogToken===token&&!ALL){$('cwSymbolResults').insertAdjacentHTML('beforeend','<p class="cw-note">Weitere Symbole momentan nicht erreichbar.</p>');}});$('cwSymbolQuery').focus();
+    control();render();if(tab==='Krypto')loadAll().then(render).catch(()=>{if(active()&&!ALL)results.insertAdjacentHTML('beforeend','<p class="cw-note">Weitere Symbole momentan nicht erreichbar.</p>');});query.focus();
   }
 
   /* ---------- Hooks in den Hauptchart und die Datenverbindung ---------- */
@@ -485,7 +524,7 @@ const CW = (() => {
   }
   function mainData(){if(mainChart===chart)for(const r of compareRows)if(!r.loading){if(!r.bars.length||!r.noMore && B[0]?.t0<r.bars[0]?.t0)fillCompare(r);else applyCompareData(r);}}
   function streams(){
-    return [...new Set([...liveAux.map(a=>a.sym.toLowerCase()+'@kline_'+a.cfg.tf),...config.comparisons.filter(s=>s!==S.sym).map(s=>s.toLowerCase()+'@kline_'+S.tf)])];
+    return [...new Set([...liveAux.filter(a=>!isEquity(a.sym)).map(a=>a.sym.toLowerCase()+'@kline_'+a.cfg.tf),...config.comparisons.filter(s=>s!==S.sym&&!isEquity(s)).map(s=>s.toLowerCase()+'@kline_'+S.tf)])];
   }
   function updateBar(bars,k,tf){
     if(!bars.length)return null;
