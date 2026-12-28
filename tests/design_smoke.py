@@ -12,7 +12,7 @@ def run():
     url=f'http://127.0.0.1:{server.server_port}/'
     with sync_playwright() as pw:
         errors=[]
-        cases=[(pw.chromium,1440,900),(pw.chromium,390,844),(pw.chromium,320,650)]
+        cases=[(pw.chromium,1440,900),(pw.chromium,430,932),(pw.chromium,390,844),(pw.chromium,320,650)]
         if os.environ.get('CW_WEBKIT')=='1':cases.append((pw.webkit,390,844))
         for engine,width,height in cases:
             browser=engine.launch(**({'executable_path':os.environ.get('CHROMIUM'),'args':['--no-sandbox']} if engine==pw.chromium else {}))
@@ -33,6 +33,15 @@ def run():
                     const r=b.getBoundingClientRect();return r.width>=44&&r.height>=44&&r.right<=innerWidth&&r.left>=0
                 })""")
                 assert page.locator('#top [data-cmd=cfg]').evaluate('e=>{const r=e.getBoundingClientRect();return r.width>=44&&r.height>=44&&r.right<=innerWidth}')
+                assert page.locator('#symName').is_hidden() and page.locator('#symPx').is_visible()
+                assert page.locator('#legend .cw-legend-instrument').is_hidden() and page.locator('#chartSource').is_visible()
+                assert page.locator('#tabs .cw-dock-market').is_visible() and page.locator('#tabs .cw-dock-tools').is_visible()
+                assert page.locator('#cwDockLogo').is_visible()
+                assert page.locator('#tabs .cw-dock-market').evaluate("e=>e.getBoundingClientRect().right<=document.querySelector('#tabs .cw-dock-tools').getBoundingClientRect().left")
+                assert page.locator('#tabs .cw-dock-tools').evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+            else:
+                assert page.locator('#symName').is_visible() and page.locator('#legend .cw-legend-instrument').is_visible()
+
             if os.environ.get('CW_SCREENSHOTS'):
                 page.screenshot(path=str(ROOT/f"{'mobile' if mobile else 'desktop'}-design-{width}.png"))
             if mobile:
@@ -92,7 +101,14 @@ def run():
                 assert page.locator('#cwSymbolResults [data-cw-pick]').first.get_attribute('data-cw-pick')==page.evaluate('S.watch[0]')
                 assert page.locator('#cwDialog .cw-sheet').evaluate('e=>e.getBoundingClientRect().height>innerHeight*.9')
                 assert page.locator('#cwSymbolResults').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
-                assert page.locator('#cwSymbolResults .dot').first.evaluate('e=>{const r=e.getBoundingClientRect();return r.width===r.height&&parseFloat(getComputedStyle(e).borderRadius)>4}')
+                assert page.locator('#cwSymbolResults .dot').first.evaluate('e=>{const r=e.getBoundingClientRect();return r.width===r.height&&r.width>=39&&parseFloat(getComputedStyle(e).borderRadius)>=50}')
+                assert page.locator('#cwSymbolResults .cw-market-star').first.is_hidden()
+                page.locator('#cwMarketEdit').click()
+                assert page.locator('#cwSymbolResults .cw-market-star').first.is_visible()
+                assert page.locator('#cwMarketEdit').get_attribute('aria-pressed')=='true'
+                page.locator('#cwMarketEdit').click()
+                assert page.locator('#cwSymbolResults .cw-market-star').first.is_hidden()
+
                 if os.environ.get('CW_SCREENSHOTS'):
                     page.screenshot(path=str(ROOT/f"mobile-market-explorer-{engine.name}-{width}.png"))
                 page.locator('#cwSymbolQuery').fill('Ethereum')

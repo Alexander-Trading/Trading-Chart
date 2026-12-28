@@ -464,10 +464,17 @@ const CW = (() => {
     let tab=allowStocks?(initialTab||(isEquity(S.sym)?CWE.get(S.sym)?.group:(mobile?'Alle':'Krypto'))||'Krypto'):'Krypto';
     dialog('search',title,'<div class="cw-market-search"><div class="cw-search-field"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input class="cw-input" type="search" id="cwSymbolQuery" aria-label="Symbol suchen" placeholder="Name, Symbol, ISIN oder WKN" autocomplete="off" autocapitalize="characters"></div>'+
       (allowStocks?'<div id="cwMarketTabs" class="cw-market-tabs" role="group" aria-label="Anlageklasse">'+marketTabs.map(k=>'<button class="chip" data-market-tab="'+esc(k)+'">'+esc(k)+'</button>').join('')+'</div><div id="cwEquityControls"></div>':'')+
-      '<div id="cwSymbolResults" role="list"></div></div>');
+      (allowStocks?'<div class="cw-market-listbar"><span id="cwMarketChangeBasis"></span><button id="cwMarketEdit" aria-label="Watchlist bearbeiten" aria-pressed="false">Merken</button></div>':'')+'<div id="cwSymbolResults" role="list"></div></div>');
     const token=dialogToken, query=$('cwSymbolQuery'), results=$('cwSymbolResults');
     const active=()=>dialogToken===token;
     const cryptoTab=()=>tab==='Krypto'||tab==='Alle';
+    let edit=false;
+    function updateEdit(){
+      results.classList.toggle('cw-show-stars',edit||!cryptoTab());
+      const b=$('cwMarketEdit');if(b){b.setAttribute('aria-pressed',String(edit));b.textContent=edit?'Fertig':'Merken';b.hidden=!cryptoTab();}
+      const basis=$('cwMarketChangeBasis');if(basis)basis.textContent=cryptoTab()?(changeMode==='day'?'Heute · UTC':'Letzte 24 Std.'):'Letzter verfügbarer Kurs';
+    }
+    $('cwMarketEdit')?.addEventListener('click',()=>{edit=!edit;updateEdit();});
     function control(message=''){
       if(!allowStocks||!active())return;
       document.querySelectorAll('[data-market-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.marketTab===tab)));
@@ -489,7 +496,7 @@ const CW = (() => {
     }
     function marketRow(id,base,label,name,venue){
       const {price,change,color}=priceParts(id);
-      return '<div class="cw-market-result'+(id===S.sym?' cw-market-current':'')+'"><button class="cw-search-row" data-cw-pick="'+esc(id)+'">'+coinDot(base)+'<span class="cw-market-title"><strong>'+esc(label)+'</strong><small>'+esc(name)+'</small></span><span class="cw-market-quote"><strong data-cw-market-price>'+esc(price)+'</strong><small data-cw-market-change class="'+color+'">'+esc(change)+'</small><small class="cw-market-venue">'+esc(venue)+'</small></span></button>'+
+      return '<div class="cw-market-result'+(id===S.sym?' cw-market-current':'')+'"><button class="cw-search-row" data-cw-pick="'+esc(id)+'">'+coinDot(base)+'<span class="cw-market-title"><strong>'+esc(label)+'</strong><small>'+esc(name)+'<span class="cw-market-venue-inline"> · '+esc(venue)+'</span></small></span><span class="cw-market-quote"><strong data-cw-market-price>'+esc(price)+'</strong><small data-cw-market-change class="'+color+'">'+esc(change)+'</small><small class="cw-market-venue">'+esc(venue)+'</small></span></button>'+
         (allowStocks?'<button class="cw-market-star" data-equity-star="'+esc(id)+'" aria-label="Watchlist '+esc(label)+'" aria-pressed="'+S.watch.includes(id)+'">'+ICON.star+'</button>':'')+'</div>';
     }
     const equityRow=m=>marketRow(m.id,m.code||m.name,m.code||m.name,m.name,m.exchange==='INDX'?'Index · Pkt.':'XETRA · EUR');
@@ -512,6 +519,7 @@ const CW = (() => {
     }
     function render(){
       if(!active())return;
+      updateEdit();
       if(!cryptoTab()){
         const rows=CWE.search(tab,query.value);
         results.innerHTML=(['DAX','MDAX','SDAX'].includes(tab)?'<p class="cw-note">Indexmitglieder · Stand 21.12.2026 · '+rows.length+' Treffer</p>':'')+

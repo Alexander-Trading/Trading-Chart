@@ -559,3 +559,107 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
  #cwMobileSymbolText{font-size:10px!important;text-align:center}
  #cwMobileSymbol small{text-align:center}
 }
+
+/* Chartwerk Flow: own mobile interface, market identity on the bottom deck,
+   quiet chart annotations, and tactile mineral-glass controls. */
+.cw-market-listbar,.cw-market-venue-inline{display:none}
+@media(max-width:899px){
+ :root{
+   --cw-glass:color-mix(in srgb,var(--raise) 76%,var(--bg));
+   --cw-glass-line:color-mix(in srgb,var(--ink) 16%,transparent);
+ }
+ #app{grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"top" "chart" "tabs"}
+ #top{padding:0 12px;gap:5px;background:var(--bg);border:0}
+ #top #symBtn{flex:1;height:46px;padding:0;gap:0;overflow:hidden}
+ #top #symBtn .logo,#top #symBtn .nm{display:none}
+ #top #symBtn .meta{flex:1;align-items:flex-start}
+ #top #symBtn .row2{gap:9px;min-width:0;max-width:100%;align-items:baseline;color:var(--ink)}
+ #top #symBtn .px{font-size:21px;font-weight:600;letter-spacing:-.045em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #top #symBtn .chg{font-size:13px;font-weight:550;flex:none}
+ #top #star,#top>.tb[data-cmd=cfg]{width:44px;height:44px;min-width:44px;background:var(--cw-glass);border:1px solid var(--cw-glass-line);border-radius:16px;box-shadow:inset 0 1px 0 rgb(255 255 255/.05)}
+ #top #star svg,#top>.tb[data-cmd=cfg] svg{width:21px;height:21px}
+ #chartStage{margin:0;border:0;border-radius:0 0 24px 24px;min-height:0;background:var(--bg)}
+ #chartWrap{border-radius:inherit}
+ #legend{left:11px;top:3px;max-width:calc(100% - 86px)}
+ #legend .ttl{font-size:11.5px;line-height:1.35;color:var(--dim);font-weight:500;max-width:100%}
+ #legend .ttl b{font-weight:500}
+ #legend .cw-legend-instrument{display:none}
+ #chartStage:not([data-layout="1"]) #legend .cw-legend-instrument{display:inline}
+ #legend #ohlc:not(.cw-inspect){display:none}
+ #legend .lcoll{min-width:38px;min-height:30px;border-radius:9px;background:color-mix(in srgb,var(--panel) 64%,transparent);border:1px solid var(--cw-glass-line);margin-top:5px}
+ #legend .lcoll svg{width:19px;height:19px}
+ #legend .lrow{min-height:25px}
+ #paneToggle,#undoFab{width:44px;height:44px;border-radius:16px;background:var(--cw-glass);border:1px solid var(--cw-glass-line);box-shadow:0 4px 16px rgb(0 0 0/.23);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+ #paneToggle{right:76px;bottom:32px}
+ #tabs.cw-mobile-dock{display:grid;grid-template-columns:minmax(114px,1fr) minmax(180px,1.42fr);gap:7px;align-items:stretch;margin:6px 9px max(8px,var(--sb));padding:0;background:transparent;border:0;box-shadow:none;border-radius:24px;overflow:visible}
+ #tabs .cw-dock-market,#tabs .cw-dock-tools{display:grid;align-items:stretch;padding:3px;border:1px solid var(--cw-glass-line);border-radius:19px;background:var(--cw-glass);box-shadow:inset 0 1px 1px rgb(255 255 255/.06),0 4px 13px rgb(0 0 0/.22);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);min-width:0}
+ #tabs .cw-dock-market{grid-template-columns:minmax(0,1fr) 44px;gap:2px}
+ #tabs .cw-dock-tools{grid-template-columns:repeat(4,minmax(44px,1fr));gap:0}
+ #tabs.cw-mobile-dock button{min-width:44px;height:49px;min-height:44px;border-radius:13px;gap:3px;background:transparent;color:var(--ink)}
+ #tabs.cw-mobile-dock button svg{width:23px;height:23px}
+ #tabs.cw-mobile-dock button small{font-size:9px;font-weight:500;line-height:1.1;color:var(--dim)}
+ #tabs.cw-mobile-dock #cwMobileSymbol{display:grid;grid-template-columns:25px minmax(0,1fr);grid-template-rows:auto auto;gap:0 5px;padding:3px 4px;background:transparent;align-content:center}
+ #cwDockLogo{width:25px;height:32px;border-radius:9px;grid-row:1/3;grid-column:1;font-size:17px}
+ #tabs.cw-mobile-dock #cwMobileSymbolText{font-size:12px!important;font-weight:700;letter-spacing:-.035em;text-align:left;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
+ #cwMobileSymbol small{font-size:9px;text-align:left}
+ #tabs.cw-mobile-dock #cwMobileTf{background:color-mix(in srgb,var(--bg) 42%,transparent);border:1px solid color-mix(in srgb,var(--acc) 25%,transparent);border-radius:12px}
+ #tabs.cw-mobile-dock #cwMobileTf .tfLbl{font-size:16px;font-weight:700;color:var(--acc)}
+ #tabs.cw-mobile-dock button[aria-current=true],#tabs.cw-mobile-dock button[aria-pressed=true]{color:var(--acc);background:var(--accT)}
+ #tools.drawbar{margin:6px 9px max(8px,var(--sb));border:1px solid var(--cw-glass-line);border-radius:19px;background:var(--cw-glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 4px 13px rgb(0 0 0/.22)}
+ /* Shared sheet materials, without changing swipe/scroll semantics. */
+ .dlg>.sheet,.dlg>.sheet.wide{background:var(--bg);border-color:var(--cw-glass-line);border-radius:24px 24px 16px 16px}
+ .dlg>.sheet h2{padding:4px 16px 9px;font-size:19px;letter-spacing:-.025em;border-color:var(--line)}
+ .dlg>.sheet h2 .x{height:44px;min-width:44px;padding:0 12px;background:var(--cw-glass);border-radius:14px;color:var(--ink)}
+ .dlg>.sheet .srch,.dlg>.sheet .cw-input,.dlg>.sheet .cw-form input{background:var(--raise);border-radius:13px}
+ .dlg>.sheet .cw-action,.dlg>.sheet .stabs button,.dlg>.sheet .dchips button{border-radius:12px}
+ #pop[data-for=tf],#pop[data-for=type],#pop[data-for=range]{background:var(--bg);border-radius:20px;bottom:calc(77px + var(--sb))!important}
+ /* Market finder: full-height black surface with clear, two-line quote rows. */
+ #cwDialog[data-kind=search] .cw-sheet{border-radius:26px 26px 0 0;border:0;background:var(--bg);height:calc(100dvh - max(10px,var(--st)));max-height:calc(100dvh - max(10px,var(--st)))}
+ #cwDialog[data-kind=search] h2{font-size:21px;padding:0 17px 5px;border:0}
+ #cwDialog[data-kind=search] h2 .x{font-size:13px;font-weight:650;min-width:64px;color:var(--ink);background:var(--cw-glass)}
+ #cwDialog[data-kind=search] .sbody{padding:0 16px 6px}
+ #cwDialog[data-kind=search] .cw-market-search{gap:5px}
+ #cwDialog[data-kind=search] .cw-input{height:52px;background:var(--raise);border-radius:17px;font-size:17px}
+ #cwDialog[data-kind=search] .cw-market-tabs{gap:2px;padding:3px 0 0;border-bottom:1px solid var(--line)}
+ #cwDialog[data-kind=search] .cw-market-tabs .chip{flex:none;padding:0 13px;min-height:44px;border-radius:9px 9px 0 0;font-size:13px}
+ #cwDialog[data-kind=search] .cw-market-tabs .chip[aria-pressed=true]{background:transparent;color:var(--ink);box-shadow:inset 0 -3px var(--acc)}
+ .cw-market-listbar{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:44px;flex:none;color:var(--dim);font-size:11px}
+ #cwMarketEdit{min-width:62px;min-height:44px;border-radius:12px;padding:0 9px;background:var(--panel);color:var(--ink);font-weight:600;font-size:12px}
+ #cwMarketEdit[aria-pressed=true]{color:var(--acc);background:var(--accT)}
+ #cwDialog[data-kind=search] .cw-market-result{border-bottom:1px solid var(--line);gap:1px}
+ #cwDialog[data-kind=search] .cw-market-result .cw-search-row{grid-template-columns:46px minmax(0,1fr) minmax(0,47%);gap:10px;min-height:74px;padding:9px 0}
+ #cwDialog[data-kind=search] .cw-market-result .dot{width:46px;height:46px;border-radius:50%;font-size:20px;font-weight:650;box-shadow:inset 0 0 0 1px rgb(255 255 255/.1)}
+ #cwDialog[data-kind=search] .cw-market-title strong{font-size:17px;font-weight:650;letter-spacing:-.02em}
+ #cwDialog[data-kind=search] .cw-market-title small{font-size:13px;line-height:1.2;margin-top:3px}
+ #cwDialog[data-kind=search] .cw-market-quote strong{font-size:17px;font-weight:550;letter-spacing:-.025em}
+ #cwDialog[data-kind=search] .cw-market-quote small{font-size:12.5px;line-height:1.35;margin-top:3px}
+ #cwDialog[data-kind=search] .cw-market-venue{display:none}
+ #cwDialog[data-kind=search] .cw-market-venue-inline{display:inline}
+ #cwDialog[data-kind=search] #cwSymbolResults:not(.cw-show-stars) .cw-market-star{display:none}
+ #cwDialog[data-kind=search] .cw-market-star{flex:0 0 44px;border-radius:12px}
+ #cwDialog[data-kind=search] .cw-market-section{margin:7px 0 3px;padding:0;color:var(--dim);font-size:11px;font-weight:650}
+ #cwDialog[data-kind=search] .cw-market-current .dot{outline:2px solid var(--acc);outline-offset:2px}
+ /* Watchlist follows the same clean circular symbol language. */
+ #side .it .dot{width:44px;height:44px;border-radius:50%;font-size:19px}
+ #side .it{min-height:73px}
+ #side #cwWatchReturn,#side #cwDetailToggle{border-radius:17px;background:var(--cw-glass)!important;border-color:var(--cw-glass-line)!important}
+}
+@media(max-width:375px){
+ #top{padding-inline:7px;gap:3px}
+ #top #symBtn .px{font-size:18px}
+ #top #symBtn .chg{font-size:12px}
+ #tabs.cw-mobile-dock{grid-template-columns:minmax(102px,1fr) minmax(184px,1.48fr);gap:5px;margin-inline:5px}
+ #tabs .cw-dock-market,#tabs .cw-dock-tools{padding:2px}
+ #tabs .cw-dock-market{grid-template-columns:minmax(0,1fr) 44px;gap:1px}
+ #tabs.cw-mobile-dock #cwMobileSymbol{display:flex;flex-direction:column;justify-content:center;align-items:center;padding:0 2px;gap:2px}
+ #cwDockLogo{display:grid;width:22px;height:22px;font-size:14px;border-radius:8px}
+ #tabs.cw-mobile-dock #cwMobileSymbolText{font-size:10px!important;text-align:center;max-width:100%}
+ #cwMobileSymbol small{display:none}
+ #tabs.cw-mobile-dock button small{font-size:8.5px}
+ #cwDialog[data-kind=search] .sbody{padding-inline:11px}
+ #cwDialog[data-kind=search] .cw-market-result .cw-search-row{grid-template-columns:39px minmax(0,1fr) minmax(0,47%);gap:8px;min-height:68px}
+ #cwDialog[data-kind=search] .cw-market-result .dot{width:39px;height:39px;font-size:17px}
+ #cwDialog[data-kind=search] .cw-market-title strong,#cwDialog[data-kind=search] .cw-market-quote strong{font-size:15px}
+ #cwDialog[data-kind=search] .cw-market-title small,#cwDialog[data-kind=search] .cw-market-quote small{font-size:11px}
+ #side .it .dot{width:37px;height:37px;font-size:16px}
+}
