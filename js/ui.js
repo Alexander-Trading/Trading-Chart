@@ -23,6 +23,7 @@ function renderBar() {
 function setTf(tf, range) {
   if(isEquity(S.sym)&&!CWE.allowed(tf)){toast('Tagesdaten',' Für Aktien stehen 1T, 1W und 1M zur Verfügung.');return;}
   if (tf === S.tf && range == null) return;
+  saveView();
   S.tf = tf; store.set('tf', S.tf); pendingRange = range == null ? null : range; renderBar();
   disposeMainChart();
   load();
@@ -188,6 +189,7 @@ function pick(s) {
   if(isEquity(s)&&!CWE.canPick(s)){CW.openSearch('main',null,CWE.get(s)?.group||'Aktien');return;}
   closeSide();
   if (s === S.sym) return;
+  saveView();
   if(isEquity(s)||isEquity(S.sym))disposeMainChart();
   S.sym = s; if(isEquity(s)){CWE.remember(s);S.tf=CWE.safeTf(S.tf);}store.set('tf',S.tf);store.set('sym', s);renderBar();
   load(); listDirty = true; detailsDirty = true; renderList(); loadWatchPx();
@@ -204,6 +206,14 @@ $('cwMobileSymbol').addEventListener('click', () => CW.openSearch('main'));
 $('cwWatchReturn').addEventListener('click', closeSide);
 $('cwDetailToggle').addEventListener('click', () => { const show = $('side').classList.toggle('cw-show-details'); $('cwDetailToggle').setAttribute('aria-expanded',show); });
 $('closeSide').addEventListener('click', closeSide);
+function renderWatchDensity() {
+  const detailed = store.get('watchDetailed',false)===true;
+  $('side').classList.toggle('cw-watch-detailed',detailed);
+  $('cwWatchDensity').setAttribute('aria-pressed',String(detailed));
+  $('cwWatchDensity').textContent=detailed?'Detail':'Kompakt';
+}
+$('cwWatchDensity').addEventListener('click',()=>{store.set('watchDetailed',!store.get('watchDetailed',false));renderWatchDensity();});
+renderWatchDensity();
 $('cwWatchOptions').addEventListener('click', () => { const show=$('side').classList.toggle('cw-watch-options'); $('cwWatchOptions').setAttribute('aria-expanded',show); });
 $('cwChangeMode').value = changeMode;
 $('cwChangeMode').addEventListener('change', () => {
@@ -244,7 +254,7 @@ $('addList').addEventListener('click', e => {
   const f = e.target.closest('[data-ifav]');
   if (f) { e.stopPropagation(); const k = f.dataset.ifav, i = S.ifav.indexOf(k); if (i >= 0) S.ifav.splice(i, 1); else S.ifav.push(k); store.set('ifav', S.ifav); renderAdd(); return; }
   const b = e.target.closest('[data-add]'); if (!b) return;
-  if (!CAT[b.dataset.add].overlay) lowerPanesCollapsed = false;
+  if (!CAT[b.dataset.add].overlay) { lowerPanesCollapsed = false; store.set('lowerPanesCollapsed', false); }
   S.inds.push(mkInd(b.dataset.add)); saveInds(); build(); renderAdd();
   toast(CAT[b.dataset.add].name + ' hinzugefügt');
   if (window.innerWidth < 900) $('add').hidden = true;
@@ -304,7 +314,8 @@ function renderCfg() {
   const c = S.cfg, seg = (k, opts) => `<span class="seg">${opts.map(([v, l]) => `<button data-cfg="${k}" data-v="${v}" aria-pressed="${String(c[k]) === String(v)}">${l}</button>`).join('')}</span>`;
   const cb = (k, l) => `<div class="irow"><label class="t" for="cf_${k}">${l}</label><input type="checkbox" class="cb" id="cf_${k}" data-cfgb="${k}" ${c[k] ? 'checked' : ''}></div>`;
   $('cfgBody').innerHTML = `<div class="hsec">Erscheinungsbild</div>
-    <div class="irow"><span class="t">Design</span>${seg('theme', [['auto', 'Auto'], ['light', 'Hell'], ['dark', 'Dunkel']])}</div>
+    <div class="irow"><span class="t">Oberfläche</span><span class="seg"><button data-studio-mode="pro" aria-pressed="${studioMode==='pro'}">Pro</button><button data-studio-mode="classic" aria-pressed="${studioMode==='classic'}">Klassisch</button></span></div>
+    <div class="irow"><span class="t">Farbschema</span>${seg('theme', [['auto', 'Auto'], ['light', 'Hell'], ['dark', 'Dunkel']])}</div>
     ${cb('grid', 'Gitterlinien')}
     ${cb('gridVert', 'Vertikale Gitterlinien')}
     ${cb('gridHorz', 'Horizontale Gitterlinien')}
@@ -332,6 +343,8 @@ function applyCfg(rebuildTimes) {
 }
 function openCfg() { renderCfg(); $('cfg').hidden = false; }
 $('cfgBody').addEventListener('click', e => {
+  const studio = e.target.closest('[data-studio-mode]');
+  if(studio){studioMode=studio.dataset.studioMode==='classic'?'classic':'pro';store.set('studioMode',studioMode);applyTheme();renderCfg();return;}
   const reset = e.target.closest('[data-cfg-reset]'); if (reset) { S.cfg[reset.dataset.cfgReset] = ''; applyCfg(false); return; }
   const b = e.target.closest('[data-cfg]'); if (!b) return;
   const k = b.dataset.cfg, v = b.dataset.v; S.cfg[k] = ['cross','fontSize','rightOffset'].includes(k) ? +v : k === 'utc' ? v === 'true' : v;

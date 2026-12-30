@@ -43,7 +43,7 @@ def run():
                     assert page.locator('#tabs').evaluate('e=>e.getBoundingClientRect().bottom<=innerHeight+1')
                     # Old translucent shell uses a smaller safety gap.
                     page.evaluate("""()=>{const r=document.documentElement;r.classList.add('sa');r.style.setProperty('--st','62px');r.style.setProperty('--appH',innerHeight+'px')}""")
-                    assert page.locator('#chartStage').evaluate('e=>Math.abs(e.getBoundingClientRect().top-72)<1')
+                    assert page.locator('#chartStage').evaluate('e=>Math.abs(e.getBoundingClientRect().top-62)<1')
                     assert page.locator('#top').evaluate('e=>Math.abs(e.getBoundingClientRect().top-72)<1')
                     assert page.locator('#legend').evaluate("e=>e.getBoundingClientRect().top>=document.querySelector('#top').getBoundingClientRect().bottom")
                     assert page.locator('#chartStage').evaluate('e=>e.getBoundingClientRect().height>innerHeight*.75')
@@ -52,6 +52,7 @@ def run():
                     const r=b.getBoundingClientRect();return r.width>=44&&r.height>=44&&r.right<=innerWidth&&r.left>=0
                 })""")
                 assert page.locator('#top [data-cmd=cfg]').evaluate('e=>{const r=e.getBoundingClientRect();return r.width>=44&&r.height>=44&&r.right<=innerWidth}')
+                assert page.locator('#top [data-cmd=cfg]').evaluate("e=>parseFloat(getComputedStyle(e,'::before').top)===6")
                 assert page.locator('#symName').is_hidden() and page.locator('#symPx').is_visible()
                 assert page.locator('#legend .cw-legend-instrument').is_hidden() and page.locator('#chartSource').is_visible()
                 assert page.locator('#tabs .cw-dock-market').is_visible() and page.locator('#tabs .cw-dock-tools').is_visible()
@@ -122,6 +123,14 @@ def run():
                 assert page.locator('#list [data-s=ETHUSDT]').is_visible()
                 page.locator('#q').fill('')
 
+                # Optional larger rows, then reclaim compact density.
+                opened_density = not page.locator('#cwWatchDensity').is_visible()
+                if opened_density:
+                    page.locator('#cwWatchOptions').click()
+                page.locator('#cwWatchDensity').click()
+                assert page.locator('#side').evaluate("e=>e.classList.contains('cw-watch-detailed')")
+                page.locator('#cwWatchDensity').click()
+                if opened_density: page.locator('#cwWatchOptions').click()
                 assert page.locator('#list .it').evaluate_all("xs=>xs.every(e=>{const r=e.getBoundingClientRect();return r.width<=innerWidth && r.height>=64 && e.scrollWidth<=e.clientWidth+1})")
                 if os.environ.get('CW_SCREENSHOTS'):
                     page.screenshot(path=str(ROOT/f"mobile-watchlist-black-{engine.name}-{width}.png"))
@@ -136,7 +145,7 @@ def run():
                 assert page.locator('#cwSymbolResults [data-cw-pick]').first.get_attribute('data-cw-pick')==page.evaluate('S.watch[0]')
                 assert page.locator('#cwDialog .cw-sheet').evaluate('e=>e.getBoundingClientRect().height>innerHeight*.9')
                 assert page.locator('#cwSymbolResults').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
-                assert page.locator('#cwSymbolResults .dot').first.evaluate('e=>{const r=e.getBoundingClientRect();return r.width===r.height&&r.width>=39&&parseFloat(getComputedStyle(e).borderRadius)>=50}')
+                assert page.locator('#cwSymbolResults .dot').first.evaluate('e=>{const r=e.getBoundingClientRect();return r.width===r.height&&r.width>=39&&parseFloat(getComputedStyle(e).borderRadius)===12}')
                 assert page.locator('#cwSymbolResults .cw-market-star').first.is_hidden()
                 page.locator('#cwMarketEdit').click()
                 assert page.locator('#cwSymbolResults .cw-market-star').first.is_visible()
@@ -180,6 +189,16 @@ def run():
                 S.alerts.pop();prim.updateAllViews();return ok;
             }''')
             page.locator('#top [data-cmd=cfg]').click()
+            assert page.evaluate("document.documentElement.dataset.studio")=='pro'
+            page.locator('[data-studio-mode=classic]').click()
+            assert page.evaluate("document.documentElement.dataset.studio")=='classic'
+            assert page.evaluate("store.get('studioMode')")=='classic'
+            page.locator('#cfg .ok[data-close=cfg]').click()
+            page.reload();page.wait_for_function('!!chart && B.length')
+            assert page.evaluate("document.documentElement.dataset.studio")=='classic'
+            page.locator('#top [data-cmd=cfg]').click()
+            page.locator('[data-studio-mode=pro]').click()
+            assert page.evaluate("document.documentElement.dataset.studio")=='pro'
             assert not page.locator('#cf_drawingPriceLabels').is_checked()
             page.locator('#cf_drawingPriceLabels').check()
             page.wait_for_function("S.cfg.drawingPriceLabels === true && prim.priceAxisViews().some(v=>v.backColor()==='#2962ff')")
@@ -220,7 +239,7 @@ def run():
                 legacy.add_init_script("""Object.defineProperty(navigator,'standalone',{value:true});Object.defineProperty(navigator,'userAgent',{value:'iPhone'});Object.defineProperty(screen,'height',{value:874});Object.defineProperty(screen,'width',{value:402});Object.defineProperty(window,'innerHeight',{value:812,configurable:true});document.addEventListener('DOMContentLoaded',()=>{document.documentElement.style.setProperty('--st','62px');document.documentElement.style.setProperty('--sb','34px')},{once:true});""")
                 legacy.goto(url);legacy.wait_for_function('!!chart && B.length')
                 assert legacy.evaluate("document.documentElement.classList.contains('sa-legacy') && parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--appH'))===874")
-                assert legacy.locator('#chartStage').evaluate('e=>Math.abs(e.getBoundingClientRect().top-72)<1')
+                assert legacy.locator('#chartStage').evaluate('e=>Math.abs(e.getBoundingClientRect().top-62)<1')
                 assert legacy.locator('#top').evaluate('e=>Math.abs(e.getBoundingClientRect().top-72)<1')
                 assert legacy.locator('#app').evaluate('e=>Math.abs(e.getBoundingClientRect().bottom-874)<1')
                 assert legacy.locator('#tabs').evaluate('e=>Math.abs(e.getBoundingClientRect().bottom-840)<1')

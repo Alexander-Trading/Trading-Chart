@@ -255,3 +255,9 @@ und direktem Rücksprung zum Chart. Eigene Chartfarben und Hellmodus bleiben.
 - **Ersetzt die EODHD-Anbindung aus früheren Versionen.** Nur direkte Quellen ohne API-Key: bestehende öffentliche Kryptodaten und offizielle verzögerte Xetra-Handelsdateien. EODHD-Key/Quota werden lokal entfernt, keine Anfragen mehr an diesen Anbieter. Alte Watchlist-, Layout- und Zeichnungs-IDs bleiben erhalten; bisherige Originalbörsen-/Indexnotierungen ohne Direktfeed werden nicht mehr in der Marktsuche angeboten und zeigen keine erfundenen Kurse.
 - USA/International: Xetra-EUR-Notierungen aus dem offiziellen Instrumentenkatalog. Einmalige Zustimmung zu den Nutzungsbedingungen startet Katalog- und Kurssynchronisierung gemeinsam. Bei weiterer Nutzung werden verfügbare Dateien gesammelt abgerufen, nicht pro Aktie. Suchalias für bekannte US-Symbole (AAPL, MSFT, NVDA, TSLA, AMZN, GOOGL, META) und BAT (BTI/BATS → BMT/Xetra). Offizielle Originaldateien als Import-Fallback, wenn der Browser einen direkten Download blockiert. Verzögerung mindestens 15 Minuten, lokale Historie wächst ab Abruf; keine Echtzeitkurse oder erfundenen Indexstände.
 - Neue Startsymbole anhand der öffentlichen Stammdaten: https://live.deutsche-boerse.com/equity/amazon-com-inc ; https://live.deutsche-boerse.com/equity/tesla-inc ; https://live.deutsche-boerse.com/equity/alphabet-inc-class-a ; https://live.deutsche-boerse.com/equity/meta-platforms . Keine Daten werden von Chartwerk weiterverteilt.
+
+### Chartwerk Pro (2026-12-31.1)
+
+- Einstellungen → Oberfläche: Pro oder Klassisch, ohne Änderung an Zeichnungen, Kursquellen oder Indikator-Konfigurationen.
+- Kompakte mobile Watchlist; unter Ansichtsoptionen zwischen Kompakt und Detail wechseln.
+- Untere Indikatorfenster und Legendensichtbarkeit werden lokal gespeichert. Zeitfenster werden pro Symbol und Intervall wiederhergestellt, sofern die benötigte Historie bereits geladen ist.
