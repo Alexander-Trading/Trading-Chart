@@ -99,6 +99,18 @@ def run():
         page.wait_for_function("!$('dset').hidden")
         assert not page.evaluate('lowerPanesCollapsed')
         page.evaluate('closeSettings2(false)')
+        # Restart preserves both independent collapse states and time viewport.
+        page.evaluate("toggleLowerPanes();S.coll=true;store.set('coll',true);buildLegend();chart.timeScale().setVisibleLogicalRange({from:B.length-130,to:B.length-30});saveView()")
+        page.wait_for_function("store.get('lowerPanesCollapsed') && store.get('chartViews',{})[viewKey()]")
+        saved_range=page.evaluate("chart.timeScale().getVisibleLogicalRange()")
+        page.reload()
+        page.wait_for_function("!!chart && B.length && chart.panes().length===1 && lowerPanesCollapsed && S.coll")
+        page.wait_for_function("viewReady")
+        restored=page.evaluate("chart.timeScale().getVisibleLogicalRange()")
+        assert abs(restored['from']-saved_range['from'])<2 and abs(restored['to']-saved_range['to'])<2,(saved_range,restored)
+        painted(page)
+        page.evaluate("toggleLowerPanes()");wait(False)
+        painted(page)
         # Desktop mouse double-click should not collapse.
         desktop=browser.new_page(viewport={'width':1440,'height':920})
         setup(desktop)

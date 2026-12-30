@@ -1,6 +1,6 @@
 /* Chartwerk – Kern: Zustand, Daten, Chart, Indikatoren, Legende. Kurse: Binance öffentliche Marktdaten. Charts: TradingView Lightweight Charts (Apache 2.0). */
 const LC = window.LightweightCharts;
-const VERSION = '2026-12-28.9';
+const VERSION = '2026-12-31.1';
 const isEquity = s => typeof s === 'string' && /^(XETRA[A-Z]{2}[A-Z0-9]{10}|INDEX(?:DAX|MDAX|SDAX)|EQ[A-Z0-9]{1,8}_[A-Z0-9_.-]{1,24})$/.test(s);
 const API = ['https://data-api.binance.vision', 'https://api.binance.com'];
 const WSS = ['wss://data-stream.binance.vision', 'wss://stream.binance.com:9443'];
@@ -157,7 +157,31 @@ async function klines(sym, tf, endTime) {
 }
 
 /* ---------- Chart ---------- */
-let lowerPanesCollapsed = false, lowerPaneSizes = null;
+let lowerPanesCollapsed = store.get('lowerPanesCollapsed', false) === true, lowerPaneSizes = null;
+let studioMode = store.get('studioMode', 'pro') === 'classic' ? 'classic' : 'pro';
+let viewReady = false, viewTimer, viewOwner = '';
+const viewKey = () => S.sym + '|' + S.tf;
+function saveView() {
+  clearTimeout(viewTimer);
+  if (!viewReady || !chart || !B.length || loadingMore || viewOwner !== viewKey()) return;
+  const r = chart.timeScale().getVisibleLogicalRange();
+  if (!r || !Number.isFinite(r.from) || !Number.isFinite(r.to) || r.to <= r.from) return;
+  const saved = store.get('chartViews', {}) || {};
+  const anchor = B.length - 1;
+  saved[viewKey()] = { anchor:B[anchor].t0, from:r.from-anchor, to:r.to-anchor, updated:Date.now() };
+  const entries = Object.entries(saved).sort((a,b)=>(b[1]?.updated||0)-(a[1]?.updated||0)).slice(0,40);
+  store.set('chartViews', Object.fromEntries(entries));
+}
+function restoreView() {
+  const v = store.get('chartViews', {})?.[viewKey()];
+  if (!v || !B.length || !Number.isFinite(v.from) || !Number.isFinite(v.to) || v.to<=v.from) return false;
+  const i = B.findIndex(b=>b.t0===v.anchor);
+  if (i<0 || i+v.from<0 || i+v.to<0 || i+v.from>=B.length) return false;
+  chart.timeScale().setVisibleLogicalRange({from:i+v.from,to:i+v.to});
+  return true;
+}
+addEventListener('pagehide', saveView);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveView();});
 let B = [], idx = new Map(), chart = null, cs = null, prim = null;
 let historyError = false, loadingMore = false, noMore = false, loadSeq = 0, hovering = false, pendingRange = null, hoverIdx = null, selId = null, paneRO = null;
 const probe = document.createElement('span'); probe.style.display = 'none'; document.body.appendChild(probe);
@@ -169,6 +193,7 @@ function rgba(col, a) {
 function applyTheme() {
   const t = S.cfg.theme === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : S.cfg.theme;
   document.documentElement.dataset.theme = t;
+  document.documentElement.dataset.studio = studioMode;
   const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
 }
 const priceFmt = (d = P) => ({ type: 'custom', minMove: 10 ** -Math.min(d, 10), formatter: v => fmt(v, d) });
@@ -181,6 +206,7 @@ function pfFor(kind) {
 }
 const scaleMode = () => S.scale === 'log' ? 1 : S.scale === 'pct' ? 2 : 0;
 function disposeMainChart() {
+  viewReady = false; clearTimeout(viewTimer);
   const old = chart;
   chart = null;
   if (paneRO) { paneRO.disconnect(); paneRO = null; }
@@ -231,6 +257,7 @@ function toggleLowerPanes() {
   } finally {
     ts.subscribeVisibleLogicalRangeChange(onRange);
   }
+  store.set('lowerPanesCollapsed', lowerPanesCollapsed);
   buildLegend();
   observeMainPanes();
   if (typeof autoState === 'function') autoState();
@@ -267,11 +294,13 @@ function build() {
   setAll();
   if (pendingRange != null && B.length) applyRange(pendingRange);
   else if (range && B.length) chart.timeScale().setVisibleLogicalRange(range);
-  else showRecent();
+  else if (!restoreView()) showRecent();
   pendingRange = null;
   buildLegend(); if (typeof autoState === 'function') autoState(); if (typeof liqLive === 'function') liqLive();
   observeMainPanes();
   if (typeof CW !== "undefined") CW.mainBuilt();
+  viewOwner = viewKey(); viewReady = true;
+  if (B.length) viewTimer = setTimeout(saveView, 350);
 }
 // Shared by initial builds and restoring lower panes.
 function attachIndicator(x, pi) {
@@ -457,6 +486,7 @@ class FillPrim {
 
 /* ---------- Mehr Historie beim Zurückscrollen ---------- */
 function onRange(r) {
+  if (viewReady && viewOwner === viewKey()) { clearTimeout(viewTimer); viewTimer = setTimeout(saveView, 350); }
   if (!r || loadingMore || noMore || !B.length || r.from > 40 || B.length >= MAX_BARS) return;
   loadMore();
 }
@@ -474,7 +504,7 @@ async function loadMore() {
     B = fixTimes(fresh.concat(B));
     setAll();
     if (r) chart.timeScale().setVisibleLogicalRange({ from: r.from + fresh.length, to: r.to + fresh.length });
-  } catch (e) { /* nächster Scroll versucht es erneut */ } finally { if (seq === loadSeq) loadingMore = false; }
+  } catch (e) { /* nächster Scroll versucht es erneut */ } finally { if (seq === loadSeq) { loadingMore = false; if(viewReady) {clearTimeout(viewTimer);viewTimer=setTimeout(saveView,350);} } }
 }
 
 /* ---------- Legende ---------- */
@@ -670,6 +700,7 @@ function status(t) { const s = $('status'); s.hidden = !t; s.textContent = t || 
 async function load() {
   if(isEquity(S.sym)&&!CWE.allowed(S.tf)){S.tf=CWE.safeTf(S.tf);store.set('tf',S.tf);renderBar();}
   const seq = ++loadSeq, sym = S.sym, tf = S.tf;
+  viewReady = false; clearTimeout(viewTimer);
   noMore = false; historyError = false; loadingMore = false; B = []; resetDrawState();
   if(isEquity(sym))disposeMainChart();
   status('Lade Kursdaten …'); head();

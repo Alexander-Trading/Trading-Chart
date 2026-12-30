@@ -132,7 +132,7 @@ const CW = (() => {
 
   /* ---------- Layouts (lokal, Zeichnungen bleiben symbolbezogen) ---------- */
   function capture() {
-    return { sym:S.sym, tf:S.tf, ctype:S.ctype, scale:S.scale, favs:S.favs.slice(), coll:S.coll,
+    return { sym:S.sym, tf:S.tf, ctype:S.ctype, scale:S.scale, favs:S.favs.slice(), coll:S.coll, lowerPanesCollapsed,
       cfg:clone(S.cfg), inds:S.inds.map(({t,p,c,w,hide,off}) => ({t,p:clone(p),c:clone(c),w,hide,off:clone(off)})),
       workspace:clone(config), range:chart && B.length ? chart.timeScale().getVisibleRange() : null };
   }
@@ -150,11 +150,13 @@ const CW = (() => {
     if (!w?.state) return;
     const prev = saved.find(x => x.id === active);
     if (auto && prev && prev !== w) snapshotInto(prev);
+    saveView();
     const v = w.state; active = w.id; config = sanitizeCfg(v.workspace || {});
     S.sym = validSym(v.sym) ? v.sym : S.sym; S.tf = validTf(v.tf) ? v.tf : S.tf;
     S.ctype = CTYPES.some(x => x[0] === v.ctype) ? v.ctype : 'candles';
     S.scale = ['normal','log','pct'].includes(v.scale) ? v.scale : 'normal';
     S.favs = Array.isArray(v.favs) ? v.favs.filter(validTf) : S.favs;
+    lowerPanesCollapsed = !!v.lowerPanesCollapsed; lowerPaneSizes = null; store.set('lowerPanesCollapsed',lowerPanesCollapsed);
     S.coll = !!v.coll; S.cfg = Object.assign({}, S.cfg, v.cfg || {});
     if (Array.isArray(v.inds)) S.inds = v.inds.filter(x => CAT[x.t]).map(x => { const a=mkInd(x.t,x); a.w=[1,2,3,4].includes(x.w)?x.w:2; a.hide=!!x.hide; return a; });
     for (const k of ['sym','tf','ctype','scale','favs','coll']) store.set(k,S[k]);
@@ -377,6 +379,7 @@ const CW = (() => {
   function toMain(i) {
     const c=config.aux[i]; if(!c)return;
     const sym=auxSymbol(c), tf=c.tf; config.aux[i]={...c,sym:S.sym,tf:S.tf};
+    saveView();
     previousMainSymbol=sym; S.sym=sym;S.tf=tf;store.set('sym',sym);store.set('tf',tf);save();
     disposeMainChart(); renderBar();renderAux();load();renderList();head();loadWatchPx();connect();
   }

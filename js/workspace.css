@@ -740,3 +740,57 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
  .dlg>.sheet .sfoot button{min-height:44px;border-radius:12px}
  .dlg>.sheet .sfoot .ok{background:var(--acc);color:white}
 }
+
+/* Chartwerk Pro: opt-in/out styling only. All Classic rules stay untouched. */
+:root[data-studio=pro] #side .it{font-variant-numeric:tabular-nums}
+:root[data-studio=pro] #side .it .n,:root[data-studio=pro] #side .it .v{letter-spacing:-.02em}
+:root[data-studio=pro] #side .cw-group{color:var(--dim);font-weight:650}
+:root[data-studio=pro] #cfgBody [data-studio-mode]{min-height:36px;padding:0 12px}
+:root[data-studio=pro] #cfgBody [data-studio-mode][aria-pressed=true]{color:var(--acc);background:var(--accT)}
+@media(max-width:899px){
+ :root[data-studio=pro].sa #app:has(#chartStage[data-layout="1"]){padding-top:max(12px,var(--st))}
+ :root[data-studio=pro].sa #app:has(#chartStage[data-layout="1"]) #legend{top:calc(46px + max(0px,var(--cw-safe-top) - max(12px,var(--st))))}
+ :root[data-studio=pro] #top #star,:root[data-studio=pro] #top>.tb[data-cmd=cfg]{position:relative;isolation:isolate;border:0;background:transparent;box-shadow:none}
+ :root[data-studio=pro] #top #star::before,:root[data-studio=pro] #top>.tb[data-cmd=cfg]::before{content:"";position:absolute;inset:6px;border-radius:10px;background:var(--panel);border:1px solid var(--line);z-index:-1;pointer-events:none}
+ :root[data-studio=pro] #top #star svg,:root[data-studio=pro] #top>.tb[data-cmd=cfg] svg{width:18px;height:18px}
+ :root[data-studio=pro] #top #symBtn{border-radius:8px;backdrop-filter:none;-webkit-backdrop-filter:none}
+ :root[data-studio=pro] #tabs.cw-mobile-dock{margin:3px 8px max(5px,var(--sb));gap:5px;border-radius:20px}
+ :root[data-studio=pro] #tabs.cw-mobile-dock>div{border-radius:15px;background:var(--panel);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;padding:2px}
+ :root[data-studio=pro] #tabs.cw-mobile-dock button{height:44px;min-height:44px;border-radius:9px}
+ :root[data-studio=pro] #tabs.cw-mobile-dock button svg{width:20px;height:20px}
+ :root[data-studio=pro] #side[data-panel=watch] .sideHead{padding:4px 12px 6px;gap:4px 6px}
+ :root[data-studio=pro] #side[data-panel=watch] #cwSideTitle{font-size:23px}
+ :root[data-studio=pro] #side[data-panel=watch] #q{border-radius:10px}
+ :root[data-studio=pro] #side #cwWatchControls{padding:0 12px 5px}
+ :root[data-studio=pro] #side #list{padding:0 10px}
+ :root[data-studio=pro] #side .cw-group{padding:9px 5px 5px;border-bottom:1px solid var(--line)}
+ :root[data-studio=pro] #side .it{min-height:64px;padding:6px 5px;border-bottom:1px solid var(--line);border-radius:0}
+ :root[data-studio=pro] #side .it .dot{width:36px;height:36px;border-radius:12px;font-size:16px;box-shadow:none}
+ :root[data-studio=pro] #side .it .n{font-size:16px;gap:8px;font-weight:650}
+ :root[data-studio=pro] #side .it .v{font-size:16px;font-weight:600}
+ :root[data-studio=pro] #side .it .n .cw-watch-name{font-size:12px;margin-top:3px}
+ :root[data-studio=pro] #side .it.cur{background:var(--panel);box-shadow:inset 2px 0 var(--acc)}
+ :root[data-studio=pro] #side .it.cur .dot{outline:none}
+ :root[data-studio=pro] #side #cwWatchFooter{padding:5px 10px 3px}
+ :root[data-studio=pro] #side #cwWatchReturn,:root[data-studio=pro] #side #cwDetailToggle{min-height:56px;border-radius:12px;background:var(--panel)!important;border-color:var(--line)!important}
+ :root[data-studio=pro] .dlg>.sheet{border-radius:20px 20px 12px 12px;background:var(--bg);box-shadow:none}
+ :root[data-studio=pro] .dlg>.sheet h2{font-weight:650;letter-spacing:-.025em}
+ :root[data-studio=pro] .cw-sheet-search,:root[data-studio=pro] #cwDialog[data-kind=search] .cw-input{border-radius:10px}
+ :root[data-studio=pro] #cwDialog[data-kind=search] .cw-market-result .dot{border-radius:12px;box-shadow:none}
+ :root[data-studio=pro] #cwDialog[data-kind=search] .cw-market-result .cw-search-row{min-height:66px}
+ :root[data-studio=pro] #dsheet .dtile{border-radius:11px}
+ :root[data-studio=pro] #add .addIt .fav{border-radius:10px}
+}
+@media(max-width:350px){
+ :root[data-studio=pro] #tabs.cw-mobile-dock{margin-inline:2px;gap:3px}
+ :root[data-studio=pro] #side .it .dot{width:32px;height:32px;border-radius:10px}
+ :root[data-studio=pro] #side .it .n,:root[data-studio=pro] #side .it .v{font-size:15px}
+ :root[data-studio=pro] #side .it .n .cw-watch-name{font-size:11px}
+}
+
+#cwWatchDensity{display:none}
+@media(max-width:899px){
+ :root[data-studio=pro] #side.cw-watch-options #cwWatchDensity{display:block;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-size:12px}
+ :root[data-studio=pro] #side.cw-watch-detailed .it{min-height:74px}
+ :root[data-studio=pro] #side.cw-watch-detailed .it .n .cw-watch-name{font-size:13px}
+}
