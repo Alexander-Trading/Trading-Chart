@@ -268,3 +268,10 @@ und direktem Rücksprung zum Chart. Eigene Chartfarben und Hellmodus bleiben.
 - A compact drawing sheet expands upward via its grip or the accessible arrow; search, tool favorites and downward dismissal remain available.
 - Analysis hub, watchlist and settings share Chartwerk's own visual language. Classic stays selectable; the existing storage keys and drawings remain unchanged.
 - Browser regression tests cover sheet expansion, search, favorites, hub, classic mode and persisted chart range/pane state.
+
+
+### Compact Chartwerk (2026-12-31.3)
+- Mobile: 13px regular quote, 12px daily change, compact symbol identity, no redundant Binance legend row; equity source disclosure retained.
+- 14px overlay icons with 44px interaction targets; compact indicator disclosure and icon-only floating dock.
+- Single interface: legacy classic preference is migrated, with other user data unchanged.
+- Opaque iOS standalone safe-area boundary; browser regression checks cover font size, visibility, mobile geometry and upgrade persistence. Existing iOS-installed system chrome may still be controlled by the operating system.

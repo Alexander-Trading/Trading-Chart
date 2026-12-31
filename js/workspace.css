@@ -745,8 +745,6 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 :root[data-studio=pro] #side .it{font-variant-numeric:tabular-nums}
 :root[data-studio=pro] #side .it .n,:root[data-studio=pro] #side .it .v{letter-spacing:-.02em}
 :root[data-studio=pro] #side .cw-group{color:var(--dim);font-weight:650}
-:root[data-studio=pro] #cfgBody [data-studio-mode]{min-height:36px;padding:0 12px}
-:root[data-studio=pro] #cfgBody [data-studio-mode][aria-pressed=true]{color:var(--acc);background:var(--accT)}
 @media(max-width:899px){
  :root[data-studio=pro].sa #app:has(#chartStage[data-layout="1"]){padding-top:max(12px,var(--st))}
  :root[data-studio=pro].sa #app:has(#chartStage[data-layout="1"]) #legend{top:calc(46px + max(0px,var(--cw-safe-top) - max(12px,var(--st))))}
@@ -850,4 +848,104 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 }
 @media(prefers-reduced-motion:reduce){
  :root[data-studio=pro] #dsheet>.sheet{transition:none}
+}
+
+/* Compact mobile canvas (2026-12-31.3). The 44px interaction targets are
+   kept separate from the much smaller visible chrome. */
+@media(max-width:899px){
+ :root[data-studio=pro]{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+ /* Fresh standalone installs have a system-owned status bar; legacy installs
+    have an inset in the viewport. Keep it opaque, not a blurred chart layer. */
+ :root[data-studio=pro].sa #app:has(#chartStage[data-layout="1"]){
+   --cw-safe-top:calc(var(--st) + 4px);
+   padding-top:var(--cw-safe-top)
+ }
+ :root[data-studio=pro].sa-legacy #app:has(#chartStage[data-layout="1"]){
+   --cw-safe-top:calc(var(--st) + 10px)
+ }
+ :root[data-studio=pro].sa #iosEdge{height:calc(var(--st) + 4px);background:var(--bg);filter:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+ :root[data-studio=pro].sa-legacy #iosEdge{height:calc(var(--st) + 10px)}
+ :root[data-studio=pro] #app:has(#chartStage[data-layout="1"]) #top{
+   height:44px;gap:0;padding:0 2px 0 7px;right:calc(var(--sr) + 70px);
+   background:transparent;overflow:visible;filter:none;backdrop-filter:none;-webkit-backdrop-filter:none
+ }
+ :root[data-studio=pro] #app:has(#chartStage[data-layout="1"]) #top #symBtn{
+   position:relative;justify-content:flex-start;align-items:center;gap:0;
+   padding:0 2px;min-width:0;background:transparent;text-shadow:none;
+   filter:none;backdrop-filter:none;-webkit-backdrop-filter:none
+ }
+ :root[data-studio=pro] #app:has(#chartStage[data-layout="1"]) #top #symBtn .meta{gap:3px;line-height:1.15;overflow:hidden}
+ :root[data-studio=pro] #app:has(#chartStage[data-layout="1"]) #top #symBtn .nm{
+   display:block;font-size:12px;font-weight:500;line-height:14px;letter-spacing:.015em;
+   padding-left:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;
+   color:var(--ink)
+ }
+ :root[data-studio=pro] #app:has(#chartStage[data-layout="1"]) #top #symBtn .logo{
+   display:grid;position:absolute;left:2px;top:7px;width:14px;height:14px;
+   border-radius:5px;font-size:10px;font-weight:600;line-height:14px
+ }
+ :root[data-studio=pro] #app:has(#chartStage[data-layout="1"]) #top #symBtn .row2{
+   flex-wrap:nowrap;gap:5px;max-width:100%;overflow:hidden
+ }
+ :root[data-studio=pro] #app:has(#chartStage[data-layout="1"]) #top #symBtn .px{
+   font-size:13px;font-weight:400;line-height:16px;letter-spacing:0;
+   font-variant-numeric:tabular-nums;white-space:nowrap
+ }
+ :root[data-studio=pro] #app:has(#chartStage[data-layout="1"]) #top #symBtn .chg{
+   font-size:12px;font-weight:400;line-height:16px;letter-spacing:0;white-space:nowrap
+ }
+ :root[data-studio=pro] #top #symBtn:has(.chg.up) .px{color:var(--up)}
+ :root[data-studio=pro] #top #symBtn:has(.chg.down) .px{color:var(--down)}
+ :root[data-studio=pro] #top #star::before,:root[data-studio=pro] #top>.tb[data-cmd=cfg]::before{
+   inset:10px;border-radius:6px;background:var(--panel);border-color:var(--line)
+ }
+ :root[data-studio=pro] #top #star svg,:root[data-studio=pro] #top>.tb[data-cmd=cfg] svg{width:14px;height:14px}
+ :root[data-studio=pro] #app:has(#chartStage[data-layout="1"]) #legend,
+ :root[data-studio=pro].sa #app:has(#chartStage[data-layout="1"]) #legend{
+   left:9px;top:44px;max-width:calc(100% - 78px)
+ }
+ /* Keep the actual data-source title on desktops and equity charts, which
+    need the delayed/source disclosure. Hide the redundant crypto-only row. */
+ :root[data-studio=pro] #chartStage[data-layout="1"] #legend .ttl:has(#chartSource[data-crypto="true"]){display:none}
+ :root[data-studio=pro] #legend .lcoll{
+   position:relative;isolation:isolate;min-width:44px;min-height:32px;height:32px;
+   margin:0;padding:0 6px;gap:3px;background:transparent;border:0;
+   color:var(--dim);font-size:11px;font-weight:450
+ }
+ :root[data-studio=pro] #legend .lcoll::before{
+   content:"";position:absolute;inset:4px 3px;border:1px solid var(--line);
+   border-radius:6px;background:var(--panel);z-index:-1
+ }
+ :root[data-studio=pro] #legend .lcoll svg{width:13px;height:13px}
+ :root[data-studio=pro] #legend .lrow{min-height:20px;font-size:11px}
+ :root[data-studio=pro] #paneToggle,:root[data-studio=pro] #undoFab{
+   background:transparent;border:0;isolation:isolate
+ }
+ :root[data-studio=pro] #paneToggle::before,:root[data-studio=pro] #undoFab::before{
+   content:"";position:absolute;inset:8px;background:var(--panel);border:1px solid var(--line);border-radius:8px;z-index:-1
+ }
+ :root[data-studio=pro] #paneToggle svg,:root[data-studio=pro] #undoFab svg{width:16px;height:16px}
+ /* A low, single floating rail. Symbol and interval are text, tool
+    actions are icons with their existing accessible names. */
+ :root[data-studio=pro] #tabs.cw-mobile-dock{
+   grid-template-columns:minmax(108px,1fr) minmax(176px,1.42fr);
+   min-height:44px;gap:0;padding:0 3px;border-radius:23px;margin:2px 8px max(3px,var(--sb));
+   background:var(--panel);box-shadow:none
+ }
+ :root[data-studio=pro] #tabs.cw-mobile-dock>div{padding:0;border:0;align-items:center}
+ :root[data-studio=pro] #tabs.cw-mobile-dock>.cw-dock-market{grid-template-columns:minmax(0,1fr) 44px;border-right:1px solid var(--line);gap:0}
+ :root[data-studio=pro] #tabs.cw-mobile-dock button{height:44px;min-height:44px;gap:0;padding:0 2px;font-weight:500}
+ :root[data-studio=pro] #tabs.cw-mobile-dock button small{display:none}
+ :root[data-studio=pro] #tabs.cw-mobile-dock button svg{width:20px;height:20px}
+ :root[data-studio=pro] #tabs.cw-mobile-dock #cwMobileSymbol{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:4px;padding:0 2px}
+ :root[data-studio=pro] #cwDockLogo{display:grid;width:22px;height:22px;border-radius:7px;font-size:14px}
+ :root[data-studio=pro] #tabs.cw-mobile-dock #cwMobileSymbolText{font-size:11px!important;font-weight:500;letter-spacing:0;white-space:nowrap;align-self:center;line-height:1.2}
+ :root[data-studio=pro] #tabs.cw-mobile-dock #cwMobileTf{background:none;border:0}
+ :root[data-studio=pro] #tabs.cw-mobile-dock #cwMobileTf .tfLbl{font-size:13px;font-weight:500}
+}
+@media(max-width:350px){
+ :root[data-studio=pro] #app:has(#chartStage[data-layout="1"]) #top{right:calc(var(--sr) + 60px);padding-left:4px}
+ :root[data-studio=pro] #tabs.cw-mobile-dock{margin-inline:2px;padding-inline:1px}
+ :root[data-studio=pro] #tabs.cw-mobile-dock #cwMobileSymbol{gap:2px}
+ :root[data-studio=pro] #cwDockLogo{width:18px;height:18px;font-size:11px}
 }

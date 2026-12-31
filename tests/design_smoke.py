@@ -37,26 +37,33 @@ def run():
                     # so assert the fixed opaque colour edge and viewport geometry.
                     assert page.locator('meta[name=apple-mobile-web-app-status-bar-style]').count()==0
                     page.evaluate("""()=>{const r=document.documentElement;r.classList.add('sa');r.style.setProperty('--st','0px');r.style.setProperty('--appH',innerHeight+'px')}""")
-                    assert page.locator('#iosEdge').evaluate("""e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.top===0 && r.width===innerWidth && r.height>=11 && s.position==='fixed' && s.backgroundColor===tc('--bg') && s.backdropFilter==='none'}""")
-                    assert page.locator('#chartStage').evaluate('e=>Math.abs(e.getBoundingClientRect().top-12)<1 && e.getBoundingClientRect().height>innerHeight*.85')
-                    assert page.locator('#top').evaluate('e=>Math.abs(e.getBoundingClientRect().top-12)<1')
+                    assert page.locator('#iosEdge').evaluate("""e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.top===0 && r.width===innerWidth && r.height>=4 && s.position==='fixed' && s.backgroundColor===tc('--bg') && s.backdropFilter==='none'}""")
+                    assert page.locator('#chartStage').evaluate('e=>Math.abs(e.getBoundingClientRect().top-4)<1 && e.getBoundingClientRect().height>innerHeight*.85')
+                    assert page.locator('#top').evaluate('e=>Math.abs(e.getBoundingClientRect().top-4)<1')
                     assert page.locator('#tabs').evaluate('e=>e.getBoundingClientRect().bottom<=innerHeight+1')
                     # Old translucent shell uses a smaller safety gap.
-                    page.evaluate("""()=>{const r=document.documentElement;r.classList.add('sa');r.style.setProperty('--st','62px');r.style.setProperty('--appH',innerHeight+'px')}""")
-                    assert page.locator('#chartStage').evaluate('e=>Math.abs(e.getBoundingClientRect().top-62)<1')
+                    page.evaluate("""()=>{const r=document.documentElement;r.classList.add('sa','sa-legacy');r.style.setProperty('--st','62px');r.style.setProperty('--appH',innerHeight+'px')}""")
+                    assert page.locator('#chartStage').evaluate('e=>Math.abs(e.getBoundingClientRect().top-72)<1')
                     assert page.locator('#top').evaluate('e=>Math.abs(e.getBoundingClientRect().top-72)<1')
                     assert page.locator('#legend').evaluate("e=>e.getBoundingClientRect().top>=document.querySelector('#top').getBoundingClientRect().bottom")
                     assert page.locator('#chartStage').evaluate('e=>e.getBoundingClientRect().height>innerHeight*.75')
-                    page.evaluate("""()=>{const r=document.documentElement;r.classList.remove('sa');r.style.removeProperty('--st');r.style.removeProperty('--appH')}""")
+                    page.evaluate("""()=>{const r=document.documentElement;r.classList.remove('sa','sa-legacy');r.style.removeProperty('--st');r.style.removeProperty('--appH')}""")
                 assert page.locator('#tabs').evaluate("""e=>Array.from(e.querySelectorAll('button')).every(b=>{
                     const r=b.getBoundingClientRect();return r.width>=44&&r.height>=44&&r.right<=innerWidth&&r.left>=0
                 })""")
                 assert page.locator('#top [data-cmd=cfg]').evaluate('e=>{const r=e.getBoundingClientRect();return r.width>=44&&r.height>=44&&r.right<=innerWidth}')
-                assert page.locator('#top [data-cmd=cfg]').evaluate("e=>parseFloat(getComputedStyle(e,'::before').top)===6")
-                assert page.locator('#symName').is_hidden() and page.locator('#symPx').is_visible()
-                assert page.locator('#legend .cw-legend-instrument').is_hidden() and page.locator('#chartSource').is_visible()
+                assert page.locator('#top [data-cmd=cfg]').evaluate("e=>parseFloat(getComputedStyle(e,'::before').top)===10")
+                assert page.locator('#symName').is_visible() and page.locator('#symPx').is_visible()
+                assert page.locator('#symPx').evaluate("e=>getComputedStyle(e).fontSize==='13px' && getComputedStyle(e).fontWeight==='400'")
+                assert page.locator('#symChg').evaluate("e=>getComputedStyle(e).fontSize==='12px' && getComputedStyle(e).fontWeight==='400'")
+                assert page.locator('#top #symBtn').evaluate("e=>getComputedStyle(e).backgroundColor==='rgba(0, 0, 0, 0)' && getComputedStyle(e).textShadow==='none' && getComputedStyle(e).backdropFilter==='none'")
+                assert page.locator('#star svg').evaluate("e=>e.getBoundingClientRect().width===14")
+                assert page.locator('#tabs').evaluate("e=>e.getBoundingClientRect().height<=48")
+                assert page.locator('#tabs button small:visible').count()==0
+                assert page.locator('#legend .cw-legend-instrument').is_hidden() and page.locator('#chartSource').is_hidden()
                 assert page.locator('#tabs .cw-dock-market').is_visible() and page.locator('#tabs .cw-dock-tools').is_visible()
                 assert page.locator('#cwDockLogo').is_visible()
+                assert page.locator('#cwMobileSymbol').evaluate("""e=>{const a=e.querySelector('#cwDockLogo').getBoundingClientRect(),b=e.querySelector('#cwMobileSymbolText').getBoundingClientRect();return Math.abs(a.top+a.height/2-b.top-b.height/2)<2}""")
                 assert page.locator('#tabs .cw-dock-market').evaluate("e=>e.getBoundingClientRect().right<=document.querySelector('#tabs .cw-dock-tools').getBoundingClientRect().left")
                 assert page.locator('#tabs .cw-dock-tools').evaluate("e=>e.scrollWidth<=e.clientWidth+1")
             else:
@@ -64,6 +71,7 @@ def run():
 
             if os.environ.get('CW_SCREENSHOTS'):
                 page.screenshot(path=str(ROOT/f"{'mobile' if mobile else 'desktop'}-design-{width}.png"))
+                if mobile: page.screenshot(path=str(ROOT/f'mobile-compact-{engine.name}-{width}.png'))
             if mobile:
                 # Fresh drawing and indicator libraries: searchable cards, independent favorites,
                 # selection and close controls remain functional.
@@ -202,15 +210,15 @@ def run():
             }''')
             page.locator('#top [data-cmd=cfg]').click()
             assert page.evaluate("document.documentElement.dataset.studio")=='pro'
-            page.locator('[data-studio-mode=classic]').click()
-            assert page.evaluate("document.documentElement.dataset.studio")=='classic'
-            assert page.evaluate("store.get('studioMode')")=='classic'
+            assert page.locator('[data-studio-mode]').count()==0
+            # A user upgrading with the old Classic preference is migrated,
+            # while their persisted drawings and all other settings survive.
+            page.evaluate("store.set('studioMode','classic')")
             page.locator('#cfg .ok[data-close=cfg]').click()
             page.reload();page.wait_for_function('!!chart && B.length')
-            assert page.evaluate("document.documentElement.dataset.studio")=='classic'
+            assert page.evaluate("document.documentElement.dataset.studio==='pro' && store.get('studioMode')==='pro' && curDraws().length===3")
             page.locator('#top [data-cmd=cfg]').click()
-            page.locator('[data-studio-mode=pro]').click()
-            assert page.evaluate("document.documentElement.dataset.studio")=='pro'
+            assert page.locator('[data-studio-mode]').count()==0
             assert not page.locator('#cf_drawingPriceLabels').is_checked()
             page.locator('#cf_drawingPriceLabels').check()
             page.wait_for_function("S.cfg.drawingPriceLabels === true && prim.priceAxisViews().some(v=>v.backColor()==='#2962ff')")
@@ -239,7 +247,7 @@ def run():
                 page.add_init_script("""Object.defineProperty(navigator,'standalone',{value:true});Object.defineProperty(navigator,'userAgent',{value:'iPhone'});Object.defineProperty(screen,'height',{value:906});Object.defineProperty(screen,'width',{value:390});""")
                 page.reload();page.wait_for_function('!!chart && B.length')
                 assert page.evaluate("document.documentElement.classList.contains('sa') && parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--appH'))===innerHeight")
-                assert page.locator('#top').evaluate('e=>Math.abs(e.getBoundingClientRect().top-12)<1')
+                assert page.locator('#top').evaluate('e=>Math.abs(e.getBoundingClientRect().top-4)<1')
                 assert page.locator('#tabs').evaluate('e=>e.getBoundingClientRect().bottom<=innerHeight+1')
                 assert page.locator('#iosEdge').evaluate("e=>getComputedStyle(e).backgroundColor===tc('--bg')")
                 # Reproduce the user's 402×874 physical display: legacy PWA
@@ -251,10 +259,12 @@ def run():
                 legacy.add_init_script("""Object.defineProperty(navigator,'standalone',{value:true});Object.defineProperty(navigator,'userAgent',{value:'iPhone'});Object.defineProperty(screen,'height',{value:874});Object.defineProperty(screen,'width',{value:402});Object.defineProperty(window,'innerHeight',{value:812,configurable:true});document.addEventListener('DOMContentLoaded',()=>{document.documentElement.style.setProperty('--st','62px');document.documentElement.style.setProperty('--sb','34px')},{once:true});""")
                 legacy.goto(url);legacy.wait_for_function('!!chart && B.length')
                 assert legacy.evaluate("document.documentElement.classList.contains('sa-legacy') && parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--appH'))===874")
-                assert legacy.locator('#chartStage').evaluate('e=>Math.abs(e.getBoundingClientRect().top-62)<1')
+                assert legacy.locator('#chartStage').evaluate('e=>Math.abs(e.getBoundingClientRect().top-72)<1')
                 assert legacy.locator('#top').evaluate('e=>Math.abs(e.getBoundingClientRect().top-72)<1')
                 assert legacy.locator('#app').evaluate('e=>Math.abs(e.getBoundingClientRect().bottom-874)<1')
                 assert legacy.locator('#tabs').evaluate('e=>Math.abs(e.getBoundingClientRect().bottom-840)<1')
+                if os.environ.get('CW_SCREENSHOTS'):
+                    legacy.screenshot(path=str(ROOT/f'mobile-compact-legacy-{engine.name}.png'))
                 # Keyboard-sized viewport reduction must not stretch to full screen.
                 legacy.evaluate("Object.defineProperty(window,'innerHeight',{value:500,configurable:true});dispatchEvent(new Event('resize'))")
                 assert legacy.evaluate("!document.documentElement.classList.contains('sa-legacy') && parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--appH'))===500")

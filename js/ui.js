@@ -314,7 +314,6 @@ function renderCfg() {
   const c = S.cfg, seg = (k, opts) => `<span class="seg">${opts.map(([v, l]) => `<button data-cfg="${k}" data-v="${v}" aria-pressed="${String(c[k]) === String(v)}">${l}</button>`).join('')}</span>`;
   const cb = (k, l) => `<div class="irow"><label class="t" for="cf_${k}">${l}</label><input type="checkbox" class="cb" id="cf_${k}" data-cfgb="${k}" ${c[k] ? 'checked' : ''}></div>`;
   $('cfgBody').innerHTML = `<div class="hsec">Erscheinungsbild</div>
-    <div class="irow"><span class="t">Oberfläche</span><span class="seg"><button data-studio-mode="pro" aria-pressed="${studioMode==='pro'}">Pro 2.0</button><button data-studio-mode="classic" aria-pressed="${studioMode==='classic'}">Klassisch</button></span></div>
     <div class="irow"><span class="t">Farbschema</span>${seg('theme', [['auto', 'Auto'], ['light', 'Hell'], ['dark', 'Dunkel']])}</div>
     ${cb('grid', 'Gitterlinien')}
     ${cb('gridVert', 'Vertikale Gitterlinien')}
@@ -343,8 +342,6 @@ function applyCfg(rebuildTimes) {
 }
 function openCfg() { renderCfg(); $('cfg').hidden = false; }
 $('cfgBody').addEventListener('click', e => {
-  const studio = e.target.closest('[data-studio-mode]');
-  if(studio){studioMode=studio.dataset.studioMode==='classic'?'classic':'pro';store.set('studioMode',studioMode);applyTheme();renderCfg();return;}
   const reset = e.target.closest('[data-cfg-reset]'); if (reset) { S.cfg[reset.dataset.cfgReset] = ''; applyCfg(false); return; }
   const b = e.target.closest('[data-cfg]'); if (!b) return;
   const k = b.dataset.cfg, v = b.dataset.v; S.cfg[k] = ['cross','fontSize','rightOffset'].includes(k) ? +v : k === 'utc' ? v === 'true' : v;
