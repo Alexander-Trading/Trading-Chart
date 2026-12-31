@@ -1,6 +1,6 @@
 /* Chartwerk – Kern: Zustand, Daten, Chart, Indikatoren, Legende. Kurse: Binance öffentliche Marktdaten. Charts: TradingView Lightweight Charts (Apache 2.0). */
 const LC = window.LightweightCharts;
-const VERSION = '2026-12-31.2';
+const VERSION = '2026-12-31.3';
 const isEquity = s => typeof s === 'string' && /^(XETRA[A-Z]{2}[A-Z0-9]{10}|INDEX(?:DAX|MDAX|SDAX)|EQ[A-Z0-9]{1,8}_[A-Z0-9_.-]{1,24})$/.test(s);
 const API = ['https://data-api.binance.vision', 'https://api.binance.com'];
 const WSS = ['wss://data-stream.binance.vision', 'wss://stream.binance.com:9443'];
@@ -158,7 +158,9 @@ async function klines(sym, tf, endTime) {
 
 /* ---------- Chart ---------- */
 let lowerPanesCollapsed = store.get('lowerPanesCollapsed', false) === true, lowerPaneSizes = null;
-let studioMode = store.get('studioMode', 'pro') === 'classic' ? 'classic' : 'pro';
+// The new interface is the only mode. Migrate just this preference; leave all chart/user storage untouched.
+const studioMode = 'pro';
+if (store.get('studioMode') !== 'pro') store.set('studioMode', 'pro');
 let viewReady = false, viewTimer, viewOwner = '';
 const viewKey = () => S.sym + '|' + S.tf;
 function saveView() {
@@ -536,7 +538,7 @@ function lrow(x) {
 function buildLegend() {
   const [base, q] = split(S.sym), tf = TF(S.tf)[1], ov = S.inds.filter(x => CAT[x.t].overlay);
   const chev = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${S.coll ? 'M4 6l4 4 4-4' : 'M4 10l4-4 4 4'}"/></svg>`;
-  $('legend').innerHTML = `<div class="row ttl"><b><span class="cw-legend-instrument">${esc(base)} / ${esc(q)} · ${esc(tf)} · </span><span id="chartSource">${isEquity(S.sym)?esc(CWE.source(S.sym)):"Binance"}</span></b></div>${S.cfg.ohlc ? '<div class="row num" id="ohlc"></div>' : ''}`
+  $('legend').innerHTML = `<div class="row ttl"><b><span class="cw-legend-instrument">${esc(base)} / ${esc(q)} · ${esc(tf)} · </span><span id="chartSource" data-crypto="${!isEquity(S.sym)}">${isEquity(S.sym)?esc(CWE.source(S.sym)):"Binance"}</span></b></div>${S.cfg.ohlc ? '<div class="row num" id="ohlc"></div>' : ''}`
     + (S.coll ? '' : ov.map(lrow).join(''))
     + (S.inds.length ? `<button class="lcoll" data-act="coll" aria-expanded="${!S.coll}" aria-label="${S.coll ? 'Indikator-Beschriftungen einblenden' : 'Indikator-Beschriftungen ausblenden'}" title="${S.coll ? 'Indikator-Beschriftungen einblenden' : 'Indikator-Beschriftungen ausblenden'}">${chev}${S.coll ? S.inds.length : ''}</button>` : '');
   const lowerCount = S.inds.filter(x => !CAT[x.t].overlay).length;
@@ -591,6 +593,7 @@ function legend(i) {
     const label = isEquity(S.sym) ? CWE.source(S.sym) + (CWE.dateFor(S.sym) ? ' · '+CWE.dateFor(S.sym) : '') : mixed ? name + (B[i]?.historySource ? ' (Historie)' : ' + USD-Historie') :
       (historyError ? 'Binance · ältere Daten nicht erreichbar' : 'Binance');
     if (source.textContent !== label) source.textContent = label;
+    source.dataset.crypto = String(!isEquity(S.sym) && label === 'Binance');
     source.title = mixed ? 'Historische Kerzen: Bitstamp BTC/USD als Näherung für BTC/USDT; ab Binance-Start echte Binance-Kurse. Handelsvolumen stammt jeweils vom angezeigten Anbieter.' : label;
   }
   const o = $('ohlc');
