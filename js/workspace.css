@@ -794,3 +794,60 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
  :root[data-studio=pro] #side.cw-watch-detailed .it{min-height:74px}
  :root[data-studio=pro] #side.cw-watch-detailed .it .n .cw-watch-name{font-size:13px}
 }
+
+/* Pro 2.0 — compact chart canvas and consistent, original Chartwerk surfaces.
+   Scope all additions to Pro so the Classic preference remains reversible. */
+:root[data-studio=pro] #cwDrawExpand{display:none}
+#cwDrawExpand{display:none}
+@media(max-width:899px){
+ :root[data-studio=pro] #app:has(#chartStage[data-layout="1"]) #top #symBtn{flex:1 1 0;min-width:0;background:transparent;padding-inline:5px;text-shadow:0 1px 3px var(--bg),0 0 5px var(--bg)}
+ :root[data-studio=pro] #app:has(#chartStage[data-layout="1"]) #top #symBtn .row2{flex-wrap:wrap;column-gap:5px;row-gap:0}
+ :root[data-studio=pro] #top #symBtn .px{font-weight:650;font-variant-numeric:tabular-nums}
+ :root[data-studio=pro] #top #star::before,:root[data-studio=pro] #top>.tb[data-cmd=cfg]::before{background:color-mix(in srgb,var(--panel) 76%,transparent);border-radius:8px}
+ :root[data-studio=pro] #tabs.cw-mobile-dock{background:color-mix(in srgb,var(--panel) 95%,var(--acc) 5%);border:1px solid var(--line);padding:2px;gap:3px;margin-top:2px;box-shadow:0 3px 12px rgb(0 0 0/.22)}
+ :root[data-studio=pro] #tabs.cw-mobile-dock>div{background:transparent;border:0;padding:1px}
+ :root[data-studio=pro] #tabs.cw-mobile-dock>.cw-dock-market{border-right:1px solid var(--line);border-radius:0}
+ :root[data-studio=pro] #tabs.cw-mobile-dock #cwMobileTf{border:0;background:var(--accT)}
+ :root[data-studio=pro] #tabs.cw-mobile-dock button small{font-weight:600}
+ :root[data-studio=pro] #paneToggle,:root[data-studio=pro] #undoFab{background:var(--panel);border-radius:11px;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+ :root[data-studio=pro] .dlg>.sheet{background:var(--panel);border:1px solid var(--line);border-radius:22px 22px 0 0}
+ :root[data-studio=pro] .dlg>.sheet h2{padding-inline:16px}
+ :root[data-studio=pro] .dlg>.sheet h2 .x{min-height:44px;min-width:44px;color:var(--dim);font-size:13px;font-weight:600}
+ :root[data-studio=pro] .cw-analysis-sheet .sbody{padding:0 12px 12px}
+ :root[data-studio=pro] .cw-hub-section{padding:14px 0 8px}
+ :root[data-studio=pro] .cw-hub-section h3{font-size:13px;color:var(--ink);font-weight:650}
+ :root[data-studio=pro] .cw-hub-grid{gap:7px}
+ :root[data-studio=pro] .cw-hub-grid button{min-height:76px;padding:10px;gap:9px;align-items:flex-start;background:var(--bg);border-radius:13px}
+ :root[data-studio=pro] .cw-hub-grid button svg{width:24px;height:24px;flex:none;padding:3px;border-radius:6px;background:var(--accT);color:var(--acc)}
+ :root[data-studio=pro] .cw-hub-grid button>span{min-width:0;align-self:center;overflow-wrap:anywhere}
+ :root[data-studio=pro] #dsheet>.sheet{height:clamp(0px,calc(64dvh + var(--cw-draw-growth,0px)),90dvh);max-height:90dvh;transition:height .2s ease}
+ :root[data-studio=pro] #dsheet>.sheet.cw-draw-expanded{height:90dvh}
+ :root[data-studio=pro] #dsheet>.sheet.cw-draw-growing{transition:none}
+ :root[data-studio=pro] #cwDrawExpand{display:inline-grid;place-items:center;min-width:44px;min-height:44px;color:var(--acc);border-radius:10px;background:var(--accT);font-size:19px;margin-left:auto}
+ :root[data-studio=pro] #dsheet h2{display:flex;align-items:center;gap:6px}
+ :root[data-studio=pro] #dsheet .dtile{background:var(--bg);border-radius:12px;min-height:66px}
+ :root[data-studio=pro] #dsheet .dtile .dt-main{min-height:66px;flex-direction:row;align-items:center;justify-content:flex-start;gap:7px;padding:7px}
+ :root[data-studio=pro] #dsheet .dtile .dt-main svg{width:21px;height:21px;flex:none}
+ :root[data-studio=pro] #dsheet .dtile .dt-main span{overflow-wrap:anywhere}
+ :root[data-studio=pro] #dsheet .dchips{background:transparent}
+ :root[data-studio=pro] #dsheet .dchips button{min-height:44px;border-radius:9px}
+ :root[data-studio=pro] .cw-sheet-search{border-radius:11px;background:var(--bg)}
+ :root[data-studio=pro] #side[data-panel=watch]{background:var(--bg)}
+ :root[data-studio=pro] #side[data-panel=watch] .sideHead{padding:7px 12px 8px}
+ :root[data-studio=pro] #side[data-panel=watch] #q{background:var(--panel);border-radius:12px}
+ :root[data-studio=pro] #side #list{padding-inline:12px}
+ :root[data-studio=pro] #side .it{min-height:65px;padding-inline:7px}
+ :root[data-studio=pro] #side .it.cur{background:var(--accT);border-radius:10px;box-shadow:inset 2px 0 var(--acc)}
+ :root[data-studio=pro] #side.cw-watch-detailed .it{min-height:74px}
+ :root[data-studio=pro] #cfgBody .irow{border-bottom-color:var(--line)}
+ :root[data-studio=pro] #cfgBody .seg{background:var(--bg);border-radius:10px}
+ :root[data-studio=pro] #cfgBody .seg button{min-height:44px}
+}
+@media(max-width:350px){
+ :root[data-studio=pro] #tabs.cw-mobile-dock{padding:1px;gap:2px}
+ :root[data-studio=pro] #dsheet .dtile{grid-template-columns:minmax(0,1fr) 44px}
+ :root[data-studio=pro] #dsheet .dtile .dt-main{flex-direction:column;align-items:flex-start}
+}
+@media(prefers-reduced-motion:reduce){
+ :root[data-studio=pro] #dsheet>.sheet{transition:none}
+}

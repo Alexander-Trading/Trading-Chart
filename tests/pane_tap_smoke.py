@@ -100,7 +100,9 @@ def run():
         assert not page.evaluate('lowerPanesCollapsed')
         page.evaluate('closeSettings2(false)')
         # Restart preserves both independent collapse states and time viewport.
-        page.evaluate("toggleLowerPanes();S.coll=true;store.set('coll',true);buildLegend();chart.timeScale().setVisibleLogicalRange({from:B.length-130,to:B.length-30});saveView()")
+        page.evaluate("toggleLowerPanes();S.coll=true;store.set('coll',true);buildLegend();chart.timeScale().setVisibleLogicalRange({from:B.length-130,to:B.length-30})")
+        page.wait_for_function("Math.abs(chart.timeScale().getVisibleLogicalRange().from-(B.length-130))<1 && Math.abs(chart.timeScale().getVisibleLogicalRange().to-(B.length-30))<1")
+        page.evaluate("saveView()")
         page.wait_for_function("store.get('lowerPanesCollapsed') && store.get('chartViews',{})[viewKey()]")
         saved_range=page.evaluate("chart.timeScale().getVisibleLogicalRange()")
         page.reload()

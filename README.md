@@ -261,3 +261,10 @@ und direktem Rücksprung zum Chart. Eigene Chartfarben und Hellmodus bleiben.
 - Einstellungen → Oberfläche: Pro oder Klassisch, ohne Änderung an Zeichnungen, Kursquellen oder Indikator-Konfigurationen.
 - Kompakte mobile Watchlist; unter Ansichtsoptionen zwischen Kompakt und Detail wechseln.
 - Untere Indikatorfenster und Legendensichtbarkeit werden lokal gespeichert. Zeitfenster werden pro Symbol und Intervall wiederhergestellt, sofern die benötigte Historie bereits geladen ist.
+
+
+### Chartwerk Pro 2.0 (2026-12-31.2)
+- Mobile: transparent price overlay, compact controls, unified floating dock and maximized canvas.
+- A compact drawing sheet expands upward via its grip or the accessible arrow; search, tool favorites and downward dismissal remain available.
+- Analysis hub, watchlist and settings share Chartwerk's own visual language. Classic stays selectable; the existing storage keys and drawings remain unchanged.
+- Browser regression tests cover sheet expansion, search, favorites, hub, classic mode and persisted chart range/pane state.

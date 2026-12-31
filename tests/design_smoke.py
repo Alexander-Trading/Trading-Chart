@@ -69,6 +69,15 @@ def run():
                 # selection and close controls remain functional.
                 page.locator('#penBtn').click()
                 assert page.locator('#dsheet').is_visible()
+                assert page.locator('#cwDrawExpand').get_attribute('aria-expanded')=='false'
+                grip=page.locator('#dsheet .cw-swipe-grip').bounding_box()
+                page.mouse.move(grip['x']+grip['width']/2,grip['y']+grip['height']/2)
+                page.mouse.down()
+                page.mouse.move(grip['x']+grip['width']/2,grip['y']+grip['height']/2-95,steps=12)
+                page.mouse.up()
+                page.wait_for_function("$('cwDrawExpand').getAttribute('aria-expanded')==='true'")
+                page.locator('#cwDrawExpand').click()
+                assert page.locator('#cwDrawExpand').get_attribute('aria-expanded')=='false'
                 page.locator('#dq').fill('Trendlinie')
                 assert page.locator('#dsheet [data-tool=trend]').count()==1
                 assert page.locator('#dsheet .dt-main').first.evaluate('e=>e.getBoundingClientRect().height>=44')
@@ -76,6 +85,9 @@ def run():
                 before=fav.get_attribute('aria-pressed');fav.click();assert fav.get_attribute('aria-pressed')!=before
                 assert page.locator('#dsheet').is_visible()
                 page.locator('#dsheet [data-close-sheet]').click()
+                page.locator('#tabs [data-tabn=menu]').click()
+                assert page.locator('#menu .cw-hub-grid button').count()>=10
+                page.locator('#menu [data-close=menu]').click()
                 page.evaluate('openAdd()')
                 page.locator('#iq').fill('P2V')
                 assert page.locator('#add [data-add=P2V]').count()==1
