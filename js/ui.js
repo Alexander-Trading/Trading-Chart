@@ -314,7 +314,7 @@ function renderCfg() {
   const c = S.cfg, seg = (k, opts) => `<span class="seg">${opts.map(([v, l]) => `<button data-cfg="${k}" data-v="${v}" aria-pressed="${String(c[k]) === String(v)}">${l}</button>`).join('')}</span>`;
   const cb = (k, l) => `<div class="irow"><label class="t" for="cf_${k}">${l}</label><input type="checkbox" class="cb" id="cf_${k}" data-cfgb="${k}" ${c[k] ? 'checked' : ''}></div>`;
   $('cfgBody').innerHTML = `<div class="hsec">Erscheinungsbild</div>
-    <div class="irow"><span class="t">Oberfläche</span><span class="seg"><button data-studio-mode="pro" aria-pressed="${studioMode==='pro'}">Pro</button><button data-studio-mode="classic" aria-pressed="${studioMode==='classic'}">Klassisch</button></span></div>
+    <div class="irow"><span class="t">Oberfläche</span><span class="seg"><button data-studio-mode="pro" aria-pressed="${studioMode==='pro'}">Pro 2.0</button><button data-studio-mode="classic" aria-pressed="${studioMode==='classic'}">Klassisch</button></span></div>
     <div class="irow"><span class="t">Farbschema</span>${seg('theme', [['auto', 'Auto'], ['light', 'Hell'], ['dark', 'Dunkel']])}</div>
     ${cb('grid', 'Gitterlinien')}
     ${cb('gridVert', 'Vertikale Gitterlinien')}

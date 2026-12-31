@@ -39,6 +39,8 @@
   function clean(s) {
     s.classList.remove('cw-swipe-dragging','cw-swipe-settling');
     s.style.removeProperty('--cw-swipe-y');
+    s.classList.remove('cw-draw-growing');
+    s.style.removeProperty('--cw-draw-growth');
   }
   function stop() {
     if (active) {
@@ -50,10 +52,11 @@
       clearTimeout(settle.timer); clean(settle.s); settle = null;
     }
   }
-  function finish(close) {
+  function finish(close, expand=false) {
     const a=active; if (!a) return;
     active=null;
     if (a.handle.hasPointerCapture?.(a.id)) a.handle.releasePointerCapture(a.id);
+    if (a.axis === 'up') { clean(a.s); if(expand) expandDrawSheet(true); return; }
     if (a.axis !== 'down') { clean(a.s); return; }
     a.s.classList.remove('cw-swipe-dragging');
     a.s.classList.add('cw-swipe-settling');
@@ -79,8 +82,16 @@
     if (!mobile.matches || !visible(a.s)) { stop(); return; }
     const dx=e.clientX-a.x, dy=e.clientY-a.y;
     if (a.axis===null && Math.max(Math.abs(dx),Math.abs(dy))>=10) {
-      a.axis=dy>0 && dy>Math.abs(dx)*1.25 ? 'down' : 'other';
+      const drawable=a.s.parentElement.id==='dsheet' && document.documentElement.dataset.studio==='pro' && !a.s.classList.contains('cw-draw-expanded');
+      a.axis=dy>0 && dy>Math.abs(dx)*1.25 ? 'down' : drawable && -dy>Math.abs(dx)*1.25 ? 'up' : 'other';
+      if(a.axis==='up') a.s.classList.add('cw-draw-growing');
       if (a.axis==='down') a.s.classList.add('cw-swipe-dragging');
+    }
+    if(a.axis==='up'){
+      a.dy=Math.max(0,-dy);
+      a.s.style.setProperty('--cw-draw-growth',a.dy+'px');
+      if(e.cancelable)e.preventDefault();
+      return;
     }
     if (a.axis!=='down') return;
     a.dy=Math.max(0,dy);
@@ -91,7 +102,7 @@
     const a=active; if (!a || e.pointerId!==a.id) return;
     const dy=Math.max(0,e.clientY-a.y);
     const speed=dy/Math.max(1,performance.now()-a.at);
-    finish(a.axis==='down' && (dy>=90 || (dy>=48 && speed>=0.55)));
+    finish(a.axis==='down' && (dy>=90 || (dy>=48 && speed>=0.55)),a.axis==='up' && (a.y-e.clientY>=65));
   },true);
   document.addEventListener('pointercancel', e => { if (active?.id===e.pointerId) finish(false); },true);
   document.addEventListener('lostpointercapture', e => { if (active?.id===e.pointerId) finish(false); },true);

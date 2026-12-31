@@ -779,7 +779,15 @@ function openSheet(tab) {
   const act=$('dsheetBody').querySelector('.dchips [aria-pressed=true]');if(act)act.scrollIntoView({inline:'center',block:'nearest'});
 }
 $('dq').addEventListener('input',renderDrawSheet);
-function closeSheet() { $('dsheet').hidden = true; syncPen(); }
+function expandDrawSheet(expanded) {
+  const panel=$('dsheet').querySelector('.sheet'), btn=$('cwDrawExpand');
+  panel.classList.toggle('cw-draw-expanded',expanded);
+  btn.setAttribute('aria-expanded',String(expanded));
+  btn.setAttribute('aria-label',expanded?'Zeichnungsmenü verkleinern':'Zeichnungsmenü vergrößern');
+  btn.textContent=expanded?'↓':'↑';
+}
+$('cwDrawExpand').addEventListener('click',()=>expandDrawSheet($('cwDrawExpand').getAttribute('aria-expanded')!=='true'));
+function closeSheet() { $('dsheet').hidden = true; expandDrawSheet(false); syncPen(); }
 
 /* ---------- Auswahl und schwebende Bearbeitungsleiste ---------- */
 const PAL_H = ['#f23645', '#ff9800', '#ffeb3b', '#4caf50', '#089981', '#00bcd4', '#2962ff', '#673ab7', '#9c27b0', '#e91e63'];
