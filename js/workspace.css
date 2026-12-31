@@ -939,7 +939,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
  :root[data-studio=pro] #tabs.cw-mobile-dock button svg{width:20px;height:20px}
  :root[data-studio=pro] #tabs.cw-mobile-dock #cwMobileSymbol{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:4px;padding:0 2px}
  :root[data-studio=pro] #cwDockLogo{display:grid;width:22px;height:22px;border-radius:7px;font-size:14px}
- :root[data-studio=pro] #tabs.cw-mobile-dock #cwMobileSymbolText{font-size:11px!important;font-weight:500;letter-spacing:0;white-space:nowrap}
+ :root[data-studio=pro] #tabs.cw-mobile-dock #cwMobileSymbolText{font-size:11px!important;font-weight:500;letter-spacing:0;white-space:nowrap;align-self:center;line-height:1.2}
  :root[data-studio=pro] #tabs.cw-mobile-dock #cwMobileTf{background:none;border:0}
  :root[data-studio=pro] #tabs.cw-mobile-dock #cwMobileTf .tfLbl{font-size:13px;font-weight:500}
 }

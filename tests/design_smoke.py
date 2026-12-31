@@ -63,6 +63,7 @@ def run():
                 assert page.locator('#legend .cw-legend-instrument').is_hidden() and page.locator('#chartSource').is_hidden()
                 assert page.locator('#tabs .cw-dock-market').is_visible() and page.locator('#tabs .cw-dock-tools').is_visible()
                 assert page.locator('#cwDockLogo').is_visible()
+                assert page.locator('#cwMobileSymbol').evaluate("""e=>{const a=e.querySelector('#cwDockLogo').getBoundingClientRect(),b=e.querySelector('#cwMobileSymbolText').getBoundingClientRect();return Math.abs(a.top+a.height/2-b.top-b.height/2)<2}""")
                 assert page.locator('#tabs .cw-dock-market').evaluate("e=>e.getBoundingClientRect().right<=document.querySelector('#tabs .cw-dock-tools').getBoundingClientRect().left")
                 assert page.locator('#tabs .cw-dock-tools').evaluate("e=>e.scrollWidth<=e.clientWidth+1")
             else:
