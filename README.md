@@ -298,3 +298,6 @@ In Mehrfachlayouts wählt ein Fingertipp oder die Chart-Schaltfläche den aktive
 
 ### 2027-01-02.5 — Aufgeräumte Watchlist
 Die automatische Liste der umsatzstärksten Coins entfällt aus der Watchlist. Gespeicherte Symbole, Gruppen und die Suche bleiben erhalten; die Umsatzrangliste bleibt in der separaten Marktübersicht verfügbar.
+
+### 2027-01-02.6 — Bitcoin Halving · P2V
+Neue unabhängige, einmalig lokal angelegte Vorlage mit BTC/USDT im Wochenchart (logarithmisch), P2V Percentile und 20 editierbaren vertikalen Linien: vier historische Halvings und die Schätzung 13.04.2028, jeweils +150/+500/+550 Kalendertage. Historische Termine in UTC, zukünftige Linien gestrichelt und als geschätzt beschriftet. Bestehende aktive Vorlage, Zeichnungen und Watchlists bleiben unverändert; eine gelöschte Vorlage wird nicht neu angelegt.
