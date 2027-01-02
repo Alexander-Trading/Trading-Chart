@@ -54,6 +54,14 @@ def run():
         page.add_init_script('''if(!localStorage.getItem('cw.draw')) localStorage.setItem('cw.draw', JSON.stringify({BTCUSDT:[{id:1,k:"hline",pts:[{t:0,p:63000}],c:"#2962ff",w:2}]}));''')
         page.goto(url); page.wait_for_function('typeof B!=="undefined" && B.length===1000 && !!chart')
         assert page.evaluate('S.draw.BTCUSDT.length')==1
+        # Calendar labels are available beyond the last bar on ordinary charts;
+        # whitespace must not enter the real OHLC/indicator series.
+        assert page.evaluate("""()=>{const ts=chart.timeScale(),n=B.length,t=futureAxisData[20].time;return futureAxisData.length>=512&&futureAxisData.every(x=>Object.keys(x).length===1)&&ts.timeToIndex(t,false)===n+20&&cs.data().length===n&&idx.size===n&&cs.data().at(-1).time===B.at(-1).time}""")
+        page.evaluate("chart.timeScale().setVisibleLogicalRange({from:B.length+5,to:B.length+55})")
+        page.wait_for_function("chart.timeScale().getVisibleRange()?.to>B.at(-1).time")
+        assert page.evaluate("chart.timeScale().coordinateToTime(chart.timeScale().timeToCoordinate(futureAxisData[20].time))===futureAxisData[20].time")
+        page.evaluate("showRecent()")
+
         assert page.locator('.cw-swipe-grip:visible').count()==0
         assert page.locator('#menu .sheet h2').evaluate('e=>getComputedStyle(e).touchAction')=='auto'
         page.locator('#top [data-cmd=workspace]').click()
@@ -202,6 +210,12 @@ def run():
         pv.evaluate('chart.timeScale().setVisibleLogicalRange({from:400,to:B.length+3})')
         pv.wait_for_timeout(300)
         assert pv.locator('#paneLegends').inner_text().find('P2V Percentile')>=0
+        assert pv.evaluate("""()=>{const ts=chart.timeScale(),n=B.length;return futureAxisData[0].time===B.at(-1).time+86400&&ts.timeToIndex(futureAxisData[365].time,false)===n+365&&S.inds.find(x=>x.t==='P2V').R.l.length===n}""")
+        # A new actual candle replaces its calendar placeholder, but the
+        # next future date is still present and indicator data stays real.
+        assert pv.evaluate("""()=>{const n=B.length,time=futureRawTime(1),last=B.at(-1);tick(mkBar(time,last.open,last.high,last.low,last.close,last.volume));return B.length===n+1&&cs.data().length===n+1&&futureAxisData[0].time>B.at(-1).time&&chart.timeScale().timeToIndex(B.at(-1).time,false)===n}""")
+        assert pv.evaluate("""()=>{const tf=S.tf;try{S.tf='1M';const a=new Date(futureRawTime(1)),b=new Date(futureRawTime(2)),l=B.length+.5;return ((b.getUTCMonth()-a.getUTCMonth()+12)%12===1)&&Math.abs(t2l(l2t(l))-l)<1e-8}finally{S.tf=tf}}""")
+
         if os.environ.get('CW_SCREENSHOTS'):pv.screenshot(path=str(ROOT/'mobile-p2v.png'))
         pv.close()
         badp=browser.new_page(viewport={'width':390,'height':844})
@@ -441,6 +455,7 @@ def run():
         tp.wait_for_function("""()=>{const lines=S.draw.BTCUSDT.slice().sort((a,b)=>a.pts[0].t-b.pts[0].t),xs=lines.map(d=>X(d.pts[0].t));return xs.every((x,i)=>Number.isFinite(x)&&x>0&&x<paneSize().w&&(i===0||x-xs[i-1]>0.5))}""")
         assert tp.evaluate("""()=>S.draw.BTCUSDT.every(d=>{const g=shape(d,paneSize().w,paneSize().h);return g.segs.length===1&&g.texts.length===1&&Math.abs(g.segs[0].x1-X(d.pts[0].t))<0.01})""")
         assert tp.evaluate("chart.priceScale('right').options().autoScale")
+        assert tp.evaluate("""()=>{const ts=chart.timeScale(),target=HALVING_ESTIMATE+550*864e5,near=futureAxisData.find(x=>x.time*1000>=target);return !!near&&Number.isFinite(ts.timeToCoordinate(near.time))&&ts.getVisibleRange().to*1000>=target&&cs.data().length===B.length}""")
         assert tp.evaluate("S.draw.BTCUSDT.every(d=>d.lock===true) && !S.lockDraw")
         # A selected locked line must not start a mouse or touch drag.
         assert tp.evaluate("""()=>{const y=paneSize().h*.55,d=S.draw.BTCUSDT.find(d=>{const x=X(d.pts[0].t);return hitTest(x,y,false)?.d.id===d.id&&hitTest(x,y,true)?.d.id===d.id});if(!d)return false;const r=chart.panes()[0].getHTMLElement().getBoundingClientRect(),x=X(d.pts[0].t);selectDraw(d.id);const old=JSON.stringify(d.pts);for(const type of ['mouse','touch']){const event=new PointerEvent('pointerdown',{clientX:r.left+x,clientY:r.top+y,pointerType:type,pointerId:77,button:0,bubbles:true});if(hitTest(x,y,type==='touch')?.d.id!==d.id)return false;onDown(event);if(drag!==null)return false;onMove(new PointerEvent('pointermove',{clientX:r.left+x+35,clientY:r.top+y,pointerType:type,pointerId:77,buttons:1}));onUp(new PointerEvent('pointerup',{clientX:r.left+x+35,clientY:r.top+y,pointerType:type,pointerId:77}));}selectDraw(null);return JSON.stringify(d.pts)===old}""")
