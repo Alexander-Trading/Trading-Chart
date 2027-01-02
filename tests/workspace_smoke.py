@@ -275,6 +275,43 @@ def run():
         page.locator('#cwDialogClose').click()
         page.wait_for_function('document.querySelectorAll(".cw-mini").length===1');page.wait_for_function(ready)
         assert page.locator('#chartStage').evaluate('e=>e.getBoundingClientRect().width <= innerWidth')
+        # Shared mobile dock routes actions to the selected lower chart.
+        lower=page.frame_locator('.cw-pane-frame').first
+        page.wait_for_function('document.querySelector(".cw-pane-frame").contentDocument.documentElement.dataset.cwShared==="true"')
+        assert not lower.locator('#tabs').is_visible()
+        assert lower.locator('#app').evaluate('e=> Math.abs(e.getBoundingClientRect().height-innerHeight)<2')
+        main_sym=page.evaluate('S.sym');main_tf=page.evaluate('S.tf');main_inds=page.evaluate('S.inds.length')
+        page.locator('[data-panel-select="0"]').click()
+        assert page.locator('[data-panel-select="0"]').get_attribute('aria-pressed')=='true'
+        page.locator('#cwMobileSymbol').click()
+        lower.locator('#cwSymbolQuery').fill('SOL')
+        lower.locator('[data-cw-pick="SOLUSDT"]').click()
+        page.wait_for_function('!document.querySelector(".cw-pane-expanded") && document.querySelector(".cw-pane-frame").contentWindow.eval("S.sym")==="SOLUSDT"')
+        assert page.locator('#cwMobileSymbolText').text_content()=='SOL/USDT'
+        assert page.evaluate('S.sym')==main_sym
+        page.locator('#cwMobileTf').click()
+        lower.locator('#pop [data-tf="4h"]').last.click()
+        page.wait_for_function('!document.querySelector(".cw-pane-expanded") && document.querySelector(".cw-pane-frame").contentWindow.eval("S.tf")==="4h"')
+        assert page.locator('#cwMobileTf .tfLbl').text_content()=='4h'
+        assert page.evaluate('S.tf')==main_tf
+        page.locator('#tabs [data-cmd=ind]').click()
+        lower.locator('#iq').fill('RSI')
+        lower.locator('[data-add="RSI"]').click()
+        page.wait_for_function('!document.querySelector(".cw-pane-expanded")')
+        page.locator('#tabs [data-cmd=ind]').click()
+        lower.locator('.cw-active-ind').filter(has_text='RSI').last.locator('[data-action=del]').click()
+        lower.locator('#add [data-close=add]').click()
+        page.wait_for_function('!document.querySelector(".cw-pane-expanded")')
+        assert page.evaluate('S.inds.length')==main_inds
+        page.locator('#penBtn').click()
+        lower.locator('#dsheet [data-tool=trend]').click()
+        page.wait_for_function('!document.querySelector(".cw-pane-expanded")')
+        assert page.evaluate('document.querySelector(".cw-pane-frame").contentWindow.eval("tool")==="trend" && !tool')
+        page.locator('#penBtn').click()
+        page.wait_for_function('!document.querySelector(".cw-pane-expanded") && !document.querySelector(".cw-pane-frame").contentWindow.eval("tool")')
+        page.locator('[data-panel-select="-1"]').click()
+        assert page.locator('[data-panel-select="-1"]').get_attribute('aria-pressed')=='true'
+        assert page.evaluate('S.sym')==main_sym and page.evaluate('S.tf')==main_tf
         if os.environ.get('CW_SCREENSHOTS'):page.screenshot(path=str(ROOT/'mobile.png'))
         # Real touch events via Chromium's touch dispatcher, separate mobile context.
         touch=browser.new_page(viewport={'width':390,'height':844},has_touch=True,is_mobile=True)

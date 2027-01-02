@@ -19,6 +19,7 @@ function renderBar() {
   $('ranges').innerHTML = RANGES.map(([l, n, tf]) => `<button class="tb" data-range="${l}" title="Zeitraum: ${n} (${TF(tf)[1]}-Kerzen)">${l}</button>`).join('');
   document.querySelectorAll('[data-cmd=pct]').forEach(b => b.classList.toggle('on', S.scale === 'pct'));
   document.querySelectorAll('[data-cmd=log]').forEach(b => b.classList.toggle('on', S.scale === 'log'));
+  if(typeof CW!=='undefined')CW.dockUpdate();
 }
 function setTf(tf, range) {
   if(isEquity(S.sym)&&!CWE.allowed(tf)){toast('Tagesdaten',' Für Aktien stehen 1T, 1W und 1M zur Verfügung.');return;}
@@ -248,11 +249,19 @@ function renderAdd() {
     const n = S.inds.filter(x => x.t === k).length;
     return `<div class="addIt"><button class="add-main" data-add="${k}"><span class="t"><b>${esc(C.name)}</b><small>${esc(C.desc)}</small></span>${n ? `<span class="cnt">${n}× aktiv</span>` : ''}<span class="add-plus" aria-hidden="true">+</span></button><button class="fav${S.ifav.includes(k) ? ' on' : ''}" data-ifav="${k}" aria-label="${esc(C.name)} als Favorit" aria-pressed="${S.ifav.includes(k)}">${ICON.star}</button></div>`;
   }).join('') : `<div class="empty">${addCat === 'fav' && !q ? 'Noch keine Favoriten – tippe auf den Stern bei einem Indikator.' : 'Kein Indikator gefunden.'}</div>`;
+  if(!q&&S.inds.length) $('addList').insertAdjacentHTML('afterbegin','<section class="cw-active-inds"><h3>Aktive Indikatoren</h3>'+S.inds.map(x=>'<div class="cw-active-ind"><span>'+esc(label(x))+'</span><button data-manage-ind="'+x.id+'" data-action="eye" aria-label="'+(x.hide?'Einblenden':'Ausblenden')+' '+esc(label(x))+'">'+(x.hide?ICON.eyeOff:ICON.eye)+'</button><button data-manage-ind="'+x.id+'" data-action="set" aria-label="Einstellungen '+esc(label(x))+'">'+ICON.gear+'</button><button data-manage-ind="'+x.id+'" data-action="del" aria-label="Entfernen '+esc(label(x))+'">'+ICON.x+'</button></div>').join('')+'</section>');
 }
 function openAdd() { $('iq').value = ''; renderAdd(); $('add').hidden = false; if (window.innerWidth >= 900) $('iq').focus(); }
 $('iq').addEventListener('input', renderAdd);
 $('icats').addEventListener('click', e => { const b = e.target.closest('[data-icat]'); if (b) { addCat = b.dataset.icat; $('iq').value = ''; renderAdd(); } });
 $('addList').addEventListener('click', e => {
+  const m=e.target.closest('[data-manage-ind]');if(m){
+    const x=S.inds.find(i=>i.id===+m.dataset.manageInd);if(!x)return;
+    if(m.dataset.action==='set'){$('add').hidden=true;openSettings(x);return;}
+    if(m.dataset.action==='del')S.inds=S.inds.filter(i=>i!==x);
+    else x.hide=!x.hide;
+    saveInds();build();renderAdd();return;
+  }
   const f = e.target.closest('[data-ifav]');
   if (f) { e.stopPropagation(); const k = f.dataset.ifav, i = S.ifav.indexOf(k); if (i >= 0) S.ifav.splice(i, 1); else S.ifav.push(k); store.set('ifav', S.ifav); renderAdd(); return; }
   const b = e.target.closest('[data-add]'); if (!b) return;

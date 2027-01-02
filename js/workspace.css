@@ -996,3 +996,36 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
  :root[data-cw-embed=true] #tabs{margin-bottom:0!important}
  :root[data-cw-embed=true] #app:has(#chartStage[data-layout="1"]) #top #cwTemplateBtn{flex:none}
 }
+
+/* Mobile multi-chart: a single toolbar follows the selected chart. */
+:root[data-cw-embed=true],:root[data-cw-embed=true] body{height:100%!important;width:100%;margin:0;overflow:hidden}
+:root[data-cw-embed=true] #app{position:absolute!important;inset:0!important;height:100%!important;width:100%!important;box-sizing:border-box}
+:root[data-cw-embed=true] #iosEdge{display:none!important}
+.cw-mini .cw-pane-frame{position:absolute;inset:0;display:block;width:100%;height:100%;min-height:0}
+.cw-panel-controls{display:none}
+.cw-active-inds{padding:8px 8px 10px;border-bottom:1px solid var(--line);margin-bottom:5px}
+.cw-active-inds h3{margin:0 0 5px;color:var(--dim);font-size:12px;font-weight:600}
+.cw-active-ind{display:flex;align-items:center;gap:4px;min-height:44px;border-bottom:1px solid var(--line)}
+.cw-active-ind:last-child{border-bottom:0}
+.cw-active-ind>span{flex:1;min-width:0;font-size:13px;overflow-wrap:anywhere}
+.cw-active-ind button{flex:none;display:grid;place-items:center;width:42px;height:44px;color:var(--ink);border-radius:8px}
+.cw-active-ind button:hover{background:var(--hover)}
+.cw-active-ind button svg{width:19px;height:19px}
+@media(max-width:899px){
+ #chartStage.cw-shared-charts .cw-panel-controls{display:flex;position:absolute;z-index:10;top:3px;right:4px;gap:3px;align-items:center;pointer-events:none}
+ #chartStage.cw-shared-charts .cw-panel-controls button{pointer-events:auto;color:var(--dim);height:36px;min-width:36px;background:var(--panel);border:1px solid var(--line);border-radius:9px;font-size:11px;font-weight:550;padding:0 7px;display:grid;place-items:center}
+ #chartStage.cw-shared-charts .cw-panel-controls button svg{width:17px;height:17px}
+ #chartStage.cw-shared-charts .cw-panel-controls .cw-panel-select[aria-pressed=true]{color:var(--ink);background:var(--hover);border-color:#6b91ce}
+ #chartStage.cw-shared-charts #chartWrap.cw-panel-active,#chartStage.cw-shared-charts .cw-mini.cw-panel-active{outline:2px solid #6b91ce;outline-offset:-2px}
+ #chartStage.cw-shared-charts #chartWrap #legend{max-width:calc(100% - 122px)}
+ #chartStage.cw-shared-charts.cw-main-expanded{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr)}
+ #chartStage.cw-shared-charts.cw-main-expanded .cw-mini{display:none}
+ #chartStage.cw-shared-charts .cw-mini.cw-pane-expanded{inset:var(--st) 0 var(--sb);z-index:95}
+ #chartStage.cw-shared-charts .cw-pane-expanded .cw-panel-controls .cw-panel-select{display:none}
+ #chartStage.cw-shared-charts .cw-pane-transient .cw-panel-controls{display:none}
+ :root[data-cw-embed=true][data-cw-shared=true] #app:has(#chartStage[data-layout="1"]){grid-template-rows:minmax(0,1fr) auto;grid-template-areas:"chart" "tabs"}
+ :root[data-cw-embed=true][data-cw-shared=true] #app #top,:root[data-cw-embed=true][data-cw-shared=true] #app #tabs{display:none!important}
+ :root[data-cw-embed=true][data-cw-shared=true] #app:has(#chartStage[data-layout="1"]) #legend{top:5px;max-width:calc(100% - 120px)}
+ :root[data-cw-embed=true][data-cw-shared=true] #chartStage[data-layout="1"] #legend .ttl:has(#chartSource[data-crypto="true"]){display:block;font-size:11px;color:var(--dim)}
+ :root[data-cw-embed=true][data-cw-shared=true] #chartStage #legend .cw-legend-instrument{display:inline}
+}
