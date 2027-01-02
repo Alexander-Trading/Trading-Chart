@@ -706,7 +706,8 @@ class FillPrim {
 function onRange(r) {
   extendFutureAxis(r);
   if (viewReady && viewOwner === viewKey()) { clearTimeout(viewTimer); viewTimer = setTimeout(saveView, 350); }
-  if (!r || loadingMore || noMore || !B.length || r.from > 40 || B.length >= MAX_BARS) return;
+  if (!viewReady || !r || loadingMore || noMore || !B.length || r.from > 40 || B.length >= MAX_BARS) return;
+  if (histEligible(S.sym,S.tf) && B[0].t0<=HIST_START) { noMore=true; return; }
   loadMore();
 }
 async function loadMore() {
