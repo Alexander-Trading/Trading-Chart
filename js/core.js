@@ -1,6 +1,6 @@
 /* Chartwerk – Kern: Zustand, Daten, Chart, Indikatoren, Legende. Kurse: Binance öffentliche Marktdaten. Charts: TradingView Lightweight Charts (Apache 2.0). */
 const LC = window.LightweightCharts;
-const VERSION = '2027-01-02.6';
+const VERSION = '2027-01-02.7';
 const HALVING_TEMPLATE_ID = 'bitcoin-halving-p2v-v1';
 const HALVING_ESTIMATE = Date.UTC(2028,3,13);
 const isEquity = s => typeof s === 'string' && /^(XETRA[A-Z]{2}[A-Z0-9]{10}|INDEX(?:DAX|MDAX|SDAX)|EQ[A-Z0-9]{1,8}_[A-Z0-9_.-]{1,24})$/.test(s);
@@ -64,19 +64,22 @@ const CT = (() => {
   };
   // Provision the requested independent template once per device. Never
   // select it automatically, overwrite edits, or recreate it after deletion.
+  function halvingLines(){
+    const dates=[Date.UTC(2012,10,28),Date.UTC(2016,6,9),Date.UTC(2020,4,11),Date.UTC(2024,3,20),HALVING_ESTIMATE];
+    return dates.flatMap((t,i)=>[0,150,500,550].map((days,j)=>{
+      const c=days===0?'#089981':'#f23645';
+      const label=days===0?'Halving':days+' Tage nach Halving';
+      return {id:10000+i*4+j,k:'vline',pts:[{t:t+days*864e5,p:1}],c,tc:c,w:2,fs:11,
+        text:label+(i===4?' (geschätzt)':''),tal:'c',tpos:j===3?'bot':'top',labelFraction:[0.24,0.50,0.76,0.35][j],ls:i===4?2:0,axis:false};
+    }));
+  }
   function seedHalvingTemplate(){
     const marker='cw.halvingTemplateInstalledV1', id=HALVING_TEMPLATE_ID;
     if(CW_EMBED || read(marker,false))return;
     const r=registry();
     if(r.list.some(x=>x.id===id)){put(marker,true);return;}
     if(r.list.length>=50)return;
-    const dates=[Date.UTC(2012,10,28),Date.UTC(2016,6,9),Date.UTC(2020,4,11),Date.UTC(2024,3,20),HALVING_ESTIMATE];
-    const lines=dates.flatMap((t,i)=>[0,150,500,550].map((days,j)=>{
-      const c=days===0?'#089981':'#f23645';
-      const label=days===0?'Halving':days+' Tage nach Halving';
-      return {id:10000+i*4+j,k:'vline',pts:[{t:t+days*864e5,p:1}],c,tc:c,w:2,fs:11,
-        text:label+(i===4?' (geschätzt)':''),tal:'c',tpos:j===3?'bot':'top',ls:i===4?2:0,axis:false};
-    }));
+    const lines=halvingLines();
     const state={sym:'BTCUSDT',tf:'1w',ctype:'candles',scale:'log',inds:[{t:'P2V',w:2,hide:false}],
       draw:{BTCUSDT:lines},coll:false,lowerPanesCollapsed:false,chartViews:{},workspaceCfg:{count:1},
       workspaces:[],workspaceActive:null,workspaceAuto:false,hideDraw:false,lockDraw:false};
@@ -86,6 +89,28 @@ const CT = (() => {
     put(marker,true);
   }
   try{seedHalvingTemplate();}catch(e){console.warn('Halving-Vorlage konnte nicht angelegt werden',e);}
+  // Repair only the existing Halving-Top preset once. Preserve all user edits
+  // and other saved templates. Never resurrect an intentionally deleted preset.
+  function repairHalvingTemplate(){
+    const marker='cw.halvingTemplateRepairedV2',id=HALVING_TEMPLATE_ID;
+    if(CW_EMBED||read(marker,false))return;
+    const state=read(prefix+id,null);
+    if(state&&registry().list.some(x=>x.id===id)){
+      const old=Array.isArray(state.draw?.BTCUSDT)?state.draw.BTCUSDT:[];
+      for(const line of halvingLines()){
+        const match=old.find(x=>x.k==='vline'&&(x.id===line.id||x.pts?.[0]?.t===line.pts[0].t));
+        if(!match)old.push(line);
+        else if(match.id===line.id&&match.labelFraction==null)match.labelFraction=line.labelFraction;
+      }
+      state.draw={...state.draw,BTCUSDT:old};
+      // Discard only the problematic weekly viewport so the full cycle is
+      // fitted again, including the estimated dates. No other zoom is touched.
+      if(state.chartViews)delete state.chartViews['BTCUSDT|1w'];
+      put(prefix+id,state);
+    }
+    put(marker,true);
+  }
+  try{repairHalvingTemplate();}catch(e){console.warn('Halving-Übersicht konnte nicht repariert werden',e);}
   const initial=registry(), active=CW_EMBED?.template||initial.active;
   try{if(read(registryKey,null)?.version!==2)put(registryKey,initial);}catch{}
   let failed=new Map(), warning=false;
@@ -393,7 +418,7 @@ function build() {
     grid: { vertLines: { color: grid, visible: S.cfg.grid && S.cfg.gridVert !== false }, horzLines: { color: grid, visible: S.cfg.grid && S.cfg.gridHorz !== false } },
     crosshair: { mode: S.cfg.cross, vertLine: { color: tc('--dim'), labelBackgroundColor: tc('--raise') }, horzLine: { color: tc('--dim'), labelBackgroundColor: tc('--raise') } },
     rightPriceScale: { borderColor: line, borderVisible: !matchMedia('(max-width:899px)').matches, mode: scaleMode(), scaleMargins: { top: 0.08, bottom: volOn ? 0.18 : 0.08 } },
-    timeScale: { borderColor: line, borderVisible: !matchMedia('(max-width:899px)').matches, timeVisible: intraday(), secondsVisible: false, rightOffset: +S.cfg.rightOffset || 0, minBarSpacing: CT.active===HALVING_TEMPLATE_ID ? 0.2 : 0.5 },
+    timeScale: { borderColor: line, borderVisible: !matchMedia('(max-width:899px)').matches, timeVisible: intraday(), secondsVisible: false, rightOffset: +S.cfg.rightOffset || 0, minBarSpacing: CT.active===HALVING_TEMPLATE_ID ? 0.1 : 0.5, lockVisibleTimeRangeOnResize: CT.active===HALVING_TEMPLATE_ID },
     localization: { locale: 'de-DE', dateFormat: 'dd MMM \'yy' },
     handleScale: { axisPressedMouseMove: { time: true, price: true } }
   });
@@ -416,7 +441,9 @@ function build() {
     if (CT.active===HALVING_TEMPLATE_ID && S.sym==='BTCUSDT' && S.tf==='1w' && B.length) {
       // Show the available full history and the projected 2028 cycle.
       const last=B.at(-1).t0, end=HALVING_ESTIMATE+550*864e5;
-      chart.timeScale().setVisibleLogicalRange({from:0,to:B.length+Math.max(8,Math.ceil((end-last)/tfMs())+8)});
+      const start=Math.min(0,Math.floor((Date.UTC(2012,10,28)-B[0].t0)/tfMs())-8);
+      chart.priceScale('right').applyOptions({autoScale:true});
+      chart.timeScale().setVisibleLogicalRange({from:start,to:B.length+Math.max(8,Math.ceil((end-last)/tfMs())+8)});
     } else showRecent();
   }
   pendingRange = null;
