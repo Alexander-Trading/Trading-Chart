@@ -124,14 +124,23 @@ const desk = () => window.innerWidth >= 900;
 function t2l(t) {
   const n = B.length; if (!n) return null; const ms = tfMs();
   if (t <= B[0].t0) return (t - B[0].t0) / ms;
-  if (t >= B[n - 1].t0) return n - 1 + (t - B[n - 1].t0) / ms;
+  if (t >= B[n - 1].t0) {
+    if(S.tf!=='1M')return n-1+(t-B[n-1].t0)/ms;
+    const a=new Date(B[n-1].t0),b=new Date(t);
+    let j=Math.max(0,(b.getUTCFullYear()-a.getUTCFullYear())*12+b.getUTCMonth()-a.getUTCMonth());
+    if(j&&futureRawTime(j)>t)j--;
+    return n-1+j+(t-futureRawTime(j))/(futureRawTime(j+1)-futureRawTime(j));
+  }
   let lo = 0, hi = n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (B[m].t0 <= t) lo = m; else hi = m; }
   return lo + (t - B[lo].t0) / (B[hi].t0 - B[lo].t0);
 }
 function l2t(l) {
   const n = B.length, ms = tfMs();
   if (l <= 0) return B[0].t0 + l * ms;
-  if (l >= n - 1) return B[n - 1].t0 + (l - (n - 1)) * ms;
+  if (l >= n - 1) {
+    const j=l-n+1,k=Math.floor(j),a=futureRawTime(k),b=futureRawTime(k+1);
+    return a+(j-k)*(b-a);
+  }
   const i = Math.floor(l); return B[i].t0 + (l - i) * (B[i + 1].t0 - B[i].t0);
 }
 // Punkt im Chart; Magnet: schwach = nur in der Nähe, stark = immer an Eröffnung/Hoch/Tief/Schluss; Strg/Cmd kehrt um

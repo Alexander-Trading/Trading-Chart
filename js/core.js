@@ -1,6 +1,6 @@
 /* Chartwerk – Kern: Zustand, Daten, Chart, Indikatoren, Legende. Kurse: Binance öffentliche Marktdaten. Charts: TradingView Lightweight Charts (Apache 2.0). */
 const LC = window.LightweightCharts;
-const VERSION = '2027-01-02.8';
+const VERSION = '2027-01-02.9';
 const HALVING_TEMPLATE_ID = 'bitcoin-halving-p2v-v1';
 const HALVING_ESTIMATE = Date.UTC(2028,3,13);
 const isEquity = s => typeof s === 'string' && /^(XETRA[A-Z]{2}[A-Z0-9]{10}|INDEX(?:DAX|MDAX|SDAX)|EQ[A-Z0-9]{1,8}_[A-Z0-9_.-]{1,24})$/.test(s);
@@ -344,6 +344,8 @@ function restoreView() {
 addEventListener('pagehide', saveView);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveView();});
 let B = [], idx = new Map(), chart = null, cs = null, prim = null;
+let futureAxis = null, futureAxisCount = 512, futureAxisKey = '', futureAxisData = [], futureAxisFrame = 0;
+const MAX_FUTURE_AXIS = 10000;
 let historyError = false, loadingMore = false, noMore = false, loadSeq = 0, hovering = false, pendingRange = null, hoverIdx = null, selId = null, paneRO = null;
 const probe = document.createElement('span'); probe.style.display = 'none'; document.body.appendChild(probe);
 function tc(v) { probe.style.color = `var(${v})`; return getComputedStyle(probe).color; }
@@ -368,6 +370,7 @@ function pfFor(kind) {
 const scaleMode = () => S.scale === 'log' ? 1 : S.scale === 'pct' ? 2 : 0;
 function disposeMainChart() {
   viewReady = false; clearTimeout(viewTimer);
+  cancelAnimationFrame(futureAxisFrame); futureAxisFrame = 0; futureAxis = null; futureAxisKey = ''; futureAxisData = []; futureAxisCount = 512;
   const old = chart;
   chart = null;
   if (paneRO) { paneRO.disconnect(); paneRO = null; }
@@ -437,11 +440,13 @@ function build() {
     grid: { vertLines: { color: grid, visible: S.cfg.grid && S.cfg.gridVert !== false }, horzLines: { color: grid, visible: S.cfg.grid && S.cfg.gridHorz !== false } },
     crosshair: { mode: S.cfg.cross, vertLine: { color: tc('--dim'), labelBackgroundColor: tc('--raise') }, horzLine: { color: tc('--dim'), labelBackgroundColor: tc('--raise') } },
     rightPriceScale: { borderColor: line, borderVisible: !matchMedia('(max-width:899px)').matches, mode: scaleMode(), scaleMargins: { top: 0.08, bottom: volOn ? 0.18 : 0.08 } },
-    timeScale: { borderColor: line, borderVisible: !matchMedia('(max-width:899px)').matches, timeVisible: intraday(), secondsVisible: false, rightOffset: +S.cfg.rightOffset || 0, minBarSpacing: CT.active===HALVING_TEMPLATE_ID ? 0.1 : 0.5, lockVisibleTimeRangeOnResize: CT.active===HALVING_TEMPLATE_ID },
+    timeScale: { borderColor: line, borderVisible: !matchMedia('(max-width:899px)').matches, timeVisible: intraday(), secondsVisible: false, ignoreWhitespaceIndices: false, allowShiftVisibleRangeOnWhitespaceReplacement: true, rightOffset: +S.cfg.rightOffset || 0, minBarSpacing: CT.active===HALVING_TEMPLATE_ID ? 0.1 : 0.5, lockVisibleTimeRangeOnResize: CT.active===HALVING_TEMPLATE_ID },
     localization: { locale: 'de-DE', dateFormat: 'dd MMM \'yy' },
     handleScale: { axisPressedMouseMove: { time: true, price: true } }
   });
   cs = mkMain();
+  // Whitespace-only series provides calendar ticks without any price data.
+  futureAxis = chart.addSeries(LC.LineSeries, {visible:false,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
   prim = new DrawPrim(); cs.attachPrimitive(prim);
   for (const x of S.inds) {
     const C = CAT[x.t]; x.R = C.calc(B, x.p, { week: /[wM]$/.test(S.tf) });
@@ -568,9 +573,48 @@ function mainPoint(i) {
   if (S.ctype === 'hollow') return hollowBar(b);
   return b;
 }
+// Future dates use the same interval grid as drawings and shifted indicators.
+// Monthly intervals advance by calendar months (not a fixed 30-day duration).
+function futureRawTime(n) {
+  const last=B.at(-1)?.t0;
+  if(last==null)return null;
+  if(S.tf!=='1M')return last+n*tfMs();
+  const date=new Date(last),target=new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+n,1,date.getUTCHours(),date.getUTCMinutes(),date.getUTCSeconds()));
+  const max=new Date(Date.UTC(target.getUTCFullYear(),target.getUTCMonth()+1,0)).getUTCDate();
+  target.setUTCDate(Math.min(date.getUTCDate(),max));
+  return +target;
+}
+function futureDisplayTime(n) {
+  if(n<=0)return B.at(-1)?.time;
+  if(futureAxisData[n-1])return futureAxisData[n-1].time;
+  const raw=futureRawTime(n);
+  return raw/1000+(intraday()?tz(raw):0);
+}
+function refreshFutureAxis(count=futureAxisCount) {
+  if(!futureAxis||!B.length)return;
+  count=Math.min(MAX_FUTURE_AXIS,Math.max(512,Math.ceil(count)));
+  const last=B.at(-1),key=[last.t0,last.time,S.tf,count].join('|');
+  if(key===futureAxisKey)return;
+  let previous=last.time;
+  futureAxisData=Array.from({length:count},(_,i)=>{
+    const raw=futureRawTime(i+1),time=Math.max(previous+1,raw/1000+(intraday()?tz(raw):0));
+    previous=time;return {time};
+  });
+  futureAxisCount=count;futureAxisKey=key;
+  futureAxis.setData(futureAxisData);
+}
+function extendFutureAxis(r) {
+  if(!r||!futureAxis||!B.length||futureAxisFrame||futureAxisCount>=MAX_FUTURE_AXIS)return;
+  const needed=Math.ceil(r.to-(B.length-1))+128;
+  if(needed<=futureAxisCount)return;
+  futureAxisFrame=requestAnimationFrame(()=>{
+    futureAxisFrame=0;
+    if(chart&&futureAxis&&B.length)refreshFutureAxis(Math.max(needed,futureAxisCount*2));
+  });
+}
 function applyRange(days) {
   const ts = chart.timeScale(), last = B[B.length - 1].time;
-  if (!days) { ts.fitContent(); return; }
+  if (!days) { ts.setVisibleLogicalRange({from:0,to:B.length-1+(+S.cfg.rightOffset||0)}); return; }
   let from = last - days * 86400;
   if (days < 0) from = Date.UTC(new Date().getUTCFullYear(), 0, 1) / 1000;
   ts.setVisibleRange({ from: Math.max(B[0].time, from), to: last });
@@ -591,10 +635,10 @@ function indPoint(x, o, i, time) {
   return { time, value: v, color: rgba(x.c[up ? c0 : c1], o.m === 'candle' ? 0.5 : 0.85) };
 }
 function seriesData(x, o) {
-  const sh = o.sh ? o.sh(x.p) : 0, n = B.length, step = tfMs() / 1000, out = [];
+  const sh = o.sh ? o.sh(x.p) : 0, n = B.length, out = [];
   for (let i = 0; i < n; i++) {
     const j = i + sh; if (j < 0) continue;
-    out.push(indPoint(x, o, i, j < n ? B[j].time : B[n - 1].time + (j - n + 1) * step));
+    out.push(indPoint(x, o, i, j < n ? B[j].time : futureDisplayTime(j - n + 1)));
   }
   return out;
 }
@@ -602,6 +646,7 @@ function setAll() {
   if (!chart) return;
   idx = new Map(B.map((b, i) => [b.time, i]));
   cs.setData(mainData());
+  refreshFutureAxis();
   for (const x of S.inds) { x.R = CAT[x.t].calc(B, x.p, { week: /[wM]$/.test(S.tf) }); for (const [, s, o] of x.s) s.setData(seriesData(x, o)); }
   legend(hoverIdx);
   if (typeof CW !== "undefined") CW.mainData();
@@ -613,6 +658,7 @@ function tick(bar) {
   else { if (bar.time <= last.time) bar.time = last.time + 1; B.push(bar); idx.set(bar.time, B.length - 1); }
   const i = B.length - 1;
   cs.update(mainPoint(i));
+  refreshFutureAxis();
   for (const x of S.inds) {
     x.R = CAT[x.t].calc(B, x.p, { week: /[wM]$/.test(S.tf) });
     for (const [, s, o] of x.s) { if (o.sh) s.setData(seriesData(x, o)); else s.update(indPoint(x, o, i, B[i].time)); }
@@ -658,8 +704,10 @@ class FillPrim {
 
 /* ---------- Mehr Historie beim Zurückscrollen ---------- */
 function onRange(r) {
+  extendFutureAxis(r);
   if (viewReady && viewOwner === viewKey()) { clearTimeout(viewTimer); viewTimer = setTimeout(saveView, 350); }
-  if (!r || loadingMore || noMore || !B.length || r.from > 40 || B.length >= MAX_BARS) return;
+  if (!viewReady || !r || loadingMore || noMore || !B.length || r.from > 40 || B.length >= MAX_BARS) return;
+  if (histEligible(S.sym,S.tf) && B[0].t0<=HIST_START) { noMore=true; return; }
   loadMore();
 }
 async function loadMore() {
@@ -748,7 +796,7 @@ function vals(x, i) {
 function onCross(p) {
   if (!chart) return;
   onCrossDraw(p);
-  hovering = !!(p && p.time !== undefined && p.point);
+  hovering = !!(p && p.time !== undefined && p.point && idx.has(p.time));
   hoverIdx = hovering ? idx.get(p.time) : null;
   legend(hoverIdx);
   if (typeof CW !== "undefined") CW.syncFrom(null,p);
