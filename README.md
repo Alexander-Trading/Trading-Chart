@@ -282,3 +282,10 @@ und direktem Rücksprung zum Chart. Eigene Chartfarben und Hellmodus bleiben.
 - Standard verwendet die bisherigen lokalen Daten unverändert; die Standard-Vorlage bleibt als Originaldatenschutz erhalten. Andere Vorlagen speichern Daten getrennt und automatisch. Wechsel lädt die Seite neu, um alte Chartoperationen sauber zu isolieren.
 - Indikatoren, Zeichnungen aller Symbole, Symbol/Intervall, Chart-Einstellungen, horizontaler Ausschnitt, Pane-Größen und Arbeitsplätze sind vorlagenbezogen. Watchlists, Alarme und Werkzeugfavoriten bleiben gemeinsam.
 - Import erzeugt eine neue Vorlage, überschreibt keine vorhandene. Speichergrenzen des Browsers gelten weiterhin. Export regelmäßig sichern.
+
+
+### Chart-Vorlagen speichern (2027-01-02.2)
+- Beim Neustart öffnet sich die zuletzt ausgewählte Vorlage. Die bisherige „Standard“-Vorlage wird ohne Datenkopie zur gewöhnlichen Vorlage „Meine Vorlage“; ein bereits geänderter Name bleibt erhalten.
+- „Speichern“ schreibt den vollständigen aktiven Chartzustand explizit; „Speichern unter …“ erstellt eine unabhängige Kopie. Automatische Sicherung bleibt aktiv.
+- Jede Vorlage kann umbenannt oder nach Bestätigung gelöscht werden, sofern eine andere verwendbare Vorlage vorhanden ist. Eine gelöschte ursprüngliche Vorlage wird nicht erneut angelegt.
+- Vorlagen-Import entfernt; Export als Sicherung und die separate Zeichnungsübertragung bleiben verfügbar.
