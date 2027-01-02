@@ -409,7 +409,7 @@ def run():
         assert state['sym']=='BTCUSDT' and state['tf']=='1w' and state['scale']=='log'
         assert [x['t'] for x in state['inds']]==['P2V']
         lines=state['draw']['BTCUSDT']
-        assert len(lines)==20 and len({l['id'] for l in lines})==20
+        assert len(lines)==20 and len({l['id'] for l in lines})==20 and all(l['lock'] is True for l in lines)
         for i,date in enumerate(['2012-11-28','2016-07-09','2020-05-11','2024-04-20','2028-04-13']):
             start=datetime.fromisoformat(date).replace(tzinfo=timezone.utc)
             for j,delta in enumerate([0,150,500,550]):
@@ -417,6 +417,16 @@ def run():
                 assert l['k']=='vline' and l['pts'][0]['t']==int((start+timedelta(days=delta)).timestamp()*1000)
                 assert l['c']==('#089981' if delta==0 else '#f23645')
                 assert l['text']==('Halving' if delta==0 else f'{delta} Tage nach Halving')+(' (geschätzt)' if i==4 else '')
+        # Upgrade an already repaired .7 installation, preserving custom
+        # drawings and all state except the matching per-drawing lock flags.
+        tp.evaluate("""()=>{const key='cw.chartTemplate.bitcoin-halving-p2v-v1',s=JSON.parse(localStorage.getItem(key));s.draw.BTCUSDT.forEach(d=>delete d.lock);s.draw.BTCUSDT.push({id:900,k:'hline',pts:[{t:0,p:12345}],lock:false});s.chartViews={'BTCUSDT|1w':{anchor:0,from:-20,to:8}};localStorage.setItem(key,JSON.stringify(s));localStorage.removeItem('cw.halvingTemplateLockedV3')}""")
+        before=tp.evaluate("JSON.parse(localStorage.getItem('cw.chartTemplate.bitcoin-halving-p2v-v1'))")
+        tp.reload();ready()
+        after=tp.evaluate("JSON.parse(localStorage.getItem('cw.chartTemplate.bitcoin-halving-p2v-v1'))")
+        for d in before['draw']['BTCUSDT'][:20]: d['lock']=True
+        assert after==before
+        assert tp.evaluate("!S.draw.BTCUSDT[0].lock")
+        tp.evaluate("""()=>{const key='cw.chartTemplate.bitcoin-halving-p2v-v1',s=JSON.parse(localStorage.getItem(key));s.draw.BTCUSDT.pop();localStorage.setItem(key,JSON.stringify(s))}""")
         # Reproduce an existing installation with a missing line and stale zoom.
         tp.evaluate("""()=>{const key='cw.chartTemplate.bitcoin-halving-p2v-v1',s=JSON.parse(localStorage.getItem(key));s.draw.BTCUSDT.splice(2,1);s.draw.BTCUSDT[0].text='Halving (bearbeitet)';s.chartViews={'BTCUSDT|1w':{anchor:0,from:-20,to:8}};localStorage.setItem(key,JSON.stringify(s));localStorage.removeItem('cw.halvingTemplateRepairedV2')}""")
         tp.reload();ready()
@@ -431,8 +441,16 @@ def run():
         tp.wait_for_function("""()=>{const lines=S.draw.BTCUSDT.slice().sort((a,b)=>a.pts[0].t-b.pts[0].t),xs=lines.map(d=>X(d.pts[0].t));return xs.every((x,i)=>Number.isFinite(x)&&x>0&&x<paneSize().w&&(i===0||x-xs[i-1]>0.5))}""")
         assert tp.evaluate("""()=>S.draw.BTCUSDT.every(d=>{const g=shape(d,paneSize().w,paneSize().h);return g.segs.length===1&&g.texts.length===1&&Math.abs(g.segs[0].x1-X(d.pts[0].t))<0.01})""")
         assert tp.evaluate("chart.priceScale('right').options().autoScale")
+        assert tp.evaluate("S.draw.BTCUSDT.every(d=>d.lock===true) && !S.lockDraw")
+        # A selected locked line must not start a mouse or touch drag.
+        assert tp.evaluate("""()=>{const y=paneSize().h*.55,d=S.draw.BTCUSDT.find(d=>{const x=X(d.pts[0].t);return hitTest(x,y,false)?.d.id===d.id&&hitTest(x,y,true)?.d.id===d.id});if(!d)return false;const r=chart.panes()[0].getHTMLElement().getBoundingClientRect(),x=X(d.pts[0].t);selectDraw(d.id);const old=JSON.stringify(d.pts);for(const type of ['mouse','touch']){const event=new PointerEvent('pointerdown',{clientX:r.left+x,clientY:r.top+y,pointerType:type,pointerId:77,button:0,bubbles:true});if(hitTest(x,y,type==='touch')?.d.id!==d.id)return false;onDown(event);if(drag!==null)return false;onMove(new PointerEvent('pointermove',{clientX:r.left+x+35,clientY:r.top+y,pointerType:type,pointerId:77,buttons:1}));onUp(new PointerEvent('pointerup',{clientX:r.left+x+35,clientY:r.top+y,pointerType:type,pointerId:77}));}selectDraw(null);return JSON.stringify(d.pts)===old}""")
+
         if os.environ.get('CW_SCREENSHOTS'):tp.screenshot(path=str(ROOT/'mobile-halving-top.png'))
         tp.reload();ready();assert tp.evaluate("CT.active==='bitcoin-halving-p2v-v1' && S.draw.BTCUSDT.length===20")
+        # Manual unlocking remains possible and must survive a restart.
+        tp.evaluate("S.draw.BTCUSDT[0].lock=false;saveDraw()")
+        tp.reload();ready();assert tp.evaluate("S.draw.BTCUSDT[0].lock===false && S.draw.BTCUSDT.slice(1).every(d=>d.lock)")
+        tp.evaluate("S.draw.BTCUSDT[0].lock=true;saveDraw()")
         menu();tp.locator('[data-ct-open=existing-1]').tap();ready(preset)
         assert tp.evaluate("S.draw.BTCUSDT[0].id===200")
         menu();tp.once('dialog',lambda d:d.accept());tp.locator(f'[data-ct-delete="{preset}"]').tap()
