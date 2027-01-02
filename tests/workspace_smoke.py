@@ -341,6 +341,10 @@ def run():
           localStorage.setItem('cw.lowerPanesCollapsed','true');
           localStorage.setItem('cw.coll','true');
           localStorage.setItem('cw.inds',JSON.stringify([{t:'EMA',p:{n:20},c:{l:'#2962ff'},w:2,hide:false,off:{}}]));
+          localStorage.setItem('cw.chartTemplatesV1',JSON.stringify({active:'existing-1',list:[{id:'standard',name:'Standard'},{id:'existing-1',name:'Bestehend'}]}));
+          localStorage.setItem('cw.chartTemplate.existing-1',JSON.stringify({sym:'BTCUSDT',tf:'1h',inds:[],draw:{BTCUSDT:[{id:200,k:'hline',pts:[{t:0,p:62000}],c:'#2962ff'}]}}));
+          localStorage.setItem('cw.watch',JSON.stringify(['BTCUSDT','ETHUSDT']));
+
         }""")
         def ready(previous=None):
             if previous is not None:
@@ -348,14 +352,28 @@ def run():
             tp.wait_for_function('typeof B!=="undefined" && B.length===1000 && !!chart && viewReady')
         def menu(): tp.locator('#cwTemplateBtn').tap()
         tp.goto(url);ready()
+        assert tp.evaluate("CT.active==='existing-1' && S.draw.BTCUSDT[0].id===200 && CT.registry().version===2")
+        tp.reload();ready();assert tp.evaluate("CT.active==='existing-1'")
+        menu();assert tp.locator('#cwTemplateFile').count()==0
+        assert tp.locator('.cw-template-row').get_by_text('Meine Vorlage',exact=True).is_visible()
+        assert tp.locator('.cw-template-row').get_by_text('Standard',exact=True).count()==0
+        tp.locator('[data-ct-open=standard]').tap();ready('existing-1')
         assert tp.evaluate("CT.active==='standard' && S.draw.ETHUSDT[0].id===99 && S.coll && lowerPanesCollapsed && S.inds[0].t==='EMA'")
         tp.evaluate("chart.timeScale().setVisibleLogicalRange({from:900,to:960});saveView()")
-        menu();assert tp.get_by_text('Originaldaten geschützt').is_visible()
+        menu();assert tp.locator('.cw-template-current strong').inner_text()=='Meine Vorlage'
+        tp.once('dialog',lambda d:d.accept('Bitcoin Analyse'));tp.locator('[data-ct-rename=standard]').tap()
+        assert tp.locator('.cw-template-current strong').inner_text()=='Bitcoin Analyse'
+        tp.evaluate("S.draw.ETHUSDT[0].pts[0].p=2550")
+        tp.locator('[data-ct-save]').tap()
+        assert tp.locator('#cwTemplateSaved').inner_text()=='Gespeichert ✓'
+        assert tp.evaluate("JSON.parse(localStorage.getItem('cw.draw')).ETHUSDT[0].pts[0].p===2550")
         tp.locator('[data-cw-form=newTemplate] input').fill('Leere Analyse')
         tp.locator('[data-cw-form=newTemplate] button').tap();ready('standard')
         assert tp.evaluate("CT.active!=='standard' && S.inds.length===0 && Object.values(S.draw).every(a=>a.length===0) && !lowerPanesCollapsed")
         first=tp.evaluate('CT.active')
-        tp.evaluate("S.draw.BTCUSDT=[{id:101,k:'hline',pts:[{t:0,p:64000}],c:'#2962ff',w:2}];saveDraw();S.inds=[mkInd('RSI')];saveInds();S.cfg.up='#123456';saveCfg()")
+        tp.evaluate("S.draw.BTCUSDT=[{id:101,k:'hline',pts:[{t:0,p:64000}],c:'#2962ff',w:2}];S.inds=[mkInd('RSI')];S.cfg.up='#123456'")
+        menu();tp.locator('[data-ct-save]').tap()
+        assert tp.locator('#cwTemplateSaved').inner_text()=='Gespeichert ✓'
         tp.reload();ready()
         assert tp.evaluate("S.draw.BTCUSDT[0].id===101 && S.inds[0].t==='RSI' && S.cfg.up==='#123456'")
         menu();tp.once('dialog',lambda d:d.accept('Kopie'));tp.locator('[data-ct-copy]').tap();ready(first)
@@ -367,22 +385,26 @@ def run():
         with tp.expect_download() as dl: tp.locator('[data-ct-export]').tap()
         payload=Path(dl.value.path()).read_bytes()
         assert json.loads(payload)['state']['draw']['BTCUSDT'][0]['pts'][0]['p']==65000
-        tp.locator('#cwTemplateFile').set_input_files({'name':'invalid.json','mimeType':'application/json','buffer':b'{}'})
-        tp.wait_for_timeout(250);assert tp.evaluate('CT.active')==copy_id
-        tp.locator('#cwTemplateFile').set_input_files({'name':'template.json','mimeType':'application/json','buffer':payload});ready(copy_id)
-        imported=tp.evaluate('CT.active')
-        assert imported not in (first,copy_id) and tp.evaluate("S.draw.BTCUSDT[0].pts[0].p===65000 && S.inds[0].t==='RSI'")
-        menu();tp.once('dialog',lambda d:d.dismiss());tp.locator(f'[data-ct-delete="{imported}"]').tap()
-        assert tp.evaluate('CT.active')==imported
-        tp.once('dialog',lambda d:d.accept());tp.locator(f'[data-ct-delete="{imported}"]').tap();ready(imported)
+        assert tp.locator('#cwTemplateFile').count()==0
+        tp.once('dialog',lambda d:d.dismiss());tp.locator(f'[data-ct-delete="{copy_id}"]').tap()
+        assert tp.evaluate('CT.active')==copy_id
+        tp.once('dialog',lambda d:d.accept());tp.locator(f'[data-ct-delete="{copy_id}"]').tap();ready(copy_id)
         assert tp.evaluate("CT.active==='standard' && S.draw.BTCUSDT[0].id===98 && S.draw.ETHUSDT[0].id===99 && S.coll && lowerPanesCollapsed")
+        assert tp.evaluate("S.draw.ETHUSDT[0].pts[0].p===2550")
         assert tp.evaluate("Math.abs(chart.timeScale().getVisibleLogicalRange().from-900)<2")
         menu();tp.locator(f'[data-ct-open="{first}"]').tap();ready('standard')
         assert tp.evaluate("CT.active!=='standard' && S.draw.BTCUSDT[0].pts[0].p===64000")
         assert tp.evaluate("JSON.parse(localStorage.getItem('cw.draw')).BTCUSDT[0].id===98")
+        menu();tp.once('dialog',lambda d:d.accept());tp.locator('[data-ct-delete=standard]').tap()
+        assert tp.locator('[data-ct-open=standard]').count()==0
+        tp.reload();ready()
+        assert tp.evaluate("CT.active===JSON.parse(localStorage.getItem('cw.chartTemplatesV1')).active && !CT.registry().list.some(x=>x.id==='standard') && localStorage.getItem('cw.draw')===null && S.draw.BTCUSDT[0].id===101")
+        assert tp.evaluate("S.watch.includes('ETHUSDT')")
+        menu();tp.once('dialog',lambda d:d.accept());tp.locator('[data-ct-delete=existing-1]').tap()
+        assert tp.locator('[data-ct-delete]').count()==0
         assert not errors,errors
         tp.close()
-        print('PASS: template legacy migration, blank isolation, automatic save, duplicate, rename, export/import, invalid import, confirm/cancel deletion, zoom and multi-symbol drawing preservation.')
+        print('PASS: V1 template migration with last-selected profile, ordinary first template, explicit save, save as, automatic save, rename, export without import, confirm/cancel deletion, no resurrected template, zoom and multi-symbol drawing preservation.')
         browser.close()
     server.shutdown()
 if __name__=='__main__': run()

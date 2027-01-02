@@ -1,6 +1,6 @@
 /* Chartwerk – Kern: Zustand, Daten, Chart, Indikatoren, Legende. Kurse: Binance öffentliche Marktdaten. Charts: TradingView Lightweight Charts (Apache 2.0). */
 const LC = window.LightweightCharts;
-const VERSION = '2027-01-02.1';
+const VERSION = '2027-01-02.2';
 const isEquity = s => typeof s === 'string' && /^(XETRA[A-Z]{2}[A-Z0-9]{10}|INDEX(?:DAX|MDAX|SDAX)|EQ[A-Z0-9]{1,8}_[A-Z0-9_.-]{1,24})$/.test(s);
 const API = ['https://data-api.binance.vision', 'https://api.binance.com'];
 const WSS = ['wss://data-stream.binance.vision', 'wss://stream.binance.com:9443'];
@@ -38,27 +38,59 @@ const CT = (() => {
   const registryKey = 'cw.chartTemplatesV1', prefix = 'cw.chartTemplate.';
   const keys = new Set('sym tf inds draw ctype scale favs coll magnet lockDraw hideDraw cfg lowerPanesCollapsed chartViews paneStretch workspaceCfg workspaces workspaceActive workspaceAuto sideClosed sideWidth stayDraw favBar favPos selPos lines'.split(' '));
   const read = (key, fallback) => { try { const raw=localStorage.getItem(key); return raw===null ? fallback : JSON.parse(raw); } catch { return fallback; } };
+  const put=(key,value)=>localStorage.setItem(key,JSON.stringify(value));
   const registry = () => {
     const raw=read(registryKey,null);
     const list=Array.isArray(raw?.list)?raw.list.filter(x=>x&&typeof x.name==='string'&&typeof x.id==='string'&&/^[a-z0-9-]{1,80}$/.test(x.id)):[];
     const unique=[...new Map(list.map(x=>[x.id,x])).values()];
-    if(!unique.some(x=>x.id==='standard')) unique.unshift({id:'standard',name:'Standard'});
-    return {active:unique.some(x=>x.id===raw?.active)&&(raw.active==='standard'||read(prefix+raw.active,null))?raw.active:'standard',list:unique};
+    // V1 stored the original layout directly in cw.* and always reinserted
+    // "standard". V2 keeps that backing store but treats it like any other
+    // entry. Never resurrect it after an explicit deletion.
+    if(raw?.version!==2){
+      const legacy=unique.find(x=>x.id==='standard');
+      if(!legacy)unique.unshift({id:'standard',name:'Meine Vorlage'});
+      else if(legacy.name==='Standard')legacy.name='Meine Vorlage';
+    }
+    const available=unique.filter(x=>x.id==='standard'||read(prefix+x.id,null));
+    // Recovery only if the entire registry is missing or unusable.
+    if(!available.length){
+      if(!unique.some(x=>x.id==='standard'))unique.unshift({id:'standard',name:'Meine Vorlage'});
+      available.push(unique.find(x=>x.id==='standard'));
+    }
+    return {version:2,active:available.some(x=>x.id===raw?.active)?raw.active:available[0].id,list:unique};
   };
-  const active=registry().active;
-  const put=(key,value)=>localStorage.setItem(key,JSON.stringify(value));
-  let failed=new Set(), warning=false;
+  const initial=registry(), active=initial.active;
+  try{if(read(registryKey,null)?.version!==2)put(registryKey,initial);}catch{}
+  let failed=new Map(), warning=false;
   const warn=()=>{if(warning)return;warning=true;setTimeout(()=>{warning=false;if(typeof toast==='function')toast('Speicherfehler','Vorlage konnte nicht vollständig gespeichert werden. Bitte Speicher freigeben.');},0);};
   function get(k,d){if(active==='standard'||!keys.has(k))return read('cw.'+k,d);const state=read(prefix+active,null);return state&&Object.hasOwn(state,k)?state[k]:d;}
   function set(k,v){
     try{
-      if(active==='standard'||!keys.has(k))put('cw.'+k,v);
-      else{const state=read(prefix+active,null);if(!state)throw Error('Vorlage nicht mehr vorhanden.');state[k]=v;put(prefix+active,state);}
+      if(!keys.has(k))put('cw.'+k,v);
+      else if(active==='standard'){
+        const raw=read(registryKey,null);
+        if(raw?.version===2&&!raw.list?.some(x=>x.id===active))throw Error('Vorlage nicht mehr vorhanden.');
+        put('cw.'+k,v);
+      }else{const state=read(prefix+active,null);if(!state)throw Error('Vorlage nicht mehr vorhanden.');state[k]=v;put(prefix+active,state);}
       failed.delete(k);return true;
-    }catch{if(keys.has(k))failed.add(k);warn();return false;}
+    }catch{if(keys.has(k))failed.set(k,v);warn();return false;}
   }
-  function ensure(){if(failed.size)throw Error('Nicht alle Änderungen konnten gespeichert werden. Bitte zuerst Speicher freigeben.');}
-  function snapshot(){ensure();const state={};for(const k of keys){if(k==='lines')continue;const v=get(k,undefined);if(v!==undefined)state[k]=v;}return state;}
+  function ensure(){if(failed.size)throw Error('Nicht alle Änderungen konnten gespeichert werden. Bitte zuerst Speicher freigeben und erneut Speichern drücken.');}
+  function snapshot(strict=true){if(strict)ensure();const state={};for(const k of keys){if(k==='lines')continue;const v=failed.has(k)?failed.get(k):get(k,undefined);if(v!==undefined)state[k]=v;}return state;}
+  // Explicit Save also writes the complete in-memory chart snapshot, not
+  // merely a confirmation toast. Non-legacy profiles use one atomic write.
+  function saveAll(state){
+    if(!registry().list.some(x=>x.id===active))throw Error('Vorlage nicht mehr vorhanden.');
+    if(active==='standard'){
+      for(const [k,v] of Object.entries(state))if(keys.has(k))set(k,v);
+      ensure();
+    }else{
+      const previous=read(prefix+active,null);
+      if(!previous)throw Error('Vorlage nicht mehr vorhanden.');
+      try{put(prefix+active,{...previous,...Object.fromEntries(Object.entries(state).filter(([k])=>keys.has(k)))});failed.clear();}
+      catch(e){for(const [k,v] of Object.entries(state))if(keys.has(k))failed.set(k,v);warn();throw e;}
+    }
+  }
   function name(n){n=String(n).trim().slice(0,60);if(!n)throw Error('Bitte einen Namen eingeben.');return n;}
   function create(n,state){ensure();const r=registry(),id=crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
     if(r.list.length>=50)throw Error('Maximal 50 Vorlagen.');
@@ -67,8 +99,20 @@ const CT = (() => {
   }
   function select(id){ensure();const r=registry();if(!r.list.some(x=>x.id===id)||id!=='standard'&&!read(prefix+id,null))throw Error('Vorlage nicht gefunden.');r.active=id;put(registryKey,r);}
   function rename(id,n){const r=registry(),x=r.list.find(x=>x.id===id);if(!x)throw Error('Vorlage nicht gefunden.');x.name=name(n);put(registryKey,r);}
-  function remove(id){ensure();if(id==='standard')throw Error('Standard bleibt als Datensicherung erhalten.');const r=registry();r.list=r.list.filter(x=>x.id!==id);if(r.active===id)r.active='standard';put(registryKey,r);localStorage.removeItem(prefix+id);}
-  return {active,registry,keys,get,set,snapshot,create,select,rename,remove,ensure};
+  function remove(id){
+    ensure();const r=registry();
+    if(!r.list.some(x=>x.id===id))throw Error('Vorlage nicht gefunden.');
+    if(r.list.length<=1)throw Error('Erstelle zuerst eine weitere Vorlage.');
+    const remaining=r.list.filter(x=>x.id!==id);
+    const fallback=remaining.find(x=>x.id==='standard'||read(prefix+x.id,null));
+    if(!fallback)throw Error('Keine andere verwendbare Vorlage vorhanden.');
+    r.list=remaining;if(r.active===id)r.active=fallback.id;
+    put(registryKey,r);
+    if(id==='standard'){for(const k of keys)localStorage.removeItem('cw.'+k);}
+    else localStorage.removeItem(prefix+id);
+    return r.active;
+  }
+  return {active,registry,keys,get,set,snapshot,saveAll,create,select,rename,remove,ensure};
 })();
 const store = {get:CT.get,set:CT.set};
 
