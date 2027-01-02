@@ -151,7 +151,16 @@ function anchorAt(x, y, free) {
   }
   return { t: l2t(l), p: +p };
 }
-const X = t => { const l = t2l(t); return l == null ? null : chart.timeScale().logicalToCoordinate(l); };
+// Lightweight Charts 5.x accepts only integer logical indices; fractional
+// indices return zero. Interpolate between adjacent candle coordinates so
+// exact calendar dates (including future dates) remain distinct at every TF.
+const X = t => {
+  const l=t2l(t); if(l==null||!Number.isFinite(l)||!chart)return null;
+  const ts=chart.timeScale(), lo=Math.floor(l), a=ts.logicalToCoordinate(lo);
+  if(a==null||!Number.isFinite(a)||l===lo)return a;
+  const b=ts.logicalToCoordinate(lo+1);
+  return b==null||!Number.isFinite(b)?null:a+(b-a)*(l-lo);
+};
 const Y = p => cs.priceToCoordinate(p);
 // Shift: Linie waagerecht, senkrecht oder im 45°-Winkel einrasten
 function constrain(a, from) {
@@ -190,7 +199,7 @@ function shape(d, W, H) {
   // Beschriftung entlang einer Linie (gedreht wie die Linie)
   const lineLabel = (x1, y1, x2, y2) => {
     if (!d.text || !LABELK.has(d.k)) return;
-    const al = d.tal || 'c', pos = d.tpos || 'top', f = al === 'l' ? 0.04 : al === 'r' ? 0.96 : 0.5;
+    const al = d.tal || 'c', pos = d.tpos || 'top', f = d.k==='vline' && Number.isFinite(d.labelFraction) ? Math.max(0.1,Math.min(0.9,d.labelFraction)) : al === 'l' ? 0.04 : al === 'r' ? 0.96 : 0.5;
     let rot = Math.atan2(y2 - y1, x2 - x1); if (rot > Math.PI / 2) rot -= Math.PI; if (rot < -Math.PI / 2) rot += Math.PI;
     g.texts.push({ x: x1 + (x2 - x1) * f, y: y1 + (y2 - y1) * f, t: d.text, c: d.tc || c, bg: pos === 'mid' ? 'BG' : null, size: d.fs || 13, align: al === 'l' ? 'left' : al === 'r' ? 'right' : 'center', base: pos === 'top' ? 'bottom' : pos === 'bot' ? 'top' : 'middle', rot, bold: d.bold, it: d.it, off: pos === 'top' ? -4 : pos === 'bot' ? 4 : 0 });
   };
