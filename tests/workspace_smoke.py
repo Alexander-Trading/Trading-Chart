@@ -417,11 +417,21 @@ def run():
                 assert l['k']=='vline' and l['pts'][0]['t']==int((start+timedelta(days=delta)).timestamp()*1000)
                 assert l['c']==('#089981' if delta==0 else '#f23645')
                 assert l['text']==('Halving' if delta==0 else f'{delta} Tage nach Halving')+(' (geschätzt)' if i==4 else '')
+        # Reproduce an existing installation with a missing line and stale zoom.
+        tp.evaluate("""()=>{const key='cw.chartTemplate.bitcoin-halving-p2v-v1',s=JSON.parse(localStorage.getItem(key));s.draw.BTCUSDT.splice(2,1);s.draw.BTCUSDT[0].text='Halving (bearbeitet)';s.chartViews={'BTCUSDT|1w':{anchor:0,from:-20,to:8}};localStorage.setItem(key,JSON.stringify(s));localStorage.removeItem('cw.halvingTemplateRepairedV2')}""")
+        tp.reload();ready()
+        assert tp.evaluate("""()=>{const s=JSON.parse(localStorage.getItem('cw.chartTemplate.bitcoin-halving-p2v-v1'));return s.draw.BTCUSDT.length===20&&s.draw.BTCUSDT[0].text==='Halving (bearbeitet)'&&!s.chartViews['BTCUSDT|1w']}""")
         menu();assert tp.locator('.cw-template-row').get_by_text('Halving-Top',exact=True).is_visible()
         tp.locator(f'[data-ct-open="{preset}"]').tap();ready('existing-1')
         assert tp.evaluate("S.tf==='1w' && S.inds[0].t==='P2V' && S.draw.BTCUSDT.length===20 && !lowerPanesCollapsed")
         assert tp.evaluate("chart.timeScale().getVisibleLogicalRange().to>B.length+100")
-        assert tp.evaluate("S.draw.BTCUSDT.every(d=>{const x=X(d.pts[0].t);return Number.isFinite(x) && x>=-1 && x<=paneSize().w+1})")
+        # A finite zero was previously treated as success, although every
+        # fractional logical index mapped to the left edge. Verify geometry,
+        # ordering, uniqueness and that each real line and label is in view.
+        tp.wait_for_function("""()=>{const lines=S.draw.BTCUSDT.slice().sort((a,b)=>a.pts[0].t-b.pts[0].t),xs=lines.map(d=>X(d.pts[0].t));return xs.every((x,i)=>Number.isFinite(x)&&x>0&&x<paneSize().w&&(i===0||x-xs[i-1]>0.5))}""")
+        assert tp.evaluate("""()=>S.draw.BTCUSDT.every(d=>{const g=shape(d,paneSize().w,paneSize().h);return g.segs.length===1&&g.texts.length===1&&Math.abs(g.segs[0].x1-X(d.pts[0].t))<0.01})""")
+        assert tp.evaluate("chart.priceScale('right').options().autoScale")
+        if os.environ.get('CW_SCREENSHOTS'):tp.screenshot(path=str(ROOT/'mobile-halving-top.png'))
         tp.reload();ready();assert tp.evaluate("CT.active==='bitcoin-halving-p2v-v1' && S.draw.BTCUSDT.length===20")
         menu();tp.locator('[data-ct-open=existing-1]').tap();ready(preset)
         assert tp.evaluate("S.draw.BTCUSDT[0].id===200")
