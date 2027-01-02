@@ -81,7 +81,7 @@ const CT = (() => {
       draw:{BTCUSDT:lines},coll:false,lowerPanesCollapsed:false,chartViews:{},workspaceCfg:{count:1},
       workspaces:[],workspaceActive:null,workspaceAuto:false,hideDraw:false,lockDraw:false};
     put(prefix+id,state);
-    try{r.list.push({id,name:'Bitcoin Halving · P2V'});put(registryKey,r);}
+    try{r.list.push({id,name:'Halving-Top'});put(registryKey,r);}
     catch(e){localStorage.removeItem(prefix+id);throw e;}
     put(marker,true);
   }
