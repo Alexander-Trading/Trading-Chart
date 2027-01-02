@@ -77,6 +77,7 @@ document.addEventListener('click', e => {
 function cmd(c, btn) {
   switch (c) {
     case 'workspace': CW.openWorkspace(); break;
+    case 'templates': CW.openTemplates(); break;
     case 'transfer': CW.openDrawingBackup(); break;
     case 'compare': CW.openCompare(); break;
     case 'equities': CW.openSearch('main',null,'DAX'); break;

@@ -221,6 +221,101 @@ const CW = (() => {
     }
     return result;
   }
+  /* ---------- Vollständige Chart-Vorlagen ---------- */
+  const templateFormat='chartwerk-chart-template', templateLimit=4*1024*1024;
+  function templateSnapshot(){
+    saveView(); CT.ensure();
+    return {...CT.snapshot(),sym:S.sym,tf:S.tf,ctype:S.ctype,scale:S.scale,
+      favs:clone(S.favs),coll:S.coll,lowerPanesCollapsed,cfg:clone(S.cfg),
+      inds:capture().inds,draw:clone(S.draw),magnet:S.magnet,lockDraw:S.lockDraw,
+      hideDraw:S.hideDraw,workspaceCfg:clone(config),workspaces:clone(saved),
+      workspaceActive:active,workspaceAuto:auto,sideClosed:compact,sideWidth:width};
+  }
+  function blankTemplate(){
+    return {sym:S.sym,tf:S.tf,ctype:S.ctype,scale:S.scale,cfg:clone(S.cfg),favs:clone(S.favs),
+      inds:[],draw:{},coll:false,lowerPanesCollapsed:false,chartViews:{},workspaceCfg:{count:1},
+      workspaces:[],workspaceActive:null,workspaceAuto:false,magnet:0,lockDraw:false,hideDraw:false};
+  }
+  function openTemplates(){
+    const r=CT.registry(), current=r.list.find(x=>x.id===CT.active);
+    dialog('templates','Chart-Vorlagen',
+      '<p class="cw-note">Aktiv: <strong>'+esc(current?.name||'Standard')+'</strong> · Änderungen werden automatisch gespeichert. Jede Vorlage hat ihre eigenen Zeichnungen und Indikatoren.</p>'+
+      '<form class="cw-form" data-cw-form="newTemplate"><input aria-label="Name der neuen Vorlage" placeholder="Name der neuen Vorlage" maxlength="60" required><button type="submit" class="cw-action primary">Neue leere Vorlage</button></form>'+
+      r.list.map(x=>'<div class="cw-template-row" data-active="'+(x.id===CT.active)+'"><div class="cw-grow"><strong>'+esc(x.name)+'</strong><small>'+(x.id===CT.active?'Aktiv':'Gespeichert')+(x.id==='standard'?' · Originaldaten geschützt':'')+'</small></div><div class="cw-template-actions">'+
+        (x.id!==CT.active?'<button class="cw-action primary" data-ct-open="'+esc(x.id)+'">Öffnen</button>':'<button class="cw-action" data-ct-copy>Duplizieren</button><button class="cw-action" data-ct-export>Exportieren</button>')+
+        '<button class="cw-action" data-ct-rename="'+esc(x.id)+'">Umbenennen</button>'+
+        (x.id!=='standard'?'<button class="cw-action danger" data-ct-delete="'+esc(x.id)+'">Löschen</button>':'')+'</div></div>').join('')+
+      '<div class="cw-subhead">Vorlage importieren</div><label class="cw-note" for="cwTemplateFile">JSON-Datei auswählen · wird als neue Vorlage geöffnet, bestehende Daten bleiben erhalten.</label><input class="cw-template-file" id="cwTemplateFile" type="file" accept=".json,application/json">'+
+      '<p class="cw-note">Vorlagen liegen lokal auf diesem Gerät. Über Export und Import lassen sie sich zwischen iPhone, Mac und PC übertragen. Watchlists und Alarme bleiben gemeinsam.</p>');
+  }
+  function templateAction(fn){try{fn();}catch(e){toast('Vorlage nicht gespeichert',e.message||'Speicher oder Datei prüfen.');}}
+  function changeTemplate(fn){saveView();CT.ensure();fn();location.reload();}
+  function exportTemplate(){
+    const name=CT.registry().list.find(x=>x.id===CT.active)?.name||'Standard';
+    const data=JSON.stringify({format:templateFormat,version:1,name,state:templateSnapshot()});
+    const file=new Blob([data],{type:'application/json'});
+    if(file.size>templateLimit)throw Error('Vorlage ist größer als 4 MB.');
+    const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;
+    a.download='Chartwerk-Vorlage-'+name.replace(/[^a-zA-Z0-9äöüÄÖÜß_-]/g,'-')+'.json';
+    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  }
+  function validateTemplate(raw){
+    const fail=()=>{throw Error('Ungültige oder nicht unterstützte Vorlagendatei.');};
+    if(raw?.format!==templateFormat||raw.version!==1||typeof raw.name!=='string'||!raw.name.trim()||!object(raw.state))fail();
+    const checkInds=arr=>{
+      if(!Array.isArray(arr)||arr.length>100)fail();
+      return arr.map(x=>{
+        if(!object(x)||!Object.hasOwn(CAT,x.t)||!object(x.p)||!object(x.c))fail();
+        const C=CAT[x.t],p={},c={},off={};
+        for(const q of C.p){const v=x.p[q[0]]??q[2];if(Array.isArray(q[3])?!q[3].some(a=>a[0]===v):!finite(v)||v<q[3]||v>q[4])fail();p[q[0]]=v;}
+        for(const [k,,d] of C.c){const v=x.c[k]??d;if(!color(v))fail();c[k]=v;}
+        for(const o of C.out)if(typeof x.off?.[o.k]==='boolean')off[o.k]=x.off[o.k];
+        return {t:x.t,p,c,off,w:[1,2,3,4].includes(x.w)?x.w:2,hide:x.hide===true};
+      });
+    };
+    const checkCfg=v=>{
+      if(!object(v))fail();const out={};
+      for(const k of ['v2','grid','countdown','utc','ohlc','gridVert','gridHorz','priceLine','lastPrice','drawingPriceLabels','wick','borders'])if(typeof v[k]==='boolean')out[k]=v[k];
+      for(const k of ['up','dn','canvasColor'])if(color(v[k])||k==='canvasColor'&&v[k]==='')out[k]=v[k];
+      if(['dark','light','auto'].includes(v.theme))out.theme=v.theme;
+      if([0,1,2].includes(v.cross))out.cross=v.cross;
+      if(finite(v.fontSize)&&v.fontSize>=8&&v.fontSize<=30)out.fontSize=v.fontSize;
+      if(finite(v.rightOffset)&&v.rightOffset>=0&&v.rightOffset<=200)out.rightOffset=v.rightOffset;
+      return out;
+    };
+    const r=raw.state;if(!validSym(r.sym)||!validTf(r.tf))fail();
+    const basic=v=>({sym:validSym(v.sym)?v.sym:r.sym,tf:validTf(v.tf)?v.tf:r.tf,
+      ctype:CTYPES.some(x=>x[0]===v.ctype)?v.ctype:'candles',scale:['normal','log','pct'].includes(v.scale)?v.scale:'normal',
+      cfg:checkCfg(v.cfg),inds:checkInds(v.inds),favs:Array.isArray(v.favs)?v.favs.filter(validTf):[],
+      coll:v.coll===true,lowerPanesCollapsed:v.lowerPanesCollapsed===true});
+    const state={...basic(r),draw:cleanDrawings(r.draw),workspaceCfg:sanitizeCfg(r.workspaceCfg)};
+    for(const k of ['lockDraw','hideDraw','stayDraw','favBar','sideClosed','workspaceAuto'])if(typeof r[k]==='boolean')state[k]=r[k];
+    if([0,1,2,false,true].includes(r.magnet))state.magnet=r.magnet;
+    if(finite(r.sideWidth))state.sideWidth=Math.min(500,Math.max(265,r.sideWidth));
+    for(const k of ['favPos','selPos'])if(Array.isArray(r[k])&&r[k].length===2&&r[k].every(finite))state[k]=clone(r[k]);
+    if(Array.isArray(r.paneStretch)&&r.paneStretch.length<=101&&r.paneStretch.every(f=>finite(f)&&f>0&&f<10000))state.paneStretch=r.paneStretch;
+    state.chartViews={};
+    if(object(r.chartViews))for(const [k,v] of Object.entries(r.chartViews).slice(0,40)){
+      const [sym,tf,...rest]=k.split('|');if(!rest.length&&validSym(sym)&&validTf(tf)&&object(v)&&[v.anchor,v.from,v.to,v.updated].every(finite)&&v.to>v.from)state.chartViews[k]={anchor:v.anchor,from:v.from,to:v.to,updated:v.updated};
+    }
+    state.workspaces=[];
+    if(Array.isArray(r.workspaces)&&r.workspaces.length<=100)for(const w of r.workspaces){
+      if(!object(w?.state)||typeof w.id!=='string'||!/^[a-z0-9-]{1,80}$/.test(w.id)||typeof w.name!=='string')fail();
+      const range=w.state.range;state.workspaces.push({id:w.id,name:w.name.slice(0,60),updated:finite(w.updated)?w.updated:0,state:{...basic(w.state),workspace:sanitizeCfg(w.state.workspace),range:object(range)&&finite(range.from)&&finite(range.to)&&range.to>range.from?{from:range.from,to:range.to}:null}});
+    }
+    state.workspaceActive=state.workspaces.some(w=>w.id===r.workspaceActive)?r.workspaceActive:null;
+    return {name:raw.name.trim().slice(0,60),state};
+  }
+  async function importTemplate(file){
+    if(!file)return;
+    const token=dialogToken;
+    try{
+      if(file.size>templateLimit)throw Error('Datei ist größer als 4 MB.');
+      const v=validateTemplate(JSON.parse(await file.text()));
+      if(dialogType!=='templates'||token!==dialogToken)return;
+      changeTemplate(()=>CT.create(v.name,v.state));
+    }catch(e){toast('Import fehlgeschlagen',e.message);if($('cwTemplateFile'))$('cwTemplateFile').value='';}
+  }
   const drawCount = v => Object.values(v).reduce((n,a)=>n+a.length,0);
   function drawingFile() {
     const data = cleanDrawings(S.draw);
@@ -633,13 +728,15 @@ const CW = (() => {
     $('cwCompareStrip').addEventListener('click',e=>{const b=e.target.closest('[data-cw-removecompare]');if(b)removeCompare(b.dataset.cwRemovecompare);});
     content().addEventListener('submit',e=>{
       const f=e.target.closest('[data-cw-form]');if(!f)return;e.preventDefault();const n=f.querySelector('input').value.trim();if(!n)return;
-      if(f.dataset.cwForm==='saveLayout')saveNamed(n);
+      if(f.dataset.cwForm==='newTemplate')templateAction(()=>changeTemplate(()=>CT.create(n,blankTemplate())));
+      else if(f.dataset.cwForm==='saveLayout')saveNamed(n);
       else if(f.dataset.cwForm==='renameWatch'){watch().name=n.slice(0,40);saveWatch();renderWatchControls();renderList();openWatchEditor();}
       else if(f.dataset.cwForm==='newWatch'){const w={id:id(),name:n.slice(0,40),symbols:[],groups:{},sort:'manual',desc:false};watches.lists.push(w);selectWatch(w.id);openWatchEditor();}
     });
     content().addEventListener('change',e=>{
       const t=e.target;
-      if(t.id==='cwDrawingFile'){readDrawingFile(t.files?.[0]);}
+      if(t.id==='cwTemplateFile'){importTemplate(t.files?.[0]);}
+      else if(t.id==='cwDrawingFile'){readDrawingFile(t.files?.[0]);}
       else if(t.id==='cwSyncCross'){config.syncCross=t.checked;save();if(!t.checked)for(const a of liveAux)a.chart.clearCrosshairPosition();}
       else if(t.id==='cwSyncSymbol'){config.syncSymbol=t.checked;save();renderAux();connect();}
       else if(t.id==='cwAuto'){auto=t.checked;save();}
@@ -648,7 +745,12 @@ const CW = (() => {
     });
     content().addEventListener('click',e=>{
       const b=e.target.closest('button');if(!b)return;
-      if(b.dataset.cwLayout){config.count=+b.dataset.cwLayout;save();renderAux();connect();openWorkspace();}
+      if(b.hasAttribute('data-ct-open'))templateAction(()=>changeTemplate(()=>CT.select(b.dataset.ctOpen)));
+      else if(b.hasAttribute('data-ct-copy'))templateAction(()=>{const n=prompt('Name der Kopie', (CT.registry().list.find(x=>x.id===CT.active)?.name||'Vorlage')+' – Kopie');if(n?.trim())changeTemplate(()=>CT.create(n,templateSnapshot()));});
+      else if(b.hasAttribute('data-ct-export'))templateAction(exportTemplate);
+      else if(b.hasAttribute('data-ct-rename'))templateAction(()=>{const v=CT.registry().list.find(x=>x.id===b.dataset.ctRename);const n=prompt('Vorlagenname',v?.name||'');if(n?.trim()){CT.rename(v.id,n);openTemplates();}});
+      else if(b.hasAttribute('data-ct-delete'))templateAction(()=>{const v=CT.registry().list.find(x=>x.id===b.dataset.ctDelete);if(v&&confirm('Vorlage „'+v.name+'“ mit allen enthaltenen Zeichnungen löschen?')){if(v.id===CT.active)changeTemplate(()=>CT.remove(v.id));else{CT.remove(v.id);openTemplates();}}});
+      else if(b.dataset.cwLayout){config.count=+b.dataset.cwLayout;save();renderAux();connect();openWorkspace();}
       else if(b.dataset.cwLoad){restore(saved.find(x=>x.id===b.dataset.cwLoad));}
       else if(b.dataset.cwDelete){const w=saved.find(x=>x.id===b.dataset.cwDelete);if(w&&confirm('Arbeitsplatz "'+w.name+'" löschen?')){saved=saved.filter(x=>x!==w);if(active===w.id)active=null;save();openWorkspace();}}
       else if(b.dataset.cwRemovecompare)removeCompare(b.dataset.cwRemovecompare);
@@ -666,5 +768,5 @@ const CW = (() => {
     setInterval(()=>{if(!auto||!active||!chart||!B.length||!$('set').hidden)return;const w=saved.find(x=>x.id===active);if(w){const state=capture();if(JSON.stringify(w.state)!==JSON.stringify(state)){w.state=state;w.updated=Date.now();save();}}},2500);
     window.addEventListener('pagehide',()=>{if(auto&&active&&chart&&B.length){const w=saved.find(x=>x.id===active);if(w){snapshotInto(w);save();}}});
   }
-  return {init,openWorkspace,openDrawingBackup,openCompare,openSearch,openWatchEditor,closeDialog,watchChanged,watchHtml,renderWatchControls,side,showWatch,renderData,mainBuilt,mainData,streams,stream,refresh,syncFrom,hasCompare,forceScale,sideVisible:()=>window.innerWidth>=900?!compact:$('side').classList.contains('open')};
+  return {init,openTemplates,openWorkspace,openDrawingBackup,openCompare,openSearch,openWatchEditor,closeDialog,watchChanged,watchHtml,renderWatchControls,side,showWatch,renderData,mainBuilt,mainData,streams,stream,refresh,syncFrom,hasCompare,forceScale,sideVisible:()=>window.innerWidth>=900?!compact:$('side').classList.contains('open')};
 })();
