@@ -1,6 +1,6 @@
 /* Chartwerk – Kern: Zustand, Daten, Chart, Indikatoren, Legende. Kurse: Binance öffentliche Marktdaten. Charts: TradingView Lightweight Charts (Apache 2.0). */
 const LC = window.LightweightCharts;
-const VERSION = '2027-01-02.7';
+const VERSION = '2027-01-02.8';
 const HALVING_TEMPLATE_ID = 'bitcoin-halving-p2v-v1';
 const HALVING_ESTIMATE = Date.UTC(2028,3,13);
 const isEquity = s => typeof s === 'string' && /^(XETRA[A-Z]{2}[A-Z0-9]{10}|INDEX(?:DAX|MDAX|SDAX)|EQ[A-Z0-9]{1,8}_[A-Z0-9_.-]{1,24})$/.test(s);
@@ -70,7 +70,7 @@ const CT = (() => {
       const c=days===0?'#089981':'#f23645';
       const label=days===0?'Halving':days+' Tage nach Halving';
       return {id:10000+i*4+j,k:'vline',pts:[{t:t+days*864e5,p:1}],c,tc:c,w:2,fs:11,
-        text:label+(i===4?' (geschätzt)':''),tal:'c',tpos:j===3?'bot':'top',labelFraction:[0.24,0.50,0.76,0.35][j],ls:i===4?2:0,axis:false};
+        text:label+(i===4?' (geschätzt)':''),tal:'c',tpos:j===3?'bot':'top',labelFraction:[0.24,0.50,0.76,0.35][j],ls:i===4?2:0,axis:false,lock:true};
     }));
   }
   function seedHalvingTemplate(){
@@ -111,6 +111,25 @@ const CT = (() => {
     put(marker,true);
   }
   try{repairHalvingTemplate();}catch(e){console.warn('Halving-Übersicht konnte nicht repariert werden',e);}
+  // Upgrade existing presets once, without changing dates, drawings, zoom or
+  // an intentional unlock made after this upgrade.
+  function lockHalvingTemplate(){
+    const marker='cw.halvingTemplateLockedV3',id=HALVING_TEMPLATE_ID;
+    if(CW_EMBED||read(marker,false))return;
+    const state=read(prefix+id,null);
+    if(state&&registry().list.some(x=>x.id===id)&&Array.isArray(state.draw?.BTCUSDT)){
+      const canonical=halvingLines();
+      let changed=false;
+      for(const d of state.draw.BTCUSDT){
+        if(d?.k==='vline'&&canonical.some(l=>l.id===d.id||l.pts[0].t===d.pts?.[0]?.t)&&d.lock!==true){
+          d.lock=true;changed=true;
+        }
+      }
+      if(changed)put(prefix+id,state);
+    }
+    put(marker,true);
+  }
+  try{lockHalvingTemplate();}catch(e){console.warn('Halving-Linien konnten nicht gesperrt werden',e);}
   const initial=registry(), active=CW_EMBED?.template||initial.active;
   try{if(read(registryKey,null)?.version!==2)put(registryKey,initial);}catch{}
   let failed=new Map(), warning=false;
