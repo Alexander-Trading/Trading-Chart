@@ -26,7 +26,7 @@ function setTf(tf, range) {
   saveView();
   S.tf = tf; store.set('tf', S.tf); pendingRange = range == null ? null : range; renderBar();
   disposeMainChart();
-  load();
+  load(); CW.paneChanged();
 }
 function goRange(k) {
   const r = RANGES.find(x => x[0] === k); if (!r) return;
@@ -76,6 +76,7 @@ document.addEventListener('click', e => {
 });
 function cmd(c, btn) {
   switch (c) {
+    case 'pane-expand': CW.paneExpand(); break;
     case 'workspace': CW.openWorkspace(); break;
     case 'templates': CW.openTemplates(); break;
     case 'transfer': CW.openDrawingBackup(); break;
@@ -193,7 +194,7 @@ function pick(s) {
   saveView();
   if(isEquity(s)||isEquity(S.sym))disposeMainChart();
   S.sym = s; if(isEquity(s)){CWE.remember(s);S.tf=CWE.safeTf(S.tf);}store.set('tf',S.tf);store.set('sym', s);renderBar();
-  load(); listDirty = true; detailsDirty = true; renderList(); loadWatchPx();
+  load(); listDirty = true; detailsDirty = true; renderList(); loadWatchPx(); CW.paneChanged();
 }
 function toggleWatch(s) {
   const i = S.watch.indexOf(s);
@@ -578,12 +579,12 @@ $('chart').addEventListener('dblclick', e => { if (chart && panePos(e) && !tool)
 /* ---------- Start ---------- */
 $('ver').textContent = 'Chartwerk · Version ' + VERSION + ' · ' + Object.keys(CAT).length + ' Indikatoren';
 applyTheme(); renderBar(); renderTools(); undoState(); clock(); CW.init(); head(); syncTabs();
-load(); loadWatchPx(); renderList(); renderDetails(); CWE.archiveQuotes().catch(()=>{});
-if(CWX.opted()&&S.watch.some(CWE.useXetra))CWE.syncCatalogueAndQuotes().catch(()=>{});
+load(); loadWatchPx(); renderList(); renderDetails(); if(!CW_EMBED)CWE.archiveQuotes().catch(()=>{});
+if(!CW_EMBED&&CWX.opted()&&S.watch.some(CWE.useXetra))CWE.syncCatalogueAndQuotes().catch(()=>{});
 async function updateXetraArchive(){
-  if(document.hidden||!CWX.opted())return;
+  if(CW_EMBED||document.hidden||!CWX.opted())return;
   try{const n=await CWX.sync();if(n){await CWE.archiveQuotes();if(CWE.useXetra(S.sym))load();}}catch{} // keep last stored quotes, explicit refresh reports errors
 }
 setInterval(updateXetraArchive,15*60e3);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateXetraArchive();});
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!CW_EMBED && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
