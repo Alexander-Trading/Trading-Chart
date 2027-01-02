@@ -363,7 +363,7 @@ def run():
         assert copy_id!=first and tp.evaluate("S.draw.BTCUSDT[0].id===101 && S.inds[0].t==='RSI'")
         tp.evaluate("S.draw.BTCUSDT[0].pts[0].p=65000;saveDraw()")
         menu();tp.once('dialog',lambda d:d.accept('Kopie umbenannt'));tp.locator(f'[data-ct-rename="{copy_id}"]').tap()
-        assert tp.get_by_text('Kopie umbenannt',exact=True).is_visible()
+        assert tp.locator('.cw-template-row[data-active=true] strong').inner_text()=='Kopie umbenannt'
         with tp.expect_download() as dl: tp.locator('[data-ct-export]').tap()
         payload=Path(dl.value.path()).read_bytes()
         assert json.loads(payload)['state']['draw']['BTCUSDT'][0]['pts'][0]['p']==65000
