@@ -412,7 +412,10 @@ def run():
         def ready(previous=None):
             if previous is not None:
                 tp.wait_for_function('old=>typeof CT!=="undefined" && CT.active!==old',arg=previous)
-            tp.wait_for_function('typeof B!=="undefined" && B.length===1000 && !!chart && viewReady')
+            try: tp.wait_for_function('typeof B!=="undefined" && B.length===1000 && !!chart && viewReady')
+            except Exception:
+                print('HALVING READY DIAGNOSTICS',tp.evaluate("({length:B.length,tf:S.tf,viewReady,loadingMore,noMore,status:document.querySelector('#status')?.textContent,range:chart?.timeScale().getVisibleLogicalRange()})"),errors,flush=True)
+                raise
         def menu(): tp.locator('#cwTemplateBtn').tap()
         tp.goto(url);ready()
         assert tp.evaluate("CT.active==='existing-1' && S.draw.BTCUSDT[0].id===200 && CT.registry().version===2")
