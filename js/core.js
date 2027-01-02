@@ -1,6 +1,6 @@
 /* Chartwerk – Kern: Zustand, Daten, Chart, Indikatoren, Legende. Kurse: Binance öffentliche Marktdaten. Charts: TradingView Lightweight Charts (Apache 2.0). */
 const LC = window.LightweightCharts;
-const VERSION = '2027-01-02.2';
+const VERSION = '2027-01-02.3';
 const isEquity = s => typeof s === 'string' && /^(XETRA[A-Z]{2}[A-Z0-9]{10}|INDEX(?:DAX|MDAX|SDAX)|EQ[A-Z0-9]{1,8}_[A-Z0-9_.-]{1,24})$/.test(s);
 const API = ['https://data-api.binance.vision', 'https://api.binance.com'];
 const WSS = ['wss://data-stream.binance.vision', 'wss://stream.binance.com:9443'];
@@ -34,9 +34,10 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const clone = o => JSON.parse(JSON.stringify(o));
 /* Each page is bound to one template for its entire lifetime. In-flight data
    requests and pagehide writes can never target the newly selected template. */
+const CW_EMBED=(()=>{try{const q=new URLSearchParams(location.search),i=q.get('cwPane'),template=q.get('cwTemplate');if(parent!==window&&parent.location.origin===location.origin&&/^[0-4]$/.test(i||'')&&/^[a-z0-9-]{1,80}$/.test(template||'')){document.documentElement.dataset.cwEmbed='true';return {slot:i,template};}}catch{}return null;})();
 const CT = (() => {
   const registryKey = 'cw.chartTemplatesV1', prefix = 'cw.chartTemplate.';
-  const keys = new Set('sym tf inds draw ctype scale favs coll magnet lockDraw hideDraw cfg lowerPanesCollapsed chartViews paneStretch workspaceCfg workspaces workspaceActive workspaceAuto sideClosed sideWidth stayDraw favBar favPos selPos lines'.split(' '));
+  const keys = new Set('sym tf inds draw ctype scale favs coll magnet lockDraw hideDraw cfg lowerPanesCollapsed chartViews paneStretch workspaceCfg workspaces workspaceActive workspaceAuto sideClosed sideWidth stayDraw favBar favPos selPos lines paneStates'.split(' '));
   const read = (key, fallback) => { try { const raw=localStorage.getItem(key); return raw===null ? fallback : JSON.parse(raw); } catch { return fallback; } };
   const put=(key,value)=>localStorage.setItem(key,JSON.stringify(value));
   const registry = () => {
@@ -59,12 +60,12 @@ const CT = (() => {
     }
     return {version:2,active:available.some(x=>x.id===raw?.active)?raw.active:available[0].id,list:unique};
   };
-  const initial=registry(), active=initial.active;
+  const initial=registry(), active=CW_EMBED?.template||initial.active;
   try{if(read(registryKey,null)?.version!==2)put(registryKey,initial);}catch{}
   let failed=new Map(), warning=false;
   const warn=()=>{if(warning)return;warning=true;setTimeout(()=>{warning=false;if(typeof toast==='function')toast('Speicherfehler','Vorlage konnte nicht vollständig gespeichert werden. Bitte Speicher freigeben.');},0);};
-  function get(k,d){if(active==='standard'||!keys.has(k))return read('cw.'+k,d);const state=read(prefix+active,null);return state&&Object.hasOwn(state,k)?state[k]:d;}
-  function set(k,v){
+  function rootGet(k,d){if(active==='standard'||!keys.has(k))return read('cw.'+k,d);const state=read(prefix+active,null);return state&&Object.hasOwn(state,k)?state[k]:d;}
+  function rootSet(k,v){
     try{
       if(!keys.has(k))put('cw.'+k,v);
       else if(active==='standard'){
@@ -75,6 +76,8 @@ const CT = (() => {
       failed.delete(k);return true;
     }catch{if(keys.has(k))failed.set(k,v);warn();return false;}
   }
+  function get(k,d){if(!CW_EMBED||!keys.has(k))return rootGet(k,d);const pane=rootGet('paneStates',{})[CW_EMBED.slot];return pane&&Object.hasOwn(pane,k)?pane[k]:d;}
+  function set(k,v){if(!CW_EMBED||!keys.has(k))return rootSet(k,v);if(k==='paneStates'||k==='lines')return false;const panes=rootGet('paneStates',{});if(!panes[CW_EMBED.slot])return false;panes[CW_EMBED.slot][k]=v;return rootSet('paneStates',panes);}
   function ensure(){if(failed.size)throw Error('Nicht alle Änderungen konnten gespeichert werden. Bitte zuerst Speicher freigeben und erneut Speichern drücken.');}
   function snapshot(strict=true){if(strict)ensure();const state={};for(const k of keys){if(k==='lines')continue;const v=failed.has(k)?failed.get(k):get(k,undefined);if(v!==undefined)state[k]=v;}return state;}
   // Explicit Save also writes the complete in-memory chart snapshot, not
@@ -174,7 +177,7 @@ if (!CTYPES.some(t => t[0] === S.ctype)) S.ctype = 'candles';
   const old = store.get('lines', null);
   if (old) { for (const [sym, arr] of Object.entries(old)) (arr || []).forEach(p => (S.draw[sym] = S.draw[sym] || []).push({ id: Math.random(), k: 'hline', pts: [{ t: 0, p }], c: '#2962ff' }));  }
   for (const arr of Object.values(S.draw)) for (const d of arr || []) if (!d.pts) { d.pts = [d.a]; if (d.b) d.pts.push(d.b); delete d.a; delete d.b; }
-  if(store.set('draw', S.draw) && old && CT.active==='standard')try{localStorage.removeItem('cw.lines');}catch{}
+  if(store.set('draw', S.draw) && old && !CW_EMBED && CT.active==='standard')try{localStorage.removeItem('cw.lines');}catch{}
 })();
 const saveCfg = () => store.set('cfg', S.cfg);
 if (!S.cfg.v2) { S.cfg.grid = false; S.cfg.v2 = true; saveCfg(); } // Gitterlinien standardmäßig aus (Wunsch: ohne Linien im Hintergrund)
@@ -538,7 +541,7 @@ function tick(bar) {
   }
   head();
   if (!hovering) legend();
-  checkAlerts(S.sym, bar.close);
+  if(!CW_EMBED)checkAlerts(S.sym, bar.close);
 }
 // Füllflächen (Bänder, Wolke, Level-Bereiche) als Chart-Primitive
 class FillPrim {
@@ -836,7 +839,7 @@ async function refreshRecent() {
 let ws = null, wsIdx = 0, wsTimer = null, wsBack = 1000, wsKey = '';
 function connect() {
   clearTimeout(wsTimer);
-  const syms = new Set(S.watch.concat(S.sym, S.alerts.filter(a => !a.done).map(a => a.sym)).filter(s=>!isEquity(s)));
+  const syms = new Set((CW_EMBED?[S.sym]:S.watch.concat(S.sym, S.alerts.filter(a => !a.done).map(a => a.sym))).filter(s=>!isEquity(s)));
   const key = [...new Set([...(isEquity(S.sym)?[]:[`${S.sym.toLowerCase()}@kline_${S.tf}`]), ...[...syms].map(s => s.toLowerCase() + '@miniTicker'), ...(typeof CW !== 'undefined' ? CW.streams() : [])])].join('/');
   if (ws && ws.readyState <= 1 && key === wsKey) return;
   if (ws) { ws.onclose = null; try { ws.close(); } catch (e) {} ws = null; }
@@ -852,7 +855,7 @@ function connect() {
     if (d.e === 'kline') { const k = d.k; if (k.s === S.sym && k.i === S.tf && B.length) tick(mkBar(k.t, k.o, k.h, k.l, k.c, k.v)); if (typeof CW !== 'undefined') CW.stream(k); }
     else if (d.e === '24hrMiniTicker') {
       PX[d.s] = { c: +d.c, o: +d.o, h: +d.h, l: +d.l, v: +d.v, q: +d.q };
-      if (d.s === S.sym) head(); else checkAlerts(d.s, +d.c);
+      if (d.s === S.sym) head(); else if(!CW_EMBED)checkAlerts(d.s, +d.c);
       listDirty = true;
     }
   };

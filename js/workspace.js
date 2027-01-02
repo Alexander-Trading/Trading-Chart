@@ -7,7 +7,7 @@ const CW = (() => {
   const validTf = tf => TFS.some(t => t[0] === tf);
   const auxInds = [['none', 'Ohne Ind.'], ['ema', 'EMA 20'], ['sma', 'SMA 50'], ['rsi', 'RSI 14'], ['vol', 'Volumen']];
   const sanitizeCfg = v => ({
-    count: layouts.includes(v?.count) ? v.count : 1,
+    count: CW_EMBED?1:layouts.includes(v?.count) ? v.count : 1,
     syncCross: v?.syncCross !== false, syncSymbol: !!v?.syncSymbol,
     aux: defaultAux.map((a, i) => { const b = v?.aux?.[i]; return { sym: validSym(b?.sym) ? b.sym : a.sym, tf: validTf(b?.tf) ? b.tf : a.tf, ind: auxInds.some(x => x[0] === b?.ind) ? b.ind : 'none' }; }),
     comparisons: [...new Set((Array.isArray(v?.comparisons) ? v.comparisons : []).filter(validSym))].slice(0, 3),
@@ -131,6 +131,7 @@ const CW = (() => {
   }
 
   /* ---------- Layouts (lokal, Zeichnungen bleiben symbolbezogen) ---------- */
+  function flushPanes(){for(const a of liveAux)try{a.frame.contentWindow.saveView?.();}catch{}}
   function capture() {
     return { sym:S.sym, tf:S.tf, ctype:S.ctype, scale:S.scale, favs:S.favs.slice(), coll:S.coll, lowerPanesCollapsed,
       cfg:clone(S.cfg), inds:S.inds.map(({t,p,c,w,hide,off}) => ({t,p:clone(p),c:clone(c),w,hide,off:clone(off)})),
@@ -162,10 +163,11 @@ const CW = (() => {
     for (const k of ['sym','tf','ctype','scale','favs','coll']) store.set(k,S[k]);
     saveCfg(); saveInds(); save(); restoreRange = v.range; previousMainSymbol = S.sym;
     disposeMainChart();
-    applyTheme(); renderBar(); resetDrawState(); renderAux(); closeDialog(); load(); renderList(); head(); connect();
+    applyTheme(); renderBar(); resetDrawState(); renderAux(true); closeDialog(); load(); renderList(); head(); connect();
     toast('Arbeitsplatz geöffnet', ' ' + w.name);
   }
   function openWorkspace() {
+    if(CW_EMBED){parent.postMessage({type:'cw-pane-open',kind:'workspace'},location.origin);return;}
     const w = saved.find(x => x.id === active);
     const layoutsHtml = layouts.map(n => {
       const cols = n===1?1:n===6?3:2, rows = n<=2?1:2;
@@ -174,7 +176,7 @@ const CW = (() => {
     dialog('workspace','Arbeitsplatz', '<div class="cw-layout-options">' + layoutsHtml + '</div>' +
       '<label class="cw-option">Fadenkreuz zeitlich synchronisieren <input id="cwSyncCross" type="checkbox" '+(config.syncCross?'checked':'')+'></label>' +
       '<label class="cw-option">Dasselbe Symbol in allen Charts <input id="cwSyncSymbol" type="checkbox" '+(config.syncSymbol?'checked':'')+'></label>' +
-      '<p class="cw-note">Der Hauptchart enthält deine Zeichenwerkzeuge und alle Indikatoren. Zusätzliche Charts haben eigene Symbole, Intervalle und eine Indikator-Auswahl.</p>' +
+      '<p class="cw-note">Jeder Chart besitzt eigene Zeichenwerkzeuge, Indikatoren, Symbole, Intervalle und Zoom. Über das Vergrößern-Symbol öffnest du den Zusatzchart in voller Größe.</p>' +
       '<div class="cw-work-row"><div class="cw-grow"><strong>Zeichnungen sichern &amp; übertragen</strong><small>iPhone und Mac · Datei-Backup</small></div>' + button('Öffnen','drawingBackup') + '</div>' +
       '<div class="cw-subhead">Gespeicherte Arbeitsplätze</div><label class="cw-option">Änderungen am aktiven Layout automatisch speichern <input id="cwAuto" type="checkbox" '+(auto?'checked':'')+'></label>' +
       '<form class="cw-form" data-cw-form="saveLayout"><input aria-label="Name des Arbeitsplatzes" placeholder="z. B. Bitcoin Analyse" maxlength="50" required><button type="submit" class="cw-action primary">Neu speichern</button></form>'+
@@ -224,7 +226,7 @@ const CW = (() => {
   /* ---------- Vollständige Chart-Vorlagen ---------- */
   const templateFormat='chartwerk-chart-template', templateLimit=4*1024*1024;
   function templateSnapshot(strict=true){
-    saveView();
+    flushPanes();saveView();
     return {...CT.snapshot(strict),sym:S.sym,tf:S.tf,ctype:S.ctype,scale:S.scale,
       favs:clone(S.favs),coll:S.coll,lowerPanesCollapsed,cfg:clone(S.cfg),
       inds:capture().inds,draw:clone(S.draw),magnet:S.magnet,lockDraw:S.lockDraw,
@@ -237,6 +239,7 @@ const CW = (() => {
       workspaces:[],workspaceActive:null,workspaceAuto:false,magnet:0,lockDraw:false,hideDraw:false};
   }
   function openTemplates(){
+    if(CW_EMBED){parent.postMessage({type:'cw-pane-open',kind:'templates'},location.origin);return;}
     const r=CT.registry(), current=r.list.find(x=>x.id===CT.active);
     dialog('templates','Chart-Vorlagen',
       '<div class="cw-template-current"><small>Aktive Vorlage</small><strong>'+esc(current?.name||'Meine Vorlage')+'</strong><div class="cw-template-save-actions"><button class="cw-action primary" data-ct-save>Speichern</button><button class="cw-action" data-ct-copy>Speichern unter …</button></div><div class="cw-note" id="cwTemplateSaved" role="status">Automatische Sicherung aktiv</div></div>'+
@@ -254,7 +257,7 @@ const CW = (() => {
     toast('Vorlage gespeichert',' '+(CT.registry().list.find(x=>x.id===CT.active)?.name||''));
   }
   function templateAction(fn){try{fn();}catch(e){toast('Vorlage nicht gespeichert',e.message||'Speicher oder Datei prüfen.');}}
-  function changeTemplate(fn){saveView();CT.ensure();fn();location.reload();}
+  function changeTemplate(fn){flushPanes();saveView();CT.ensure();fn();location.reload();}
   function exportTemplate(){
     const name=CT.registry().list.find(x=>x.id===CT.active)?.name||'Meine Vorlage';
     const data=JSON.stringify({format:templateFormat,version:1,name,state:templateSnapshot()});
@@ -328,7 +331,7 @@ const CW = (() => {
       }
       next=cleanDrawings(next);
       // Erst erfolgreich persistieren, dann den sichtbaren Zustand ändern.
-      localStorage.setItem('cw.draw',JSON.stringify(next));
+      if(!store.set('draw',next))throw Error('Zeichnungen konnten nicht gespeichert werden.');
     } catch(e) {toast('Import nicht gespeichert',e.message);return;}
     S.draw=next;
     for (const sym of Object.keys(HIST)) delete HIST[sym];
@@ -336,114 +339,67 @@ const CW = (() => {
     openDrawingBackup(); toast('Zeichnungen importiert',' '+drawCount(next)+' Zeichnungen auf diesem Gerät.');
   }
 
-  /* ---------- Zusatzcharts ---------- */
-  function auxSymbol(c) { return config.syncSymbol ? S.sym : c.sym; }
-  const optionBg = () => S.cfg.canvasColor || tc('--bg');
-  const gridColor = () => tc('--grid');
-  function auxOptions(tf) {
-    return { autoSize:true, layout:{background:{type:'solid',color:optionBg()},textColor:tc('--ink'),fontSize:+S.cfg.fontSize||11,attributionLogo:true},
-      grid:{vertLines:{color:gridColor(),visible:S.cfg.grid && S.cfg.gridVert!==false},horzLines:{color:gridColor(),visible:S.cfg.grid && S.cfg.gridHorz!==false}},
-      crosshair:{mode:S.cfg.cross,vertLine:{color:tc('--dim')},horzLine:{color:tc('--dim')}},
-      timeScale:{timeVisible:!/[dwM]$/.test(tf),secondsVisible:false,rightOffset:3,borderColor:tc('--line')},rightPriceScale:{borderColor:tc('--line')} };
-  }
-  function updateMiniIndicator(a, live = false) {
-    if (!a.indSeries || !a.bars.length) return;
-    let data;
-    if (a.cfg.ind==='vol') data = a.bars.map(b => ({time:b.time,value:b.volume,color:b.close>=b.open?rgba(S.cfg.up,.5):rgba(S.cfg.dn,.5)}));
-    else {
-      const k={ema:'EMA',sma:'SMA',rsi:'RSI'}[a.cfg.ind]; if (!k || !CAT[k]) return;
-      const r=CAT[k].calc(a.bars,{...mkParams(k),n:a.cfg.ind==='sma'?50:a.cfg.ind==='ema'?20:14});
-      const v=r[CAT[k].out[0].k] || [];
-      data=a.bars.map((b,i)=>v[i]==null||!isFinite(v[i])?{time:b.time}:{time:b.time,value:v[i]});
+  /* ---------- Vollständige zusätzliche Chart-Instanzen ---------- */
+  function auxSymbol(c){return config.syncSymbol?S.sym:c.sym;}
+  const send=(a,msg)=>a.frame.contentWindow?.postMessage(msg,location.origin);
+  let receiving=false;
+  function newAux(i,c){
+    const states=store.get('paneStates',{})||{};
+    if(!states[i]){
+      const sym=auxSymbol(c),legacy={ema:['EMA',20],sma:['SMA',50],rsi:['RSI',14],vol:['VOL',null]}[c.ind];
+      states[i]={sym,tf:isEquity(sym)?CWE.safeTf(c.tf):c.tf,inds:legacy&&CAT[legacy[0]]?[mkInd(legacy[0],{p:{n:legacy[1]}})]:[],draw:{},cfg:clone(S.cfg),ctype:S.ctype,scale:S.scale==='pct'?'normal':S.scale,favs:clone(S.favs),coll:S.coll,chartViews:{},workspaceCfg:{count:1},sideClosed:true};
+      if(!store.set('paneStates',states)){toast('Speicherfehler',' Chart konnte nicht angelegt werden.');return;}
     }
-    if(live) a.indSeries.update(data[data.length-1]); else a.indSeries.setData(data);
+    const node=document.createElement('section');node.className='cw-mini';node.setAttribute('aria-label','Zusatzchart '+(i+2));
+    const frame=document.createElement('iframe');frame.className='cw-pane-frame';frame.title='Chart '+(i+2);
+    const url=new URL('index.html',location.href);url.searchParams.set('cwPane',i);url.searchParams.set('cwTemplate',CT.active);
+    const a={i,node,frame};liveAux.push(a);frame.src=url.href;node.appendChild(frame);$('cwAuxGrid').appendChild(node);return a;
   }
-  const mkParams = k => Object.fromEntries(CAT[k].p.map(p=>[p[0],p[2]]));
-  function newAux(i, c) {
-    const sym=auxSymbol(c);if(isEquity(sym))c={...c,tf:CWE.safeTf(c.tf)};const node=document.createElement('section'); node.className='cw-mini'; node.setAttribute('aria-label','Zusatzchart '+(i+2));
-    node.innerHTML='<header class="cw-mini-head"><button class="cw-mini-symbol" data-cw-auxsymbol="'+i+'" title="Symbol wechseln">'+esc(sym)+'</button><select data-cw-tf="'+i+'" aria-label="Zeiteinheit Zusatzchart '+(i+2)+'">'+opts(TFS.map(t=>[t[0],t[1]]),c.tf)+'</select><select data-cw-ind="'+i+'" aria-label="Indikator Zusatzchart '+(i+2)+'">'+opts(auxInds,c.ind)+'</select><button class="cw-open-main" data-cw-main="'+i+'" title="Im Hauptchart weiter analysieren" aria-label="Zusatzchart '+(i+2)+' in Hauptchart übernehmen">↗</button></header><div class="cw-mini-host"></div><div class="cw-mini-status">Lade Kurse …</div>';
-    $('cwAuxGrid').appendChild(node);
-    const a={i,cfg:{...c},sym,node,chart:LC.createChart(node.querySelector('.cw-mini-host'),auxOptions(c.tf)),bars:[],gen:0,more:false,noMore:false};
-    a.series=a.chart.addSeries(LC.CandlestickSeries,{upColor:S.cfg.up,downColor:S.cfg.dn,wickUpColor:S.cfg.up,wickDownColor:S.cfg.dn,borderVisible:false,priceFormat:priceFmt(2)});
-    if (c.ind==='vol') { a.indSeries=a.chart.addSeries(LC.HistogramSeries,{priceScaleId:'vol',priceFormat:{type:'volume'},priceLineVisible:false,lastValueVisible:false}); a.indSeries.priceScale().applyOptions({scaleMargins:{top:.82,bottom:0}}); }
-    else if(c.ind!=='none') {
-      a.indSeries=a.chart.addSeries(LC.LineSeries,{color:c.ind==='rsi'?'#ab8ae5':'#e7b45b',lineWidth:1,priceLineVisible:false},c.ind==='rsi'?1:0);
-      if(c.ind==='rsi'){a.chart.panes()[0].setStretchFactor(3);a.chart.panes()[1].setStretchFactor(1);}
-    }
-    a.crossHandler=p=>{if(isLive(a))syncFrom(a,p);}; a.rangeHandler=r=>{if(isLive(a)&&r&&r.from<30&&a.bars.length&&!a.more&&!a.noMore&&a.bars.length<10000) auxOlder(a);};
-    a.chart.subscribeCrosshairMove(a.crossHandler);
-    a.chart.timeScale().subscribeVisibleLogicalRangeChange(a.rangeHandler);
-    liveAux.push(a); loadAux(a); return a;
-  }
-  function auxStatus(a, t) { const e=a.node.querySelector('.cw-mini-status'); e.textContent=t; e.hidden=!t; }
-  const isLive = a => liveAux.includes(a);
-  function mergeBars(old, incoming, tf) {
-    const m=new Map(old.map(b=>[b.t0,b]));
-    incoming.forEach(b=>m.set(b.t0,b)); return fixTimes([...m.values()].sort((a,b)=>a.t0-b.t0),tf);
-  }
-  function precisionFor(a) { return META[a.sym]?.d ?? (a.bars.length?guessDec(a.bars[a.bars.length-1].close):2); }
-  async function loadAux(a, refresh=false) {
-    const gen=++a.gen;
-    if (!refresh) auxStatus(a,'Lade Kurse …');
-    try {
-      const bars=await klines(a.sym,a.cfg.tf);
-      if(!isLive(a)||gen!==a.gen) return;
-      if(!bars.length) {auxStatus(a,'Keine Kursdaten');return;}
-      a.bars=refresh?mergeBars(a.bars,bars,a.cfg.tf):bars;
-      a.series.applyOptions({priceFormat:priceFmt(precisionFor(a))});
-      a.series.setData(a.bars); updateMiniIndicator(a); auxStatus(a,''); a.noMore=bars.length<1000;
-      if(!refresh)a.chart.timeScale().setVisibleLogicalRange({from:Math.max(0,a.bars.length-(window.innerWidth<900?55:100)),to:a.bars.length+3});
-    } catch { if(isLive(a)&&gen===a.gen) auxStatus(a,'Kursdaten nicht erreichbar · erneut beim Verbindungsaufbau'); }
-  }
-  async function auxOlder(a){
-    a.more=true;const gen=a.gen;
-    try{
-      const data=await klines(a.sym,a.cfg.tf,a.bars[0].t0-1);
-      if(!isLive(a)||gen!==a.gen)return;
-      const fresh=data.filter(b=>b.t0<a.bars[0].t0);a.noMore=fresh.length<1000;
-      if(!fresh.length)return;
-      const r=a.chart.timeScale().getVisibleLogicalRange();a.bars=mergeBars(a.bars,fresh,a.cfg.tf);a.series.setData(a.bars);updateMiniIndicator(a);
-      if(r)a.chart.timeScale().setVisibleLogicalRange({from:r.from+fresh.length,to:r.to+fresh.length});
-    }catch{}finally{a.more=false;}
-  }
-  function renderAux() {
-    const old=liveAux;
-    liveAux=[]; $('chartStage').dataset.layout=config.count;
+  function renderAux(restore=false){
+    $('chartStage').dataset.layout=config.count;if(CW_EMBED)return;
+    for(const a of [...liveAux])if(a.i>=config.count-1){try{a.frame.contentWindow.saveView?.();}catch{}a.node.remove();liveAux=liveAux.filter(x=>x!==a);}
     for(let i=0;i<config.count-1;i++){
-      const c=config.aux[i],a=old.find(x=>x.i===i && x.sym===auxSymbol(c) && x.cfg.tf===c.tf && x.cfg.ind===c.ind);
-      if(a){liveAux.push(a);$('cwAuxGrid').appendChild(a.node);}else newAux(i,c);
+      const c=config.aux[i];if(restore&&!liveAux.some(x=>x.i===i)){const states=store.get('paneStates',{});if(states[i]){states[i].sym=auxSymbol(c);states[i].tf=c.tf;store.set('paneStates',states);}}const a=liveAux.find(x=>x.i===i)||newAux(i,c);
+      if(a&&(config.syncSymbol||restore))send(a,{type:'cw-pane-set',sym:auxSymbol(c),tf:restore?c.tf:undefined});
     }
-    for(const a of old)if(!liveAux.includes(a)){a.gen++;a.chart.unsubscribeCrosshairMove(a.crossHandler);a.chart.timeScale().unsubscribeVisibleLogicalRangeChange(a.rangeHandler);a.chart.remove();a.node.remove();}
-    save(); requestAnimationFrame(()=>placeLegends());
+    save();requestAnimationFrame(placeLegends);
   }
-  function auxChange(i, patch) {
-    Object.assign(config.aux[i],patch); renderAux(); connect();
-  }
-  function toMain(i) {
-    const c=config.aux[i]; if(!c)return;
-    const sym=auxSymbol(c), tf=c.tf; config.aux[i]={...c,sym:S.sym,tf:S.tf};
-    saveView();
-    previousMainSymbol=sym; S.sym=sym;S.tf=tf;store.set('sym',sym);store.set('tf',tf);save();
-    disposeMainChart(); renderBar();renderAux();load();renderList();head();loadWatchPx();connect();
-  }
-  function refreshStyles(){
-    for(const a of liveAux){
-      a.chart.applyOptions(auxOptions(a.cfg.tf));a.series.applyOptions({upColor:S.cfg.up,downColor:S.cfg.dn,wickUpColor:S.cfg.up,wickDownColor:S.cfg.dn});
-      if(a.bars.length){const before=a.bars[0].time;fixTimes(a.bars,a.cfg.tf);if(before!==a.bars[0].time){a.series.setData(a.bars);updateMiniIndicator(a);}}
-    }
-  }
+  function auxChange(i,patch){Object.assign(config.aux[i],patch);const a=liveAux.find(x=>x.i===i);if(a)send(a,{type:'cw-pane-set',...patch});save();}
+  function mergeBars(old,incoming,tf){const m=new Map(old.map(b=>[b.t0,b]));incoming.forEach(b=>m.set(b.t0,b));return fixTimes([...m.values()].sort((a,b)=>a.t0-b.t0),tf);}
   function findBar(bars,t0){
     let lo=0,hi=bars.length-1;if(!bars.length||t0<bars[0].t0)return null;
-    while(lo<hi){const m=Math.ceil((lo+hi)/2);if(bars[m].t0<=t0)lo=m;else hi=m-1;}
-    return bars[lo];
+    while(lo<hi){const m=Math.ceil((lo+hi)/2);if(bars[m].t0<=t0)lo=m;else hi=m-1;}return bars[lo];
+  }
+  function applyCross(t0){
+    if(!chart)return;syncBusy=true;try{const b=t0==null?null:findBar(B,t0);if(b&&t0-b.t0<TF(S.tf)[4]*1.5)chart.setCrosshairPosition(b.close,b.time,cs);else chart.clearCrosshairPosition();}finally{syncBusy=false;}
   }
   function syncFrom(a,p){
-    if(!config.syncCross||syncBusy||!chart||!liveAux.length||(a&&!isLive(a)))return;
-    const src=a?a.bars:B, targets=[{chart,series:cs,bars:B,tf:S.tf},...liveAux.map(x=>({chart:x.chart,series:x.series,bars:x.bars,tf:x.cfg.tf}))];
-    const b=p&&p.time!==undefined&&p.point?(a?src.find(x=>x.time===p.time):B[idx.get(p.time)]):null;
-    syncBusy=true;
-    try{for(const t of targets){if(t.chart===(a?a.chart:chart))continue;if(!b){t.chart.clearCrosshairPosition();continue;}const dest=findBar(t.bars,b.t0);if(dest&&b.t0-dest.t0<TF(t.tf)[4]*1.5)t.chart.setCrosshairPosition(dest.close,dest.time,t.series);else t.chart.clearCrosshairPosition();}}finally{syncBusy=false;}
+    if(syncBusy||!chart)return;const b=p&&p.time!==undefined&&p.point?B[idx.get(p.time)]:null,t0=b?.t0??null;
+    if(CW_EMBED){parent.postMessage({type:'cw-pane-cross',t0},location.origin);return;}
+    if(config.syncCross)for(const x of liveAux)send(x,{type:'cw-pane-cross',t0});
   }
+  function paneChanged(){if(CW_EMBED)parent.postMessage({type:'cw-pane-state',sym:S.sym,tf:S.tf,user:!receiving},location.origin);}
+  function paneExpand(){if(CW_EMBED)parent.postMessage({type:'cw-pane-expand'},location.origin);}
+  function expand(a,on){a.node.classList.toggle('cw-pane-expanded',on);send(a,{type:'cw-pane-expanded',on});}
+  window.addEventListener('message',e=>{
+    if(e.origin!==location.origin||!e.data||typeof e.data.type!=='string')return;const m=e.data;
+    if(CW_EMBED){
+      if(e.source!==parent)return;
+      if(m.type==='cw-pane-set'){receiving=true;try{if(validSym(m.sym)&&m.sym!==S.sym)pick(m.sym);if(validTf(m.tf)&&m.tf!==S.tf)setTf(m.tf);}finally{receiving=false;}}
+      if(m.type==='cw-pane-cross'&&(m.t0===null||Number.isFinite(m.t0)))applyCross(m.t0);
+      if(m.type==='cw-pane-expanded'){const b=$('cwTemplateBtn');b.title=b.ariaLabel=m.on?'Chart verkleinern':'Chart vergrößern';}
+      return;
+    }
+    const a=liveAux.find(x=>x.frame.contentWindow===e.source);if(!a)return;
+    if(m.type==='cw-pane-ready'||m.type==='cw-pane-state'){
+      if(!validSym(m.sym)||!validTf(m.tf))return;
+      if(m.user&&config.syncSymbol&&m.sym!==S.sym)config.syncSymbol=false;
+      if(config.syncSymbol&&m.sym!==S.sym){send(a,{type:'cw-pane-set',sym:S.sym});return;}
+      Object.assign(config.aux[a.i],{sym:m.sym,tf:m.tf});save();
+    }else if(m.type==='cw-pane-cross'&&config.syncCross&&(m.t0===null||Number.isFinite(m.t0))){applyCross(m.t0);for(const x of liveAux)if(x!==a)send(x,m);}
+    else if(m.type==='cw-pane-expand')expand(a,!a.node.classList.contains('cw-pane-expanded'));
+    else if(m.type==='cw-pane-open'){expand(a,false);if(m.kind==='workspace')openWorkspace();else if(m.kind==='templates')openTemplates();}
+  });
 
   /* ---------- Symbolvergleich (native Prozent-Skala) ---------- */
   function hasCompare(){return !isEquity(S.sym)&&config.comparisons.some(s=>s!==S.sym);}
@@ -638,12 +594,12 @@ const CW = (() => {
   /* ---------- Hooks in den Hauptchart und die Datenverbindung ---------- */
   function mainBuilt(){
     if(previousMainSymbol!==S.sym){previousMainSymbol=S.sym;if(config.syncSymbol)renderAux();}
-    refreshStyles();rebuildCompare();syncFrom(null,null);
+    rebuildCompare();if(CW_EMBED)parent.postMessage({type:'cw-pane-ready',sym:S.sym,tf:S.tf},location.origin);else syncFrom(null,null);
     if(restoreRange && B.length){try{const from=Math.max(restoreRange.from,B[0].time),to=Math.min(restoreRange.to,B[B.length-1].time);if(Number.isFinite(from)&&Number.isFinite(to)&&to>from)chart.timeScale().setVisibleRange({from,to});}catch{}restoreRange=null;}
   }
   function mainData(){if(mainChart===chart)for(const r of compareRows)if(!r.loading){if(!r.bars.length||!r.noMore && B[0]?.t0<r.bars[0]?.t0)fillCompare(r);else applyCompareData(r);}}
   function streams(){
-    return [...new Set([...liveAux.filter(a=>!isEquity(a.sym)).map(a=>a.sym.toLowerCase()+'@kline_'+a.cfg.tf),...config.comparisons.filter(s=>s!==S.sym&&!isEquity(s)).map(s=>s.toLowerCase()+'@kline_'+S.tf)])];
+    return [...new Set([...config.comparisons.filter(s=>s!==S.sym&&!isEquity(s)).map(s=>s.toLowerCase()+'@kline_'+S.tf)])];
   }
   function updateBar(bars,k,tf){
     if(!bars.length)return null;
@@ -651,14 +607,13 @@ const CW = (() => {
     if(b.t0<last.t0)return null;if(b.t0===last.t0){b.time=last.time;bars[bars.length-1]=b;}else{if(b.time<=last.time)b.time=last.time+1;bars.push(b);}return b;
   }
   function stream(k){
-    for(const a of liveAux)if(a.sym===k.s&&a.cfg.tf===k.i){const b=updateBar(a.bars,k,a.cfg.tf);if(b){a.series.update(b);updateMiniIndicator(a,true);}}
     for(const r of compareRows)if(r.sym===k.s&&r.tf===k.i&&!r.loading){const b=updateBar(r.bars,k,r.tf);if(b&&B[B.length-1]?.t0===b.t0)r.series.update({time:B[B.length-1].time,value:b.close});}
   }
-  function refresh(){for(const a of liveAux)loadAux(a,!!a.bars.length);for(const r of compareRows)fillCompare(r,true);}
+  function refresh(){for(const r of compareRows)fillCompare(r,true);}
 
   /* ---------- Bedienung ---------- */
   function init(){
-    saveWatch();renderWatchControls();updateLayoutLabel();$('app').style.setProperty('--cw-side-width',width+'px');
+    if(!CW_EMBED)saveWatch();renderWatchControls();updateLayoutLabel();$('app').style.setProperty('--cw-side-width',width+'px');
     if(compact)$('app').classList.add('cw-side-closed');
     $('side').dataset.panel='watch';document.querySelector('[data-cw-side=watch]').setAttribute('aria-pressed',!compact);
     $('cwWatchSelect').onchange=e=>selectWatch(e.target.value);$('cwWatchEdit').onclick=openWatchEditor;
@@ -671,8 +626,6 @@ const CW = (() => {
     rs.addEventListener('pointermove',e=>{if(drag)resize(drag.w+drag.x-e.clientX);});
     const end=()=>{if(drag){drag=null;store.set('sideWidth',width);}};rs.addEventListener('pointerup',end);rs.addEventListener('pointercancel',end);
     rs.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();resize(width+(e.key==='ArrowLeft'?20:-20));store.set('sideWidth',width);}});
-    $('cwAuxGrid').addEventListener('change',e=>{const t=e.target;if(t.matches('[data-cw-tf]'))auxChange(+t.dataset.cwTf,{tf:t.value});else if(t.matches('[data-cw-ind]'))auxChange(+t.dataset.cwInd,{ind:t.value});});
-    $('cwAuxGrid').addEventListener('click',e=>{const s=e.target.closest('[data-cw-auxsymbol]'),m=e.target.closest('[data-cw-main]');if(s)openSearch('aux',+s.dataset.cwAuxsymbol);else if(m)toMain(+m.dataset.cwMain);});
     $('cwCompareStrip').addEventListener('click',e=>{const b=e.target.closest('[data-cw-removecompare]');if(b)removeCompare(b.dataset.cwRemovecompare);});
     content().addEventListener('submit',e=>{
       const f=e.target.closest('[data-cw-form]');if(!f)return;e.preventDefault();const n=f.querySelector('input').value.trim();if(!n)return;
@@ -684,7 +637,7 @@ const CW = (() => {
     content().addEventListener('change',e=>{
       const t=e.target;
       if(t.id==='cwDrawingFile'){readDrawingFile(t.files?.[0]);}
-      else if(t.id==='cwSyncCross'){config.syncCross=t.checked;save();if(!t.checked)for(const a of liveAux)a.chart.clearCrosshairPosition();}
+      else if(t.id==='cwSyncCross'){config.syncCross=t.checked;save();if(!t.checked)for(const a of liveAux)send(a,{type:'cw-pane-cross',t0:null});}
       else if(t.id==='cwSyncSymbol'){config.syncSymbol=t.checked;save();renderAux();connect();}
       else if(t.id==='cwAuto'){auto=t.checked;save();}
       else if(t.id==='cwEditWatch'){selectWatch(t.value);openWatchEditor();}
@@ -712,9 +665,11 @@ const CW = (() => {
       else if(b.dataset.cwAction==='addCompare')openSearch('compare');
       else if(b.dataset.cwAction==='deleteWatch'&&watches.lists.length>1&&confirm('Watchlist "'+watch().name+'" löschen?')){watches.lists=watches.lists.filter(x=>x.id!==watch().id);selectWatch(watches.lists[0].id);openWatchEditor();}
     });
+    if(CW_EMBED){const b=$('cwTemplateBtn');b.dataset.cmd='pane-expand';b.title=b.ariaLabel='Chart vergrößern';b.querySelector('svg').innerHTML='<path d="M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5"/>';b.querySelector('span').textContent='Vergrößern';}
+    window.addEventListener('storage',e=>{if(e.key==='cw.watchlistsV1'){const fresh=store.get('watchlistsV1',null);if(fresh?.lists?.length){watches=fresh;S.watch=watch().symbols;renderWatchControls();head();renderList();}}});
     renderAux();
     setInterval(()=>{if(!auto||!active||!chart||!B.length||!$('set').hidden)return;const w=saved.find(x=>x.id===active);if(w){const state=capture();if(JSON.stringify(w.state)!==JSON.stringify(state)){w.state=state;w.updated=Date.now();save();}}},2500);
     window.addEventListener('pagehide',()=>{if(auto&&active&&chart&&B.length){const w=saved.find(x=>x.id===active);if(w){snapshotInto(w);save();}}});
   }
-  return {init,openTemplates,openWorkspace,openDrawingBackup,openCompare,openSearch,openWatchEditor,closeDialog,watchChanged,watchHtml,renderWatchControls,side,showWatch,renderData,mainBuilt,mainData,streams,stream,refresh,syncFrom,hasCompare,forceScale,sideVisible:()=>window.innerWidth>=900?!compact:$('side').classList.contains('open')};
+  return {init,paneChanged,paneExpand,openTemplates,openWorkspace,openDrawingBackup,openCompare,openSearch,openWatchEditor,closeDialog,watchChanged,watchHtml,renderWatchControls,side,showWatch,renderData,mainBuilt,mainData,streams,stream,refresh,syncFrom,hasCompare,forceScale,sideVisible:()=>window.innerWidth>=900?!compact:$('side').classList.contains('open')};
 })();

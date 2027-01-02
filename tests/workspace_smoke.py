@@ -61,15 +61,27 @@ def run():
         assert page.locator('.cw-mini').count()==5
         page.locator('[data-cw-layout="4"]').click()
         page.locator('#cwDialogClose').click()
-        page.wait_for_function('document.querySelectorAll(".cw-mini canvas").length>=3')
-        page.wait_for_function('Array.from(document.querySelectorAll(".cw-mini-status")).every(e=>e.hidden)')
+        ready='Array.from(document.querySelectorAll(".cw-pane-frame")).every(f=>{try{return f.contentWindow.eval("typeof B!==\'undefined\' && B.length>0 && !!chart")}catch{return false}})'
+        page.wait_for_function(ready)
         assert page.locator('.cw-mini').count()==3
-        page.locator('[data-cw-tf="0"]').select_option('5m');page.wait_for_function('Array.from(document.querySelectorAll(".cw-mini-status")).every(e=>e.hidden)')
-        page.locator('[data-cw-ind="0"]').select_option('ema');page.wait_for_function('Array.from(document.querySelectorAll(".cw-mini-status")).every(e=>e.hidden)')
-        page.locator('[data-cw-auxsymbol="0"]').click()
-        page.locator('#cwSymbolQuery').fill('ETH')
-        page.locator('[data-cw-pick="ETHUSDT"]').click()
-        page.wait_for_function('document.querySelector("[data-cw-auxsymbol=\'0\']").textContent==="ETHUSDT"')
+        frame=page.frame_locator('.cw-pane-frame').first
+        frame.locator('#cwMobileSymbol:visible, #symBtn:visible').first.click()
+        frame.locator('#cwSymbolQuery').fill('ETH')
+        frame.locator('[data-cw-pick="ETHUSDT"]').click()
+        page.wait_for_function('document.querySelector(".cw-pane-frame").contentWindow.eval("S.sym") === "ETHUSDT"')
+        page.wait_for_function(ready)
+        frame.locator('#cwTemplateBtn').click()
+        page.wait_for_function('!!document.querySelector(".cw-pane-expanded")')
+        frame.locator('[data-cmd=ind]:visible').first.click()
+        frame.locator('#iq').fill('EMA')
+        assert frame.locator('#addList').inner_text()
+        frame.locator('[data-add=EMA]').click()
+        assert page.evaluate('document.querySelector(".cw-pane-frame").contentWindow.eval("S.inds.some(x=>x.t===\'EMA\')")')
+        if frame.locator('#add [data-close=add]').is_visible():frame.locator('#add [data-close=add]').click()
+        page.evaluate("""document.querySelector('.cw-pane-frame').contentWindow.eval("S.inds=[mkInd('EMA')];saveInds();S.draw.ETHUSDT=[{id:2,k:'hline',pts:[{t:0,p:2000}],c:'#2962ff',w:2}];saveDraw()")""")
+        assert page.evaluate('!S.draw.ETHUSDT')
+        frame.locator('#cwTemplateBtn').click()
+        page.wait_for_function('!document.querySelector(".cw-pane-expanded")')
         page.locator('#top [data-cmd=workspace]').click()
         page.locator('[data-cw-form=saveLayout] input').fill('Test Analyse')
         page.locator('[data-cw-form=saveLayout] button').click()
@@ -109,7 +121,7 @@ def run():
         page.locator('[data-cfg=fontSize][data-v="14"]').click()
         assert page.evaluate('S.cfg.fontSize')==14
         page.locator('#cfg .ok[data-close=cfg]').click()
-        page.wait_for_function('Array.from(document.querySelectorAll(".cw-mini-status")).every(e=>e.hidden)')
+        page.wait_for_function(ready)
         if os.environ.get('CW_SCREENSHOTS'):page.screenshot(path=str(ROOT/'desktop.png'))
         page.reload();page.wait_for_function('!!chart && B.length && document.querySelectorAll(".cw-mini").length===3')
         assert page.locator('#cwWatchSelect option:checked').text_content()=='Altcoins'
@@ -261,7 +273,7 @@ def run():
         page.locator('#menu [data-cmd=workspace]').click()
         page.locator('[data-cw-layout="2"]').click()
         page.locator('#cwDialogClose').click()
-        page.wait_for_function('document.querySelectorAll(".cw-mini").length===1 && document.querySelector(".cw-mini-status").hidden')
+        page.wait_for_function('document.querySelectorAll(".cw-mini").length===1');page.wait_for_function(ready)
         assert page.locator('#chartStage').evaluate('e=>e.getBoundingClientRect().width <= innerWidth')
         if os.environ.get('CW_SCREENSHOTS'):page.screenshot(path=str(ROOT/'mobile.png'))
         # Real touch events via Chromium's touch dispatcher, separate mobile context.

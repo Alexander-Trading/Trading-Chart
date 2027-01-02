@@ -289,3 +289,6 @@ und direktem Rücksprung zum Chart. Eigene Chartfarben und Hellmodus bleiben.
 - „Speichern“ schreibt den vollständigen aktiven Chartzustand explizit; „Speichern unter …“ erstellt eine unabhängige Kopie. Automatische Sicherung bleibt aktiv.
 - Jede Vorlage kann umbenannt oder nach Bestätigung gelöscht werden, sofern eine andere verwendbare Vorlage vorhanden ist. Eine gelöschte ursprüngliche Vorlage wird nicht erneut angelegt.
 - Vorlagen-Import entfernt; Export als Sicherung und die separate Zeichnungsübertragung bleiben verfügbar.
+
+### 2027-01-02.3 — Vollständige Mehrfachcharts und Studio-Menüs
+Zusatzcharts verwenden dieselbe Chartwerk-Oberfläche und Chart-Engine wie der Hauptchart, einschließlich Zeichenwerkzeugen, Indikatoren, Chartgesten und unabhängigem Zoom. Pro Vorlage und Chartposition bleiben die Einstellungen und Zeichnungen lokal erhalten. Bestehende Zusatzchart-Symbole, Intervalle und gewählte Einzelindikatoren werden übernommen. Zusatzcharts können vergrößert werden. Indikator-, Zeichen- und Analysemenüs verwenden neutrale Studio-Farben; Kursfarben bleiben unverändert.
