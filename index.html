@@ -17,6 +17,8 @@
    even when their fixed layout covers the full screen. Restore that missing
    height only in the legacy inset case (not for the keyboard or fresh installs). */
 (function () {
+  // Embedded charts use their own viewport, not the iPhone app screen.
+  if (window.parent !== window) return;
   var sa = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
   var ios = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   if (!sa || !ios) return;

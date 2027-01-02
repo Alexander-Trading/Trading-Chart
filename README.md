@@ -292,3 +292,6 @@ und direktem Rücksprung zum Chart. Eigene Chartfarben und Hellmodus bleiben.
 
 ### 2027-01-02.3 — Vollständige Mehrfachcharts und Studio-Menüs
 Zusatzcharts verwenden dieselbe Chartwerk-Oberfläche und Chart-Engine wie der Hauptchart, einschließlich Zeichenwerkzeugen, Indikatoren, Chartgesten und unabhängigem Zoom. Pro Vorlage und Chartposition bleiben die Einstellungen und Zeichnungen lokal erhalten. Bestehende Zusatzchart-Symbole, Intervalle und gewählte Einzelindikatoren werden übernommen. Zusatzcharts können vergrößert werden. Indikator-, Zeichen- und Analysemenüs verwenden neutrale Studio-Farben; Kursfarben bleiben unverändert.
+
+### 2027-01-02.4 — Aktiver Chart auf dem iPhone
+In Mehrfachlayouts wählt ein Fingertipp oder die Chart-Schaltfläche den aktiven Chart. Die gemeinsame mobile Werkzeugleiste übernimmt Symbol und Intervall dieses Charts. Menüs öffnen sich bei Bedarf groß und kehren danach automatisch zur Mehrfachansicht zurück. Indikatoren lassen sich direkt im Indikatoren-Menü einblenden, bearbeiten und entfernen. Die eingebetteten Charts nutzen ausschließlich ihren eigenen Viewport, nicht die Standalone-iPhone-Bildschirmhöhe.
