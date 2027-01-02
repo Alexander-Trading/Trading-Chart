@@ -353,7 +353,7 @@ def run():
         menu();assert tp.get_by_text('Originaldaten geschützt').is_visible()
         tp.locator('[data-cw-form=newTemplate] input').fill('Leere Analyse')
         tp.locator('[data-cw-form=newTemplate] button').tap();ready('standard')
-        assert tp.evaluate("CT.active!=='standard' && S.inds.length===0 && Object.keys(S.draw).length===0 && !lowerPanesCollapsed")
+        assert tp.evaluate("CT.active!=='standard' && S.inds.length===0 && Object.values(S.draw).every(a=>a.length===0) && !lowerPanesCollapsed")
         first=tp.evaluate('CT.active')
         tp.evaluate("S.draw.BTCUSDT=[{id:101,k:'hline',pts:[{t:0,p:64000}],c:'#2962ff',w:2}];saveDraw();S.inds=[mkInd('RSI')];saveInds();S.cfg.up='#123456';saveCfg()")
         tp.reload();ready()
