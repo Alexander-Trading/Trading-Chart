@@ -275,3 +275,10 @@ und direktem Rücksprung zum Chart. Eigene Chartfarben und Hellmodus bleiben.
 - 14px overlay icons with 44px interaction targets; compact indicator disclosure and icon-only floating dock.
 - Single interface: legacy classic preference is migrated, with other user data unchanged.
 - Opaque iOS standalone safe-area boundary; browser regression checks cover font size, visibility, mobile geometry and upgrade persistence. Existing iOS-installed system chrome may still be controlled by the operating system.
+
+
+### Chart-Vorlagen (2027-01-02.1)
+- Das Ebenen-Symbol öffnet unabhängige Vorlagen. Neu: leere Vorlage, aktiven Stand duplizieren, umbenennen, löschen (mit Bestätigung) und einzelne Vorlagen als JSON übertragen.
+- Standard verwendet die bisherigen lokalen Daten unverändert; die Standard-Vorlage bleibt als Originaldatenschutz erhalten. Andere Vorlagen speichern Daten getrennt und automatisch. Wechsel lädt die Seite neu, um alte Chartoperationen sauber zu isolieren.
+- Indikatoren, Zeichnungen aller Symbole, Symbol/Intervall, Chart-Einstellungen, horizontaler Ausschnitt, Pane-Größen und Arbeitsplätze sind vorlagenbezogen. Watchlists, Alarme und Werkzeugfavoriten bleiben gemeinsam.
+- Import erzeugt eine neue Vorlage, überschreibt keine vorhandene. Speichergrenzen des Browsers gelten weiterhin. Export regelmäßig sichern.

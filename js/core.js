@@ -1,6 +1,6 @@
 /* Chartwerk – Kern: Zustand, Daten, Chart, Indikatoren, Legende. Kurse: Binance öffentliche Marktdaten. Charts: TradingView Lightweight Charts (Apache 2.0). */
 const LC = window.LightweightCharts;
-const VERSION = '2026-12-31.3';
+const VERSION = '2027-01-02.1';
 const isEquity = s => typeof s === 'string' && /^(XETRA[A-Z]{2}[A-Z0-9]{10}|INDEX(?:DAX|MDAX|SDAX)|EQ[A-Z0-9]{1,8}_[A-Z0-9_.-]{1,24})$/.test(s);
 const API = ['https://data-api.binance.vision', 'https://api.binance.com'];
 const WSS = ['wss://data-stream.binance.vision', 'wss://stream.binance.com:9443'];
@@ -32,10 +32,45 @@ const CAT = CWI.CAT;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const clone = o => JSON.parse(JSON.stringify(o));
-const store = {
-  get(k, d) { try { const v = localStorage.getItem('cw.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem('cw.' + k, JSON.stringify(v)); } catch (e) {} }
-};
+/* Each page is bound to one template for its entire lifetime. In-flight data
+   requests and pagehide writes can never target the newly selected template. */
+const CT = (() => {
+  const registryKey = 'cw.chartTemplatesV1', prefix = 'cw.chartTemplate.';
+  const keys = new Set('sym tf inds draw ctype scale favs coll magnet lockDraw hideDraw cfg lowerPanesCollapsed chartViews paneStretch workspaceCfg workspaces workspaceActive workspaceAuto sideClosed sideWidth stayDraw favBar favPos selPos lines'.split(' '));
+  const read = (key, fallback) => { try { const raw=localStorage.getItem(key); return raw===null ? fallback : JSON.parse(raw); } catch { return fallback; } };
+  const registry = () => {
+    const raw=read(registryKey,null);
+    const list=Array.isArray(raw?.list)?raw.list.filter(x=>x&&typeof x.name==='string'&&typeof x.id==='string'&&/^[a-z0-9-]{1,80}$/.test(x.id)):[];
+    const unique=[...new Map(list.map(x=>[x.id,x])).values()];
+    if(!unique.some(x=>x.id==='standard')) unique.unshift({id:'standard',name:'Standard'});
+    return {active:unique.some(x=>x.id===raw?.active)&&(raw.active==='standard'||read(prefix+raw.active,null))?raw.active:'standard',list:unique};
+  };
+  const active=registry().active;
+  const put=(key,value)=>localStorage.setItem(key,JSON.stringify(value));
+  let failed=new Set(), warning=false;
+  const warn=()=>{if(warning)return;warning=true;setTimeout(()=>{warning=false;if(typeof toast==='function')toast('Speicherfehler','Vorlage konnte nicht vollständig gespeichert werden. Bitte Speicher freigeben.');},0);};
+  function get(k,d){if(active==='standard'||!keys.has(k))return read('cw.'+k,d);const state=read(prefix+active,null);return state&&Object.hasOwn(state,k)?state[k]:d;}
+  function set(k,v){
+    try{
+      if(active==='standard'||!keys.has(k))put('cw.'+k,v);
+      else{const state=read(prefix+active,null);if(!state)throw Error('Vorlage nicht mehr vorhanden.');state[k]=v;put(prefix+active,state);}
+      failed.delete(k);return true;
+    }catch{if(keys.has(k))failed.add(k);warn();return false;}
+  }
+  function ensure(){if(failed.size)throw Error('Nicht alle Änderungen konnten gespeichert werden. Bitte zuerst Speicher freigeben.');}
+  function snapshot(){ensure();const state={};for(const k of keys){if(k==='lines')continue;const v=get(k,undefined);if(v!==undefined)state[k]=v;}return state;}
+  function name(n){n=String(n).trim().slice(0,60);if(!n)throw Error('Bitte einen Namen eingeben.');return n;}
+  function create(n,state){ensure();const r=registry(),id=crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+    if(r.list.length>=50)throw Error('Maximal 50 Vorlagen.');
+    const title=name(n);put(prefix+id,state);
+    try{r.list.push({id,name:title});r.active=id;put(registryKey,r);}catch(e){localStorage.removeItem(prefix+id);throw e;}return id;
+  }
+  function select(id){ensure();const r=registry();if(!r.list.some(x=>x.id===id)||id!=='standard'&&!read(prefix+id,null))throw Error('Vorlage nicht gefunden.');r.active=id;put(registryKey,r);}
+  function rename(id,n){const r=registry(),x=r.list.find(x=>x.id===id);if(!x)throw Error('Vorlage nicht gefunden.');x.name=name(n);put(registryKey,r);}
+  function remove(id){ensure();if(id==='standard')throw Error('Standard bleibt als Datensicherung erhalten.');const r=registry();r.list=r.list.filter(x=>x.id!==id);if(r.active===id)r.active='standard';put(registryKey,r);localStorage.removeItem(prefix+id);}
+  return {active,registry,keys,get,set,snapshot,create,select,rename,remove,ensure};
+})();
+const store = {get:CT.get,set:CT.set};
 
 // Remove only the seven indicators retired in 2026-12-20.2, including
 // references in older saved layouts. Preserve all remaining settings and drawings.
@@ -93,9 +128,9 @@ if (!CTYPES.some(t => t[0] === S.ctype)) S.ctype = 'candles';
 // Zeichnungen älterer Versionen ({a, b} bzw. Linienliste) in das neue Format bringen
 (() => {
   const old = store.get('lines', null);
-  if (old) { for (const [sym, arr] of Object.entries(old)) (arr || []).forEach(p => (S.draw[sym] = S.draw[sym] || []).push({ id: Math.random(), k: 'hline', pts: [{ t: 0, p }], c: '#2962ff' })); try { localStorage.removeItem('cw.lines'); } catch (e) {} }
+  if (old) { for (const [sym, arr] of Object.entries(old)) (arr || []).forEach(p => (S.draw[sym] = S.draw[sym] || []).push({ id: Math.random(), k: 'hline', pts: [{ t: 0, p }], c: '#2962ff' }));  }
   for (const arr of Object.values(S.draw)) for (const d of arr || []) if (!d.pts) { d.pts = [d.a]; if (d.b) d.pts.push(d.b); delete d.a; delete d.b; }
-  store.set('draw', S.draw);
+  if(store.set('draw', S.draw) && old && CT.active==='standard')try{localStorage.removeItem('cw.lines');}catch{}
 })();
 const saveCfg = () => store.set('cfg', S.cfg);
 if (!S.cfg.v2) { S.cfg.grid = false; S.cfg.v2 = true; saveCfg(); } // Gitterlinien standardmäßig aus (Wunsch: ohne Linien im Hintergrund)
@@ -163,7 +198,14 @@ const studioMode = 'pro';
 if (store.get('studioMode') !== 'pro') store.set('studioMode', 'pro');
 let viewReady = false, viewTimer, viewOwner = '';
 const viewKey = () => S.sym + '|' + S.tf;
+function savePaneStretch() {
+  if(chart && !lowerPanesCollapsed && chart.panes().length>1) {
+    const factors=chart.panes().map(p=>p.getStretchFactor());
+    if(factors.every(f=>Number.isFinite(f)&&f>0))store.set('paneStretch',factors);
+  }
+}
 function saveView() {
+  savePaneStretch();
   clearTimeout(viewTimer);
   if (!viewReady || !chart || !B.length || loadingMore || viewOwner !== viewKey()) return;
   const r = chart.timeScale().getVisibleLogicalRange();
@@ -231,6 +273,7 @@ function toggleLowerPanes() {
   try {
     chart.clearCrosshairPosition();
     if (!lowerPanesCollapsed) {
+      savePaneStretch();
       lowerPaneSizes = new Map([[0, ps[0].getStretchFactor()]]);
       for (const x of S.inds) if (x.pane > 0 && ps[x.pane]) lowerPaneSizes.set(x.id, ps[x.pane].getStretchFactor());
       lowerPanesCollapsed = true;
@@ -341,6 +384,8 @@ function attachIndicator(x, pi) {
 function sizeIndicatorPanes() {
   const ps = chart.panes();
   if (ps.length > 1) { ps[0].setStretchFactor(ps.length > 3 ? 2.2 : ps.length > 2 ? 2.6 : 3); for (let i = 1; i < ps.length; i++) ps[i].setStretchFactor(1); }
+  const savedFactors=store.get('paneStretch',null);
+  if(!lowerPanesCollapsed&&Array.isArray(savedFactors)&&savedFactors.length===ps.length&&savedFactors.every(f=>Number.isFinite(f)&&f>0))ps.forEach((p,i)=>p.setStretchFactor(savedFactors[i]));
   if (!lowerPanesCollapsed && lowerPaneSizes) {
     for (const [id, factor] of lowerPaneSizes) {
       const i = id === 0 ? 0 : S.inds.find(x => x.id === id)?.pane;
