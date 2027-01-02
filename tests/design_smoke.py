@@ -104,6 +104,8 @@ def run():
                 page.locator('#tabs [data-tabn=watch]').click()
                 page.wait_for_function("document.querySelector('#side').classList.contains('open') && document.querySelector('#list .it') && Number.isFinite(PX.BTCUSDT?.c)")
                 assert page.locator('#list .it .cw-watch-name').first.is_visible()
+                assert page.evaluate('Array.from(document.querySelectorAll("#list [data-s]")).every(e=>S.watch.includes(e.dataset.s))')
+                assert 'Höchster Umsatz' not in page.locator('#list').inner_text()
                 assert page.locator('#cwWatchCurrentLogo').is_visible()
                 btc=page.locator('#list .it[data-s=BTCUSDT]')
                 page.wait_for_function("dayRefs.get('BTCUSDT')?.day===utcDay() && document.querySelector('#list [data-s=BTCUSDT] .c').textContent.includes('1,60')")
@@ -140,8 +142,11 @@ def run():
                 assert page.evaluate("(()=>{const old=Date.now;try{Date.now=()=>old()+86400000;return marketChange('BTCUSDT').pct===null}finally{Date.now=old}})()")
                 page.locator('#q').fill('ETH')
                 assert page.locator('#quotes').is_visible()
-                assert page.locator('#list [data-s=ETHUSDT]').is_visible()
+                page.locator('#list [data-s=ETHUSDT]').wait_for(state='visible')
+                page.wait_for_function('ALL!==null')
                 page.locator('#q').fill('')
+                assert page.evaluate('Array.from(document.querySelectorAll("#list [data-s]")).map(e=>e.dataset.s).sort().join()===S.watch.slice().sort().join()')
+                assert 'Höchster Umsatz' not in page.locator('#list').inner_text()
 
                 # Optional larger rows, then reclaim compact density.
                 opened_density = not page.locator('#cwWatchDensity').is_visible()
