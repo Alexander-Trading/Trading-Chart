@@ -342,20 +342,23 @@ def run():
           localStorage.setItem('cw.coll','true');
           localStorage.setItem('cw.inds',JSON.stringify([{t:'EMA',p:{n:20},c:{l:'#2962ff'},w:2,hide:false,off:{}}]));
         }""")
-        def ready(): tp.wait_for_function('typeof B!=="undefined" && B.length===1000 && !!chart && viewReady')
+        def ready(previous=None):
+            if previous is not None:
+                tp.wait_for_function('old=>typeof CT!=="undefined" && CT.active!==old',arg=previous)
+            tp.wait_for_function('typeof B!=="undefined" && B.length===1000 && !!chart && viewReady')
         def menu(): tp.locator('#cwTemplateBtn').tap()
         tp.goto(url);ready()
         assert tp.evaluate("CT.active==='standard' && S.draw.ETHUSDT[0].id===99 && S.coll && lowerPanesCollapsed && S.inds[0].t==='EMA'")
         tp.evaluate("chart.timeScale().setVisibleLogicalRange({from:900,to:960});saveView()")
         menu();assert tp.get_by_text('Originaldaten geschützt').is_visible()
         tp.locator('[data-cw-form=newTemplate] input').fill('Leere Analyse')
-        tp.locator('[data-cw-form=newTemplate] button').tap();ready()
+        tp.locator('[data-cw-form=newTemplate] button').tap();ready('standard')
         assert tp.evaluate("CT.active!=='standard' && S.inds.length===0 && Object.keys(S.draw).length===0 && !lowerPanesCollapsed")
         first=tp.evaluate('CT.active')
         tp.evaluate("S.draw.BTCUSDT=[{id:101,k:'hline',pts:[{t:0,p:64000}],c:'#2962ff',w:2}];saveDraw();S.inds=[mkInd('RSI')];saveInds();S.cfg.up='#123456';saveCfg()")
         tp.reload();ready()
         assert tp.evaluate("S.draw.BTCUSDT[0].id===101 && S.inds[0].t==='RSI' && S.cfg.up==='#123456'")
-        menu();tp.once('dialog',lambda d:d.accept('Kopie'));tp.locator('[data-ct-copy]').tap();ready()
+        menu();tp.once('dialog',lambda d:d.accept('Kopie'));tp.locator('[data-ct-copy]').tap();ready(first)
         copy_id=tp.evaluate('CT.active')
         assert copy_id!=first and tp.evaluate("S.draw.BTCUSDT[0].id===101 && S.inds[0].t==='RSI'")
         tp.evaluate("S.draw.BTCUSDT[0].pts[0].p=65000;saveDraw()")
@@ -366,15 +369,15 @@ def run():
         assert json.loads(payload)['state']['draw']['BTCUSDT'][0]['pts'][0]['p']==65000
         tp.locator('#cwTemplateFile').set_input_files({'name':'invalid.json','mimeType':'application/json','buffer':b'{}'})
         tp.wait_for_timeout(250);assert tp.evaluate('CT.active')==copy_id
-        tp.locator('#cwTemplateFile').set_input_files({'name':'template.json','mimeType':'application/json','buffer':payload});ready()
+        tp.locator('#cwTemplateFile').set_input_files({'name':'template.json','mimeType':'application/json','buffer':payload});ready(copy_id)
         imported=tp.evaluate('CT.active')
         assert imported not in (first,copy_id) and tp.evaluate("S.draw.BTCUSDT[0].pts[0].p===65000 && S.inds[0].t==='RSI'")
         menu();tp.once('dialog',lambda d:d.dismiss());tp.locator(f'[data-ct-delete="{imported}"]').tap()
         assert tp.evaluate('CT.active')==imported
-        tp.once('dialog',lambda d:d.accept());tp.locator(f'[data-ct-delete="{imported}"]').tap();ready()
+        tp.once('dialog',lambda d:d.accept());tp.locator(f'[data-ct-delete="{imported}"]').tap();ready(imported)
         assert tp.evaluate("CT.active==='standard' && S.draw.BTCUSDT[0].id===98 && S.draw.ETHUSDT[0].id===99 && S.coll && lowerPanesCollapsed")
         assert tp.evaluate("Math.abs(chart.timeScale().getVisibleLogicalRange().from-900)<2")
-        menu();tp.locator(f'[data-ct-open="{first}"]').tap();ready()
+        menu();tp.locator(f'[data-ct-open="{first}"]').tap();ready('standard')
         assert tp.evaluate("CT.active!=='standard' && S.draw.BTCUSDT[0].pts[0].p===64000")
         assert tp.evaluate("JSON.parse(localStorage.getItem('cw.draw')).BTCUSDT[0].id===98")
         assert not errors,errors
