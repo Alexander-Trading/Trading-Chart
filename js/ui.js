@@ -152,7 +152,7 @@ function renderList() {
   } else if (q) {
     const stockResults=['Aktien','ETFs'].flatMap(k=>CWE.search(k,q)).slice(0,20);
     const stockHtml=stockResults.length?'<div class="sec">Aktien & ETFs · EOD</div>'+stockResults.map(m=>row(m.id)).join(''):'';
-    if (!ALL) { h = '<div class="empty">Lade Symbolliste …</div>'; loadAll().catch(() => { $('list').innerHTML = '<div class="empty">Symbolliste gerade nicht abrufbar.</div>'; }); }
+    if (!ALL) { h = '<div class="empty">Lade Symbolliste …</div>'; loadAll().catch(() => { if($('q').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '')===q && S.filter===f) $('list').innerHTML = '<div class="empty">Symbolliste gerade nicht abrufbar.</div>'; }); }
     else {
       const res = ALL.filter(t => okQ(t) && (t.b.startsWith(q) || t.s.startsWith(q)))
         .concat(ALL.filter(t => okQ(t) && !t.b.startsWith(q) && !t.s.startsWith(q) && t.b.includes(q)))
@@ -160,11 +160,9 @@ function renderList() {
       h = stockHtml+(res.length ? res.map(t => row(t.s)).join('') : stockHtml?'':'<div class="empty">Kein Treffer.</div>');
     }
   } else {
+    // The watchlist displays only saved symbols. Market discovery remains in
+    // search and the separate Markets view; do not fetch all tickers here.
     h = CW.watchHtml(row);
-    if (ALL) {
-      const top = ALL.filter(t => okQ(t) && !S.watch.includes(t.s)).sort((a, b) => b.v - a.v).slice(0, 40);
-      h += `<div class="sec">Höchster Umsatz (24 h)${f === 'Alle' ? '' : ' · ' + esc(f)}</div>` + top.map(t => row(t.s)).join('');
-    } else if (sideVisible()) loadAll().catch(() => {});
   }
   $('list').innerHTML = h;
   if (sideVisible()) requestDayRefs([...$('list').querySelectorAll('[data-s]')].map(e=>e.dataset.s));
