@@ -403,6 +403,32 @@ def run():
         tp.goto(url);ready()
         assert tp.evaluate("CT.active==='existing-1' && S.draw.BTCUSDT[0].id===200 && CT.registry().version===2")
         tp.reload();ready();assert tp.evaluate("CT.active==='existing-1'")
+        # New preset is provisioned without touching the old selected template.
+        preset='bitcoin-halving-p2v-v1'
+        state=tp.evaluate("JSON.parse(localStorage.getItem('cw.chartTemplate.bitcoin-halving-p2v-v1'))")
+        assert state['sym']=='BTCUSDT' and state['tf']=='1w' and state['scale']=='log'
+        assert [x['t'] for x in state['inds']]==['P2V']
+        lines=state['draw']['BTCUSDT']
+        assert len(lines)==20 and len({l['id'] for l in lines})==20
+        for i,date in enumerate(['2012-11-28','2016-07-09','2020-05-11','2024-04-20','2028-04-13']):
+            start=datetime.fromisoformat(date).replace(tzinfo=timezone.utc)
+            for j,delta in enumerate([0,150,500,550]):
+                l=lines[i*4+j]
+                assert l['k']=='vline' and l['pts'][0]['t']==int((start+timedelta(days=delta)).timestamp()*1000)
+                assert l['c']==('#089981' if delta==0 else '#f23645')
+                assert l['text']==('Halving' if delta==0 else f'{delta} Tage nach Halving')+(' (geschätzt)' if i==4 else '')
+        menu();assert tp.locator('.cw-template-row').get_by_text('Halving-Top',exact=True).is_visible()
+        tp.locator(f'[data-ct-open="{preset}"]').tap();ready('existing-1')
+        assert tp.evaluate("S.tf==='1w' && S.inds[0].t==='P2V' && S.draw.BTCUSDT.length===20 && !lowerPanesCollapsed")
+        assert tp.evaluate("chart.timeScale().getVisibleLogicalRange().to>B.length+100")
+        assert tp.evaluate("S.draw.BTCUSDT.every(d=>{const x=X(d.pts[0].t);return Number.isFinite(x) && x>=-1 && x<=paneSize().w+1})")
+        tp.reload();ready();assert tp.evaluate("CT.active==='bitcoin-halving-p2v-v1' && S.draw.BTCUSDT.length===20")
+        menu();tp.locator('[data-ct-open=existing-1]').tap();ready(preset)
+        assert tp.evaluate("S.draw.BTCUSDT[0].id===200")
+        menu();tp.once('dialog',lambda d:d.accept());tp.locator(f'[data-ct-delete="{preset}"]').tap()
+        tp.reload();ready()
+        assert tp.evaluate("!CT.registry().list.some(x=>x.id==='bitcoin-halving-p2v-v1')")
+        print('PASS: Halving preset provisioning, UTC offsets, P2V, future range, local persistence, no overwrite or resurrection.',flush=True)
         menu();assert tp.locator('#cwTemplateFile').count()==0
         assert tp.locator('.cw-template-row').get_by_text('Meine Vorlage',exact=True).is_visible()
         assert tp.locator('.cw-template-row').get_by_text('Standard',exact=True).count()==0
